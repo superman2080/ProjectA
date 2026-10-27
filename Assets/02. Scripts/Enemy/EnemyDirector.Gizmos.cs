@@ -18,33 +18,40 @@ namespace EnemySpace
         /// <b>편집 중에도 그린다</b> — 플레이 없이 반경을 잡아야 하기 때문.
         /// </summary>
         /// <summary>
-        /// 배회 궤도. <b>슬롯 수가 인원에서 파생되므로</b>(<c>PickOrbitSlot</c>) 적이 줄면 간격이 벌어진다 —
-        /// 곡 후반에 한두 명만 남았을 때의 그림은 숫자로는 안 보이고 여기서만 보인다.
+        /// 고른 자리와 다음 상대 후보(docs/SpreadAndStandby). <b>자리 수가 인원에서 파생되므로</b> 적이 줄면
+        /// 간격이 벌어진다 — 곡 후반에 한두 명만 남았을 때의 그림은 숫자로는 안 보이고 여기서만 보인다.
         /// </summary>
         private void DrawWanderGizmos()
         {
             if (!wanderEnabled) return;
 
-            // 거리 두 겹 — 대기(engageDistance)와 후방(standoffDistance).
-            // 두 겹이 눈으로 안 보이면 노브를 못 잡는다.
-            Gizmos.color = Color.yellow;
-            DrawCircle(PlayerPosition, engageDistance);
-
+            // 고른 자리(회색 점)와 그 주위를 도는 원.
             Gizmos.color = Color.grey;
-            DrawCircle(PlayerPosition, standoffDistance);
+            foreach (var home in homes.Values)
+            {
+                Gizmos.DrawWireSphere(home, 0.15f);
+                DrawCircle(home, homeDriftRadius, 16);
+            }
+
+            // 다음 상대 후보 — 이 패턴이 끝날 플레이어 자리(노란 원)와 기다릴 거리.
+            if (standbyOpponent != null)
+            {
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawWireSphere(standbyEnd, 0.3f);
+                DrawCircle(standbyEnd, standbyRange);
+            }
 
             foreach (var view in ring)
             {
                 if (view == null) continue;
 
-                // 색이 곧 단계다 — 교전(빨강) / 대기(노랑) / 후방(회색).
+                // 색이 곧 역할이다 — 교전(빨강) / 다음 상대 후보(노랑) / 쉬는 적(회색).
                 bool engaged = IsEngaged(view);
-                bool waiting = engageRing.Contains(view);
-                Gizmos.color = engaged ? Color.red : (waiting ? Color.yellow : Color.grey);
+                Gizmos.color = engaged ? Color.red : (view == standbyOpponent ? Color.yellow : Color.grey);
 
                 if (engaged) continue;
 
-                // ⚠ 슬롯을 다시 계산하지 않는다 — 두 겹의 index·count·phase를 여기서 복제하면
+                // ⚠ 목표를 다시 계산하지 않는다 — 위상·통로 회피를 여기서 복제하면
                 //   TickWander와 조용히 어긋난다. 뷰가 든 목표를 그대로 읽는다.
                 Vector3 slot = view.WanderTarget;
 
@@ -59,8 +66,8 @@ namespace EnemySpace
 
         /// <summary>
         /// 불가침 캡슐(docs/ActorSeparation) — 플레이어 원 · 현재 상대 원 · 둘을 잇는 통로.
-        /// <b>통로 이격은 눈으로 봐야 튜닝된다</b>: 반경이 <c>standoffDistance</c>에 가까워지면
-        /// 배회 슬롯과 상시 싸우는데, 그건 숫자로는 안 보이고 캡슐이 배회 원을 삼키는 그림으로 보인다.
+        /// <b>통로 이격은 눈으로 봐야 튜닝된다</b>: 반경이 <c>standbyDistance</c>에 가까워지면
+        /// 다음 상대 후보의 대기 자리와 싸우는데, 그건 숫자로는 안 보이고 캡슐이 대기 원을 삼키는 그림으로 보인다.
         /// </summary>
         private void DrawSeparationGizmo()
         {

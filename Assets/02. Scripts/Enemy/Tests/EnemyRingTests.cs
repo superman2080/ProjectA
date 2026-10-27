@@ -289,64 +289,50 @@ public class EnemyRingTests
         Assert.That(Vector3.Distance(result, slot), Is.LessThanOrEqualTo(1.6f), "pushed further than needed");
     }
 
-    // ── 배회 궤도 (docs/EnemyIdleWander) ──────────────────────────────────
+    // ── 고른 분포 (docs/SpreadAndStandby) ─────────────────────────────────
 
     [Test]
-    public void PickOrbitSlotSitsAtStandoffDistance()
+    public void SpreadSlotsReturnsCountPointsInsideCircle()
     {
-        Vector3 player = new Vector3(1f, 0f, -2f);
-        Vector3 slot = EnemyRing.PickOrbitSlot(
-            player, index: 0, count: 4, standoffDistance: 3.5f, phase: 0f,
-            stageCenter: Vector3.zero, stageRadius: 8f);
+        var slots = new List<Vector3>();
+        Vector3 center = new Vector3(2f, 0f, -1f);
+        EnemyRing.SpreadSlots(10, center, 7f, slots);
 
-        Assert.That(Vector3.Distance(slot, player), Is.EqualTo(3.5f).Within(0.01f));
+        Assert.That(slots.Count, Is.EqualTo(10));
+        foreach (var s in slots)
+            Assert.That(Vector3.Distance(s, center), Is.LessThanOrEqualTo(7.01f), "slot left the circle");
     }
 
     [Test]
-    public void PickOrbitSlotSpreadsSlotsEvenly()
+    public void SpreadSlotsKeepsPointsApart()
     {
-        // 균등 분할이 곧 겹침 방지다 — 반발 계산을 두지 않는 이유.
-        const int Count = 4;
+        // 반발 계산 없이 고르게 퍼져야 한다 — 10명이 반경 7m에 서면 최소 간격이 2m는 넘어야 겹쳐 보이지 않는다.
         var slots = new List<Vector3>();
-        for (int i = 0; i < Count; i++)
-            slots.Add(EnemyRing.PickOrbitSlot(Vector3.zero, i, Count, 3.5f, 0f, Vector3.zero, 8f));
+        EnemyRing.SpreadSlots(10, Vector3.zero, 7f, slots);
 
-        for (int i = 0; i < Count; i++)
-        for (int j = i + 1; j < Count; j++)
+        for (int i = 0; i < slots.Count; i++)
+        for (int j = i + 1; j < slots.Count; j++)
             Assert.That(Vector3.Distance(slots[i], slots[j]), Is.GreaterThan(2f), $"slots {i},{j} too close");
     }
 
     [Test]
-    public void PickOrbitSlotShortensRatherThanLeavingStage()
+    public void SpreadSlotsIsDeterministic()
     {
-        // 플레이어가 가장자리에 붙으면 궤도 바깥쪽은 무대 밖이다 — 각도가 아니라 '거리'를 줄여야
-        // 자리가 안 뒤섞인다.
-        Vector3 player = new Vector3(0f, 0f, 7.5f);
-        for (int i = 0; i < 4; i++)
-        {
-            Vector3 slot = EnemyRing.PickOrbitSlot(player, i, 4, 3.5f, 0f, Vector3.zero, 8f);
-            Assert.That(new Vector2(slot.x, slot.z).magnitude, Is.LessThanOrEqualTo(8.01f), $"slot {i} left the stage");
-            Assert.That(Vector3.Distance(slot, player), Is.LessThanOrEqualTo(3.51f), $"slot {i} grew past standoff");
-        }
-    }
-
-    [Test]
-    public void PickOrbitSlotIsDeterministic()
-    {
-        Vector3 a = EnemyRing.PickOrbitSlot(Vector3.zero, 2, 4, 3.5f, 47f, Vector3.zero, 8f, jitter: 9f);
-        Vector3 b = EnemyRing.PickOrbitSlot(Vector3.zero, 2, 4, 3.5f, 47f, Vector3.zero, 8f, jitter: 9f);
+        var a = new List<Vector3>();
+        var b = new List<Vector3>();
+        EnemyRing.SpreadSlots(6, Vector3.zero, 7f, a);
+        EnemyRing.SpreadSlots(6, Vector3.zero, 7f, b);
 
         Assert.That(a, Is.EqualTo(b));
     }
 
     [Test]
-    public void PickOrbitSlotRotatesWithPhase()
+    public void SpreadSlotsHandlesZeroCount()
     {
-        Vector3 a = EnemyRing.PickOrbitSlot(Vector3.zero, 0, 4, 3.5f, 0f, Vector3.zero, 8f);
-        Vector3 b = EnemyRing.PickOrbitSlot(Vector3.zero, 0, 4, 3.5f, 90f, Vector3.zero, 8f);
+        var slots = new List<Vector3> { Vector3.one };
+        EnemyRing.SpreadSlots(0, Vector3.zero, 7f, slots);
 
-        Assert.That(Vector3.Distance(a, b), Is.GreaterThan(1f), "phase did not rotate the orbit");
-        Assert.That(Vector3.Distance(b, Vector3.zero), Is.EqualTo(3.5f).Within(0.01f), "rotation changed the radius");
+        Assert.That(slots, Is.Empty);
     }
 
     [Test]

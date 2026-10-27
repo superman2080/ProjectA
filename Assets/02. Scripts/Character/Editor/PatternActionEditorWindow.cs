@@ -18,18 +18,18 @@ using UnityEngine;
 /// 저장 경로에 변환이 없다 — 조용히 어긋날 코드가 존재하지 않는다. 산술은 전부
 /// <see cref="DuetTimeline"/>(테스트됨)에 있다.</para>
 /// </summary>
-public class AnimationClipTrimmerWindow : EditorWindow
+public class PatternActionEditorWindow : EditorWindow
 {
     private const float PreviewHeight = 340f;
     private const string WeaponBoneName = "add_weapon_r";
 
-    [MenuItem("Tools/Animation Clip Trimmer")]
-    private static void Open() => GetWindow<AnimationClipTrimmerWindow>("Pattern Action Editor");
+    [MenuItem("Tools/Pattern Action Editor")]
+    private static void Open() => GetWindow<PatternActionEditorWindow>("Pattern Action Editor");
 
     /// <summary>패턴을 지정해 연다. 굽기 툴(<c>Pattern Chart Tool</c>)이 프리뷰에서 넘어올 때 쓴다.</summary>
     public static void Open(Pattern pattern)
     {
-        var window = GetWindow<AnimationClipTrimmerWindow>("Pattern Action Editor");
+        var window = GetWindow<PatternActionEditorWindow>("Pattern Action Editor");
         window.targetPattern = pattern;
         window.LoadFromPattern();
     }
@@ -884,12 +884,19 @@ public class AnimationClipTrimmerWindow : EditorWindow
             return;
         }
 
+        EditorGUILayout.BeginHorizontal();
         EditorGUILayout.LabelField(" ",
             $"높이 t={t:+0.00;-0.00;0.00}s : {HeightAt(t):0.00}m" +
             (Mathf.Abs(duelHeightCurve[duelHeightCurve.length - 1].value) > 0.01f
                 ? "   ⚠ 끝 키가 지면이 아니다 — 착지가 안 되면 발이 떠 있다"
                 : string.Empty),
             EditorStyles.miniLabel);
+
+        bool remove = GUILayout.Button("커브 삭제", GUILayout.Width(110f));
+        EditorGUILayout.EndHorizontal();
+
+        // 비우면 지면(0m) — 저장 전까지는 창 안에서만 바뀐다.
+        if (remove) duelHeightCurve = new AnimationCurve();
     }
 
     /// <summary>
@@ -928,6 +935,13 @@ public class AnimationClipTrimmerWindow : EditorWindow
             (GapAt(t) < 0f ? "  (지나침)" : string.Empty) +
             $"   ·   구동 시작 t={CurveDriveStart:0.00}s (플레이어 클립 시작)",
             EditorStyles.miniLabel);
+
+        if (GUILayout.Button("커브 삭제", GUILayout.Width(110f)))
+        {
+            // 비우면 상수 거리 경로로 돌아간다 — 저장 전까지는 창 안에서만 바뀐다.
+            duelDistanceCurve = new AnimationCurve();
+            return;
+        }
 
         WarnCurveOutsideDriveWindow();
     }

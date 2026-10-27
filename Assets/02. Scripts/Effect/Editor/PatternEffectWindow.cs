@@ -13,7 +13,7 @@ using UnityEngine;
 /// <b>애니메이션과 파티클을 같은 <c>t</c>로 함께 굴리고</b>, 칼날 경로를 선으로 그리고,
 /// 그 선을 클릭하면 그 프레임 시각이 큐의 <c>timeOffset</c>으로 들어간다.</para>
 ///
-/// <para><b>시간축은 임팩트 기준 상대시간</b>이다(<c>Tools/Animation Clip Trimmer</c>와 같은 규약).
+/// <para><b>시간축은 임팩트 기준 상대시간</b>이다(<c>Tools/Pattern Action Editor</c>와 같은 규약).
 /// 채보의 실제 노드 간격은 곡마다 다르므로 <see cref="nodeInterval"/>로 가정하고, 그 가정이
 /// 화면에 그대로 적혀 있다 — 큐의 시각 계산 자체는 런타임과 <b>같은 함수</b>
 /// (<see cref="PatternEffectCue.ResolveTime"/>)를 쓴다.</para>

@@ -39,7 +39,7 @@
 
 - 진짜 출처는 **`EnemyDefinition.ambushAttacks`**(적 종류별 `ClipAlignment` 배열).
 - `DodgeDirector.fallbackAmbushClips`는 미배선 종류용 폴백.
-- **둘 다 비면 그 적은 후보에서 아예 빠진다.** 저작은 `Tools/Animation Clip Trimmer`(Start/Impact/End).
+- **둘 다 비면 그 적은 후보에서 아예 빠진다.** 저작은 `Tools/Pattern Action Editor`(Start/Impact/End).
 
 ### 1-4. 아웃라인 (기습자 강조)
 

@@ -298,7 +298,7 @@ public class CharacterActionPlayer : MonoBehaviour
     public float PlayingImpactAlignTime => playingImpactAlignTime;
 
     /// <summary>
-    /// 지금 재생 중인 액션의 <b>임팩트 기준 시각</b>(초). 저작 배속 단위라 <c>Animation Clip Trimmer</c>의
+    /// 지금 재생 중인 액션의 <b>임팩트 기준 시각</b>(초). 저작 배속 단위라 <c>Pattern Action Editor</c>의
     /// <c>t</c>와 같은 값이며, 결투 거리 커브가 이것을 시간 원점으로 쓴다.
     ///
     /// <para><b>월드 시각(<c>Time.time − impactTime</c>)을 쓰면 안 되는 이유가 셋이다</b> —
@@ -600,7 +600,7 @@ public class CharacterActionPlayer : MonoBehaviour
     /// <para><b>⚠ 속도 조건이 없으면 느린 이동이 통째로 Sprint로 빠진다.</b> Sprint 배속은 이동 속도에 비례하므로
     /// 느릴수록 클립도 같이 느려진다 — 실패 후 재접근(1.3m를 창 1.4초에)이 <b>0.9 m/s = 0.2배속</b>이라
     /// 제자리에서 다리만 젓는 그림이 됐다. 그 구간은 <b>거리가 창에 맞춰지지 않는 유일한 경로</b>라
-    /// (재접근은 <c>TakeTargetForWindow</c>를 안 거친다) 구조적으로 느리고, 그래서 조건이 필요하다.
+    /// (재접근은 <c>TakeNearestTarget</c>를 안 거친다) 구조적으로 느리고, 그래서 조건이 필요하다.
     /// 같은 속도라도 <b>단발 대시는 성립한다</b> — 대시는 "짧게 확 붙는 동작"이라 늘여도 대시로 읽힌다.</para>
     ///
     /// <para><b>배속에 상한을 두지 않는다.</b> 자르면 클립이 창 안에 완주하지 못해 몸은 도착했는데

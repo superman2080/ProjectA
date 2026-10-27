@@ -23,7 +23,7 @@
 | 채보 전투 지시 (5단계) | 곡 저작 |
 | 절단 평면 (6단계) | 획을 그어야 한다 |
 
-**다음 할 일: 3단계.** `Tools > Animation Clip Trimmer`를 열고 `Pattern`을 하나 넣으면 시작된다.
+**다음 할 일: 3단계.** `Tools > Pattern Action Editor`를 열고 `Pattern`을 하나 넣으면 시작된다.
 
 ### 이미 배선된 것 (씬 저장 완료)
 
@@ -108,7 +108,7 @@
 ## 3단계 · 패턴 클립 오서링
 
 대상: `Assets/04. Datas/Patterns/Templates/` 10종
-툴: `Tools > Animation Clip Trimmer` (창 이름은 **Pattern Action Editor** — 이제 클립 하나가 아니라 **짝**을 편집한다)
+툴: `Tools > Pattern Action Editor` (창 이름은 **Pattern Action Editor** — 이제 클립 하나가 아니라 **짝**을 편집한다)
 
 ### 먼저 패턴의 `attacker`를 정한다
 

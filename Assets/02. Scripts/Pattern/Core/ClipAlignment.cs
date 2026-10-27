@@ -21,7 +21,7 @@ namespace PatternSpace
     /// <i>임팩트 이전</i> 구간만 보고 배속을 정하지만 그 값이 임팩트 이후에도 적용되므로,
     /// <see cref="ImpactTime"/>을 뒤에 찍을수록 마무리 동작까지 빨라진다.</para>
     ///
-    /// <para>오서링은 <c>Tools/Animation Clip Trimmer</c>(Start/Impact/End)로 한다.</para>
+    /// <para>오서링은 <c>Tools/Pattern Action Editor</c>(Start/Impact/End)로 한다.</para>
     /// </summary>
     [Serializable]
     public class ClipAlignment

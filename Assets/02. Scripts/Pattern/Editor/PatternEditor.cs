@@ -100,8 +100,8 @@ namespace PatternSpace.EditorTools
             EditorGUILayout.LabelField(
                 " ",
                 prop.arraySize == 0
-                    ? "비어 있음 — 마주보고 한 명(예전 동작). Tools/Animation Clip Trimmer에서 배치합니다."
-                    : "↑ Tools/Animation Clip Trimmer의 배치 패드에서 편집합니다",
+                    ? "비어 있음 — 마주보고 한 명(예전 동작). Tools/Pattern Action Editor에서 배치합니다."
+                    : "↑ Tools/Pattern Action Editor의 배치 패드에서 편집합니다",
                 EditorStyles.miniLabel);
         }
 

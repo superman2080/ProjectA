@@ -51,7 +51,7 @@ namespace EnemySpace
 
         [Header("Separation")]
         [Tooltip("불가침 캡슐의 반경(m). 플레이어 원 · 현재 상대 원 · 둘을 잇는 통로를 이 두께로 비운다.\n" +
-                 "⚠ engageDistance(5)보다 한참 작아야 한다 — 크면 배회 슬롯과 상시 싸워 적이 계속 밀린다.\n" +
+                 "⚠ standbyDistance(2.5)보다 작아야 한다 — 크면 다음 상대 후보가 대기 자리에서 계속 밀린다.\n" +
                  "0이면 이격 끄기(다른 층은 그대로 돈다).")]
         [SerializeField] private float separationRadius = 1f;
 
@@ -67,8 +67,7 @@ namespace EnemySpace
 
         [Tooltip("무대에 <b>동시에</b> 서 있을 적 수의 상한. 총원과 다른 축이다 -\n" +
                  "총원은 '이 곡에서 몇을 베는가'(채보가 정한다), 이 값은 '화면이 몇을 담는가'(연출·성능·가독성).\n" +
-                 "⚠ 교전 인원 + 대기 자리보다 작으면 PrepareStage가 필요한 만큼 끌어올리고 경고를 찍는다 -\n" +
-                 "  대기 링이 얇아지면 '곧 교전할 몇이 서 있다'가 깨지기 때문이다(docs/CombatLegibility).")]
+                 "⚠ 교전 인원 + 다음 상대 후보 1명보다 작으면 PrepareStage가 필요한 만큼 끌어올리고 경고를 찍는다.")]
         [Min(1)]
         [SerializeField] private int maxAliveEnemies = 10;
 
@@ -114,36 +113,49 @@ namespace EnemySpace
         [SerializeField] private bool warpOnPrepareStage = true;
 
         [Header("Wander")]
-        [Tooltip("교전 중이 아닌 적이 플레이어 주위를 배회한다. 끄면 자기 자리에 정지(예전 동작).\n" +
-                 "⚠ 무대에 선 적 전원이 대상이다 - 지금 상대만 빠진다.")]
+        [Tooltip("교전 중이 아닌 적이 무대 전체에 고르게 서서 자기 자리 주위를 배회한다. 끄면 자기 자리에 정지(예전 동작).\n" +
+                 "⚠ 무대에 선 적 전원이 대상이다 - 교전 중인 적만 빠진다(docs/SpreadAndStandby).")]
         [SerializeField] private bool wanderEnabled = true;
 
-        [Tooltip("<b>후방</b>이 플레이어와 유지할 거리(m) - 거리 세 단계의 가장 바깥이다.\n" +
-                 "교전(거리 커브) < 대기(engageDistance) < 후방(이 값) 순서가 유지돼야 단계가 화면에서 갈린다.")]
-        [SerializeField] private float standoffDistance = 8f;
+        [Tooltip("고른 배치가 무대 가장자리에서 띄우는 거리(m). 가장자리에 붙으면 배경 프롭과 겹친다.")]
+        [Min(0f)]
+        [SerializeField] private float homeEdgeMargin = 1f;
 
-        [Tooltip("<b>대기</b>가 서는 거리(m). 교전과 후방 사이의 중간 겹이며, 한 걸음이면 닿는 거리에\n" +
-                 "몇이 서 있어야 '다음'이 읽힌다. ⚠ separationRadius의 실질 하한을 이 값이 잡는다.")]
-        [SerializeField] private float engageDistance = 5f;
-
-        [Tooltip("대기 링에 둘 자리 수.\n" +
-                 "⚠ <b>교전 인원이 아니다</b> - 한 패턴이 몇을 상대하는가는 패턴이 든다(docs/CombatLegibility).\n" +
-                 "교전 중인 적은 이 후보에서 빠지므로, 남은 적이 이 수보다 적으면 있는 만큼만 선다.")]
-        [Min(0)]
-        [SerializeField] private int engageSlotCount = 3;
+        [Tooltip("자기 자리 주위를 도는 원의 반경(m). 0이면 자리에 서 있는다.")]
+        [Min(0f)]
+        [SerializeField] private float homeDriftRadius = 0.75f;
 
         [Tooltip("배회 이동 속도(m/s). ⚠ 걷기 클립의 실제 루트 이동 속도와 같아야 발이 안 미끄러진다.\n" +
                  "Walk 4종 실측값이 정확히 1.297 m/s다.")]
         [SerializeField] private float wanderSpeed = 1.3f;
 
-        [Tooltip("궤도가 도는 속도(도/초).")]
+        [Tooltip("자리까지 이 거리(m)를 넘으면 따라잡기 시작한다. 그 안쪽은 wanderSpeed 그대로다(docs/WanderCatchUp).")]
+        [Min(0f)]
+        [SerializeField] private float catchUpStartDistance = 1f;
+
+        [Tooltip("넘친 거리 1m당 더하는 속도(1/s). 1.5면 따라잡는 시상수가 약 0.67초다.")]
+        [Min(0f)]
+        [SerializeField] private float catchUpGain = 1.5f;
+
+        [Tooltip("배회 속도 상한(m/s). ⚠ 플레이어 cruiseSpeed보다 커야 대시를 따라잡는다.\n" +
+                 "걷기로 감당 못 하는 속도는 EnemyView가 Run으로 넘긴다.")]
+        [SerializeField] private float maxWanderSpeed = 5f;
+
+        [Tooltip("자기 자리 주위 원을 도는 속도(도/초).")]
         [SerializeField] private float orbitSpeed = 15f;
 
-        [Tooltip("이 간격(초, 랜덤 범위)마다 궤도 방향을 뒤집는다. 한 방향으로만 돌면 회전목마로 보인다.")]
+        [Tooltip("이 간격(초, 랜덤 범위)마다 도는 방향을 뒤집는다. 한 방향으로만 돌면 회전목마로 보인다.")]
         [SerializeField] private Vector2 orbitReverseInterval = new Vector2(3f, 7f);
 
-        [Tooltip("궤도 각도의 개체별 랜덤 오프셋(도). 0이면 넷이 정확한 원 위에 서서 인공적이다.")]
-        [SerializeField] private float orbitJitter = 12f;
+        [Header("Standby")]
+        [Tooltip("다음 상대 후보가 '이 패턴이 끝날 플레이어 자리'에서 떨어져 기다리는 최소 거리(m).\n" +
+                 "더 가까우면 지금 상대(또는 시체)와 겹쳐 보인다(docs/SpreadAndStandby).")]
+        [Min(0.5f)]
+        [SerializeField] private float standbyDistance = 2.5f;
+
+        [Tooltip("대기 거리의 상한(m). 대기 거리 = cruiseSpeed × 지금 패턴의 이동 창 + 결투 간격을 이 범위로 자른다 —\n" +
+                 "창이 길어도 짧게라도 달리게 하되, 다음 창을 모르고 지금 창으로 추정하는 오차를 이 값이 묶는다.")]
+        [SerializeField] private float standbyMaxDistance = 4f;
 
         [Header("Roster")]
         [Tooltip("등장시킬 적 종류. 여러 종을 넣으면 같은 모델 반복이 티 나지 않는다.")]
@@ -168,11 +180,8 @@ namespace EnemySpace
                  "너무 짧은 재생은 동작이 아니라 깜빡임으로 보인다.")]
         [SerializeField] private float minFeintWindow = 0.35f;
 
-        [Tooltip("플레이어의 목표 이동 속도(m/s). 다음 표적까지의 거리를 이 속도로 역산해 고른다.\n" +
-                 "창은 음악이 정해 못 바꾸므로 이 값이 곧 체감 속도다.")]
+        [Tooltip("플레이어의 목표 이동 속도(m/s). 도착 시각과 대기 거리를 이 속도로 역산한다.")]
         [SerializeField] private float cruiseSpeed = 4.5f;
-        [Tooltip("표적 선택의 최소 거리(m). 너무 가까운 적만 고르면 제자리 난타가 된다.")]
-        [SerializeField] private float minTargetDistance = 2f;
 
         [Tooltip("플레이어가 cruiseSpeed로 갈 수 있는 시간에 더해 주는 여유(초).\n" +
                  "0이면 딱 cruiseSpeed로 달려 '천천히 다가가는 압박감'이 사라진다.\n" +
@@ -282,9 +291,8 @@ namespace EnemySpace
             /// 플레이어가 <b>출발해도 되는 시각</b> = 직전 액션의 애니메이션이 완전히 마무리되는 시각
             /// (<c>CharacterActionPlayer.ActionSettleTime</c>). 그 전에 움직이면 칼을 휘두르는 채로 미끄러진다.
             ///
-            /// <para><b>이동 창은 <c>PlayerArriveTime − PlayerDepartTime</c>이고, 그것이 표적 거리를 정한다</b>
-            /// (<see cref="TakeTargetForWindow"/>). 창만 줄이고 거리를 그대로 두면 같은 거리를 짧은 시간에
-            /// 달려 <c>cruiseSpeed</c>를 넘는다 — 둘은 한 쌍이다.</para>
+            /// <para><b>이동 창은 <c>PlayerArriveTime − PlayerDepartTime</c>이고, 그것이 다음 상대 후보가
+            /// 기다릴 거리를 정한다</b>(<see cref="AssignStandby"/>).</para>
             ///
             /// <para><b>예전에 이 값이 폐기된 이유는 사라졌다</b>(<c>docs/FailConverge</c>) — 당시엔 계획 시점에
             /// 플레이어 스윙 시작을 몰라 출발을 늦추면 대시가 자기 스윙 한복판으로 들어갔다. 지금은
@@ -529,20 +537,33 @@ namespace EnemySpace
 
         /// <summary>
         /// 실제로 적용되는 동시 인원 상한. <c>maxAliveEnemies</c>를 <b>끌어올린</b> 값이다 —
-        /// 교전 인원 + 대기 자리보다 작으면 대기 링이 구조적으로 얇아지기 때문(<see cref="ResolveMaxAlive"/>).
+        /// 교전 인원 + 다음 상대 후보보다 작으면 교전을 못 채우기 때문(<see cref="ResolveMaxAlive"/>).
         /// </summary>
         private int effectiveMaxAlive = 1;
 
         /// <summary>
-        /// <b>대기</b> 겹에 선 적들. 패턴당 한 번(<see cref="RefreshEngageRing"/>) 뽑아 그 패턴 동안 불변이다 —
-        /// 매 프레임 거리로 고르면 경계에 선 둘이 계속 자리를 바꾼다.
+        /// 쉬는 적마다의 <b>고정 자리</b>(무대 전체에 고르게, <see cref="EnemyRing.SpreadSlots"/>).
+        /// <b>인원이 바뀔 때만</b> 다시 짠다(<see cref="RebuildHomes"/>) — 매 프레임 짜면 서로 자리를 바꾸며 가로지른다.
         /// </summary>
-        private readonly List<EnemyView> engageRing = new List<EnemyView>();
+        private readonly Dictionary<EnemyView, Vector3> homes = new Dictionary<EnemyView, Vector3>();
 
-        // 배회 그룹 버퍼. 매 프레임 두 겹으로 나눠 담는다(할당 0).
-        private readonly List<EnemyView> innerScratch = new List<EnemyView>();
-        private readonly List<EnemyView> outerScratch = new List<EnemyView>();
-        private readonly List<EnemyView> engageScratch = new List<EnemyView>();
+        // 배회 버퍼(할당 0).
+        private readonly List<EnemyView> spreadScratch = new List<EnemyView>();
+        private readonly List<Vector3> slotScratch = new List<Vector3>();
+
+        /// <summary>
+        /// <b>다음 상대 후보</b> — 지금 패턴이 끝날 플레이어 자리 근처에 미리 와서 기다린다(docs/SpreadAndStandby).
+        ///
+        /// <para><b>⚠ 다음 상대로 확정된 것이 아니다</b>(§11-1) — 지금 패턴이 처치로 끝나야 상대가 된다
+        /// (<see cref="TakeNearestTarget"/>가 이것부터 본다). 살아남으면 그 자리에서 계속 기다린다.</para>
+        /// </summary>
+        private EnemyView standbyOpponent;
+
+        // 대기 자리의 기준. 지정 순간(BindReservation)의 결투 계획에서 나온다.
+        private Vector3 standbyEnd;        // 이 패턴이 끝날 플레이어 자리
+        private Vector3 standbyLaneA;      // 피해야 할 통로(계획의 플레이어 자리 – 적 자리)
+        private Vector3 standbyLaneB;
+        private float standbyRange;        // 끝 자리에서 떨어질 거리(standbyDistance ~ standbyMaxDistance)
 
         // 프리팹별 인스턴스 풀. Pool(PoolKey 단일 매핑)은 프리팹 수 증가에 맞지 않는다.
         // 적은 무대 위를 자유롭게 움직이므로 대여 시 비활성 root에서 떼어낸다(detachOnRent).
@@ -660,13 +681,14 @@ namespace EnemySpace
                 if (view == null) continue;
 #if UNITY_EDITOR
                 if (IsEngaged(view)) { rejectedOpponent++; continue; }
-                if (!view.IsIdle) { rejectedBusy++; continue; }
+                // 다음 상대 후보는 기습하러 떠나면 기다린 의미가 없다(docs/SpreadAndStandby).
+                if (!view.IsIdle || view == standbyOpponent) { rejectedBusy++; continue; }
                 if (isVisible != null && !isVisible(view.transform.position)) { rejectedOffscreen++; continue; }
                 if (hasAmbushClip != null && !hasAmbushClip(view)) { rejectedNoClip++; continue; }
                 if (canReach != null && !canReach(view)) { rejectedTooFar++; continue; }
 #else
                 if (IsEngaged(view)) continue;
-                if (!view.IsIdle) continue;
+                if (!view.IsIdle || view == standbyOpponent) continue;
                 if (isVisible != null && !isVisible(view.transform.position)) continue;
                 if (hasAmbushClip != null && !hasAmbushClip(view)) continue;
                 if (canReach != null && !canReach(view)) continue;
@@ -757,7 +779,7 @@ namespace EnemySpace
         /// 이 무대가 <b>평생 스폰할 적의 총수</b>. 음수(기본)면 무제한.
         ///
         /// <para>인원은 이제 <see cref="PrepareStage"/>가 채보에서 받아 정하므로 이 예산은
-        /// <b>마름 방지 보충</b>(<see cref="TakeTargetForWindow"/>)까지 포함한 상한이다.</para>
+        /// <b>마름 방지 보충</b>(<see cref="TakeNearestTarget"/>)까지 포함한 상한이다.</para>
         ///
         /// <para><b>⚠ 새 분기를 만들지 않는다.</b> 예산이 떨어지면 <see cref="SpawnAt"/>이 <c>null</c>을 돌려주고,
         /// 호출부는 이미 그것을 다룰 줄 안다.</para>
@@ -803,18 +825,19 @@ namespace EnemySpace
             stageRosterCount = count > 0 ? count : DebugRosterCount;
             spawnedTotal = 0;
             entranceOpen = false;
-            engageRing.Clear();
+            homes.Clear();
+            standbyOpponent = null;
 
             effectiveMaxAlive = ResolveMaxAlive(Mathf.Max(maxEngaged, 1));
             WarnPoolCapacity();
 
-            // 자리는 무대 원 전체에 흩어진다 — 거리 선택지가 많을수록 표적 선택(TakeTargetForWindow)이
-            // 창에 맞는 거리를 실제로 고를 수 있다. 등장은 한 명씩 시차를 둔다(동시에 나타나면 팝인이 티 난다).
+            // 자리는 무대 원 전체에 흩어진다(곧 TickWander가 고른 자리로 다시 나눈다).
+            // 등장은 한 명씩 시차를 둔다(동시에 나타나면 팝인이 티 난다).
             //
             // ⚠ 총원이 아니라 동시 인원만큼만 세운다. 나머지는 처치마다 하나씩 보충된다(KillOpponent) —
             //   총원을 그대로 세우면 30명짜리 채보가 곡 시작에 30명을 한꺼번에 세운다.
             // 미루는 경로에서는 <b>교전에 필요한 최소</b>만 세운다 — 나머지는 곡 시작 후 순차로 나온다.
-            // ⚠ 전원을 미루면 첫 패턴의 상대가 없다: TakeTargetForWindow가 등장 중인 적(SpawnWarping)을
+            // ⚠ 전원을 미루면 첫 패턴의 상대가 없다: TakeNearestTarget가 등장 중인 적(SpawnWarping)을
             //   일부러 거르므로(§11-11) 후보가 0이 되고 마름 가드가 상시 발동한다 — 그 가드는
             //   "채보와 런타임이 어긋났다"는 뜻이라 정상 경로가 되면 안 된다.
             int opening = deferEntrance ? Mathf.Max(maxEngaged, 1) : effectiveMaxAlive;
@@ -832,18 +855,18 @@ namespace EnemySpace
         /// 실제 동시 인원 상한. <b>씬 값을 끌어올리기만 한다</b> — 크게 적은 쪽의 의도는 존중되고,
         /// 작게 적혀 있으면 전투가 성립하도록 필요한 만큼만 올린다.
         ///
-        /// <para><b>왜 필요한가</b>: 상한이 교전 인원을 모른 채 정해지면 <b>대기 링이 구조적으로 얇아진다</b> —
-        /// 교전이 8이면 10 중 2만 남아 "곧 교전할 몇이 서 있다"가 깨진다.</para>
+        /// <para><b>왜 필요한가</b>: 상한이 교전 인원을 모른 채 정해지면 교전을 다 채우고 나서
+        /// <b>다음 상대 후보(<see cref="standbyOpponent"/>)가 설 사람이 없다</b>.</para>
         /// </summary>
         private int ResolveMaxAlive(int maxEngaged)
         {
-            int needed = maxEngaged + Mathf.Max(engageSlotCount, 0);
+            int needed = maxEngaged + 1;
             if (needed <= maxAliveEnemies) return maxAliveEnemies;
 
             // 저작자가 적은 값과 실제로 서는 수가 다르면 그 이유를 화면 밖에서 알 수 있어야 한다.
             Debug.LogWarning(
-                $"[EnemyDirector] maxAliveEnemies({maxAliveEnemies})가 교전 {maxEngaged} + 대기 {engageSlotCount}보다 작아 " +
-                $"{needed}로 올립니다 - 대기 링이 얇아지는 것을 막기 위한 하한입니다(docs/CombatLegibility).", this);
+                $"[EnemyDirector] maxAliveEnemies({maxAliveEnemies})가 교전 {maxEngaged} + 다음 상대 후보 1보다 작아 " +
+                $"{needed}로 올립니다(docs/SpreadAndStandby).", this);
 
             return needed;
         }
@@ -864,55 +887,6 @@ namespace EnemySpace
                 Debug.LogWarning(
                     $"[EnemyDirector] '{definition.name}'의 MaxPoolSize({definition.MaxPoolSize})가 " +
                     $"동시 인원 {effectiveMaxAlive}보다 작습니다 - 곡 도중 Instantiate가 날 수 있습니다.", this);
-            }
-        }
-
-        /// <summary>
-        /// <b>대기</b> 겹에 설 적들을 다시 뽑는다 — 플레이어에게 가장 가까운 <see cref="engageSlotCount"/>명.
-        /// <b>패턴당 한 번</b>(<see cref="BindReservation"/>)만 돈다.
-        ///
-        /// <para><b>⚠ 이 목록은 "다음 표적"이 아니다</b> — 다음 상대는 지금 패턴의 성패가 정하므로 미리 알 수 없다(§11-1).
-        /// 이것은 <b>자리</b>일 뿐이다. 다만 그 자리가 <see cref="TakeTargetForWindow"/>의 선택 확률을 바꾼다 —
-        /// 짧은 창에서는 안쪽(<c>engageDistance</c>)이, 긴 창에서는 바깥쪽(<c>standoffDistance</c>)이 자연히 뽑힌다.</para>
-        ///
-        /// <para><b>얇아지면 후방에서 저절로 끌어온다</b> — 후보가 "교전 중이 아닌 적 전부"라
-        /// <b>승격 코드가 따로 없다.</b> 그마저 모자라면 있는 만큼만 선다(곡 후반에 인원이 진짜 적은 경우이고,
-        /// 거기까지 메우면 "적이 줄어드는 것이 곡의 끝"과 싸운다).</para>
-        /// </summary>
-        private void RefreshEngageRing()
-        {
-            engageRing.Clear();
-            if (engageSlotCount <= 0) return;
-
-            engageScratch.Clear();
-            foreach (var view in ring)
-            {
-                if (view == null || IsEngaged(view)) continue;
-                engageScratch.Add(view);
-            }
-
-            Vector3 from = PlayerPosition;
-            int take = Mathf.Min(engageSlotCount, engageScratch.Count);
-
-            // 가까운 순으로 take명. 인원이 10 남짓이라 선택 정렬로 충분하다.
-            for (int n = 0; n < take; n++)
-            {
-                EnemyView best = null;
-                float bestSqr = float.MaxValue;
-
-                foreach (var view in engageScratch)
-                {
-                    if (engageRing.Contains(view)) continue;
-
-                    float sqr = Vector3.ProjectOnPlane(view.transform.position - from, Vector3.up).sqrMagnitude;
-                    if (sqr >= bestSqr) continue;
-
-                    bestSqr = sqr;
-                    best = view;
-                }
-
-                if (best == null) break;
-                engageRing.Add(best);
             }
         }
 
@@ -1127,15 +1101,12 @@ namespace EnemySpace
             amount <= 0f ? 0f : (Mathf.Abs(view.GetInstanceID() * 0.6180339887f % 1f) - 0.5f) * 2f * amount;
 
         /// <summary>
-        /// 교전 중이 아닌 적들을 플레이어 주위 궤도에 세운다. <b>두 겹으로 갈린다</b> —
-        /// <b>대기</b>(<see cref="engageDistance"/>)와 <b>후방</b>(<see cref="standoffDistance"/>).
+        /// 교전 중이 아닌 적들을 <b>무대 전체에 고르게</b> 세우고(<see cref="homes"/>), 자기 자리 주위를 작게 돌게 한다.
+        /// <b>다음 상대 후보</b>(<see cref="standbyOpponent"/>)만 예외로 대기 자리로 간다(docs/SpreadAndStandby).
         /// 교전 중인 적은 여기서 빠진다(위치의 주인이 결투 계획·거리 커브다).
         ///
-        /// <para><b>슬롯 인덱스는 리스트 순서로 고정한다.</b> 매 프레임 가까운 자리로 재배정하면
-        /// 적끼리 자리를 바꾸며 서로를 가로지른다.</para>
-        ///
-        /// <para><b>⚠ 교전 인원이 늘어도 이 루프는 안 고친다</b>(docs/CombatLegibility) — 빠지는 인원이
-        /// 1에서 N으로 바뀔 뿐이고, 두 겹의 <c>count</c>는 남은 수에서 파생되므로 원주 분할이 자동으로 맞는다.</para>
+        /// <para><b>플레이어를 기준으로 삼지 않는다.</b> 예전에는 플레이어 둘레 두 겹(대기·후방) 궤도라
+        /// 플레이어가 달리면 적 전체가 우르르 따라오고 무대 반대편이 비었다.</para>
         /// </summary>
         private void TickWander()
         {
@@ -1152,10 +1123,10 @@ namespace EnemySpace
 
             orbitPhase += orbitSpeed * orbitDirection * Time.deltaTime;
 
-            Vector3 player = PlayerPosition;
+            // 기습자로 뽑혔거나 교전에 들었으면 더는 후보가 아니다 — 다음 BindReservation이 새로 뽑는다.
+            if (standbyOpponent != null && !IsStandbyCandidate(standbyOpponent)) standbyOpponent = null;
 
-            innerScratch.Clear();
-            outerScratch.Clear();
+            spreadScratch.Clear();
 
             foreach (var view in ring)
             {
@@ -1163,35 +1134,169 @@ namespace EnemySpace
 
                 // 교전 중인 적은 배회하지 않는다. 나머지 금지 조건은 EnemyView가 스스로 거른다.
                 if (IsEngaged(view)) { view.StopWander(); continue; }
+                if (view == standbyOpponent) continue;
 
-                (engageRing.Contains(view) ? innerScratch : outerScratch).Add(view);
+                spreadScratch.Add(view);
             }
 
-            // ⚠ 두 겹이 위상을 공유하면 안 된다 — 같은 phase면 안쪽과 바깥쪽이 같은 방위에 겹쳐 서서
-            //   두 겹이 한 겹으로 보인다. 바깥에 반 칸 오프셋을 준다.
-            ApplyWanderRing(innerScratch, player, engageDistance, 0f);
-            ApplyWanderRing(outerScratch, player, standoffDistance,
-                            outerScratch.Count > 0 ? 180f / outerScratch.Count : 0f);
+            if (!HomesMatch(spreadScratch)) RebuildHomes(spreadScratch);
+
+            foreach (var view in spreadScratch)
+            {
+                // 자리 주위 작은 원. 개체마다 위상을 달리해 같이 도는 것처럼 안 보이게 한다.
+                Vector3 target = EnemyRing.AngleToPosition(homes[view], orbitPhase + JitterOf(view, 180f), homeDriftRadius);
+                target.y = view.transform.position.y;
+
+                // 지나가는 플레이어의 통로 안이면 비켜 선다 — 안 그러면 이격(TickSeparation)과 매 프레임 싸워 떤다.
+                target = KeepOutOfDuelLane(target);
+
+                view.SetWander(target, WanderSpeedFor(view, target));
+            }
+
+            if (standbyOpponent != null)
+            {
+                Vector3 spot = StandbySpot(standbyOpponent);
+                standbyOpponent.SetWander(spot, WanderSpeedFor(standbyOpponent, spot));
+            }
+        }
+
+        /// <summary>자리 배정이 지금 인원과 같은가. 같으면 다시 짜지 않는다.</summary>
+        private bool HomesMatch(List<EnemyView> members)
+        {
+            if (homes.Count != members.Count) return false;
+
+            foreach (var view in members)
+            {
+                if (!homes.ContainsKey(view)) return false;
+            }
+
+            return true;
         }
 
         /// <summary>
-        /// 한 겹을 자기 <paramref name="distance"/>와 자기 <c>count</c>로 궤도에 세운다.
-        /// <b><see cref="EnemyRing.PickOrbitSlot"/>이 이미 인자로 다 받으므로 코어에 새 함수가 없다.</b>
+        /// 인원에 맞춰 고른 자리를 새로 만들고 <b>가까운 짝부터</b> 나눠 준다(탐욕 매칭).
+        /// 적들은 대개 예전 자리 근처에 있으므로 인원이 하나 바뀌어도 이동이 작다.
         /// </summary>
-        private void ApplyWanderRing(List<EnemyView> group, Vector3 player, float distance, float phaseOffset)
+        // ponytail: 탐욕 매칭 O(N³) — 동시 인원이 10 남짓이고 인원이 바뀔 때만 돈다. 수십 명이면 헝가리안으로.
+        private void RebuildHomes(List<EnemyView> members)
         {
-            int count = Mathf.Max(group.Count, 1);
+            homes.Clear();
+            EnemyRing.SpreadSlots(members.Count, Center, Mathf.Max(stageRadius - homeEdgeMargin, 0f), slotScratch);
 
-            for (int i = 0; i < group.Count; i++)
+            for (int n = 0; n < members.Count; n++)
             {
-                var view = group[i];
+                int bestSlot = -1;
+                EnemyView bestView = null;
+                float bestSqr = float.MaxValue;
 
-                Vector3 slot = EnemyRing.PickOrbitSlot(
-                    player, i, count, distance, orbitPhase + phaseOffset,
-                    Center, stageRadius, JitterOf(view, orbitJitter));
+                for (int s = 0; s < slotScratch.Count; s++)
+                {
+                    if (float.IsNaN(slotScratch[s].x)) continue;   // 이미 배정됨
 
-                view.SetWander(slot, wanderSpeed);
+                    foreach (var view in members)
+                    {
+                        if (homes.ContainsKey(view)) continue;
+
+                        float sqr = Vector3.ProjectOnPlane(slotScratch[s] - view.transform.position, Vector3.up).sqrMagnitude;
+                        if (sqr >= bestSqr) continue;
+
+                        bestSqr = sqr;
+                        bestSlot = s;
+                        bestView = view;
+                    }
+                }
+
+                if (bestView == null) break;
+
+                homes[bestView] = slotScratch[bestSlot];
+                slotScratch[bestSlot] = new Vector3(float.NaN, 0f, 0f);
             }
+        }
+
+        /// <summary>
+        /// 다음 상대 후보가 될 수 있는가. 무대에 있고, 교전·기습 예약·등장 연출 중이 아니어야 한다
+        /// (<see cref="TakeNearestTarget"/>의 후보 필터와 같은 술어).
+        /// </summary>
+        private bool IsStandbyCandidate(EnemyView view) =>
+            view != null && ring.Contains(view) && !IsEngaged(view) && !view.HasPendingAction && !view.SpawnWarping;
+
+        /// <summary>
+        /// 이번 패턴의 계획으로 <b>다음 상대 후보</b>를 정한다 — 이 패턴이 끝날 플레이어 자리에 가장 가까운 적.
+        ///
+        /// <para><b>끝 자리</b> = 적 자리 − 축 × 거리 커브의 끝 값. 커브가 음수로 끝나면(관통) 적 뒤편이고,
+        /// 커브가 없으면 도착 자리 그대로다(§11-9 — 새 계산 없음).</para>
+        ///
+        /// <para><b>대기 거리는 지금 패턴의 이동 창으로 정한다</b> — 다음 패턴은 아직 큐에 없어 창을 모른다.
+        /// 리듬이 국소적으로 비슷하다는 가정이고, 틀려도 <see cref="standbyMaxDistance"/>가 오차를 묶는다.
+        /// 짧게라도 달리게 하는 것이 목적이다(창이 길면 바로 옆에 서 있어 플레이어가 오래 선다).</para>
+        /// </summary>
+        // 커브의 '끝 값'을 묻는 시각. AnimationCurve는 마지막 키 뒤를 끝 값으로 홀드한다(§11-9).
+        private const float CurveEndTime = 1000f;
+
+        private void AssignStandby(Reservation r, DuelPlan plan, float window)
+        {
+            standbyEnd = plan.EnemyPosition - plan.Axis * DuelDistanceOf(r.template, CurveEndTime);
+            standbyEnd.y = Center.y;
+            standbyLaneA = plan.PlayerPosition;
+            standbyLaneB = plan.EnemyPosition;
+
+            float gap = DuelBaseDistance();
+            float lo = standbyDistance;
+            float hi = Mathf.Max(standbyMaxDistance, lo);
+            standbyRange = Mathf.Clamp(cruiseSpeed * Mathf.Max(window, 0f) + gap, lo, hi);
+
+            candidateScratch.Clear();
+            positionScratch.Clear();
+
+            foreach (var e in ring)
+            {
+                if (!IsStandbyCandidate(e)) continue;
+
+                candidateScratch.Add(e);
+                positionScratch.Add(e.transform.position);
+            }
+
+            int index = EnemyRing.PickTargetByDistance(positionScratch, standbyEnd, 0f);
+            standbyOpponent = index >= 0 ? candidateScratch[index] : null;
+        }
+
+        /// <summary>
+        /// 후보가 설 자리 — 끝 자리에서 <b>후보가 원래 있던 쪽으로</b> <see cref="standbyRange"/>만큼.
+        /// 그쪽에서 걸어오므로 이동이 가장 짧고, 다가오는 동안 방향이 안 바뀐다.
+        /// 계획된 통로(지금 교전)를 비키고 무대 안으로 자른다.
+        /// </summary>
+        private Vector3 StandbySpot(EnemyView view)
+        {
+            Vector3 dir = Vector3.ProjectOnPlane(view.transform.position - standbyEnd, Vector3.up);
+
+            // 끝 자리 바로 위에 서 있다 — 축의 옆으로 뺀다(지금 상대 쪽을 피한다).
+            if (dir.sqrMagnitude < 1e-4f) dir = Vector3.Cross(Vector3.up, duelAxis);
+            if (dir.sqrMagnitude < 1e-4f) dir = Vector3.right;
+
+            Vector3 spot = standbyEnd + dir.normalized * standbyRange;
+
+            if (separationRadius > 0f)
+            {
+                spot += EnemyRing.SeparationPush(spot, standbyEnd, standbyLaneB, separationRadius);
+                spot += EnemyRing.SeparationPush(spot, standbyLaneA, standbyLaneB, separationRadius);
+            }
+
+            spot = ClampToStage(spot);
+            spot.y = view.transform.position.y;
+            return spot;
+        }
+
+        /// <summary>
+        /// 자리까지 멀수록 빠르다. <b>슬롯은 플레이어를 따라 움직이므로</b>(대시 4.5 m/s, 겹 재배정)
+        /// 걷기 속도 하나로는 영영 못 따라잡는다. 비례 추종이라 가까워지면 저절로 느려지고,
+        /// <see cref="catchUpStartDistance"/> 안쪽은 예전 속도 그대로다(docs/WanderCatchUp).
+        /// </summary>
+        private float WanderSpeedFor(EnemyView view, Vector3 slot)
+        {
+            Vector3 flat = slot - view.transform.position;
+            flat.y = 0f;
+            float excess = Mathf.Max(flat.magnitude - catchUpStartDistance, 0f);
+            return Mathf.Min(wanderSpeed + catchUpGain * excess, Mathf.Max(maxWanderSpeed, wanderSpeed));
         }
 
         private EnemyDefinition PickDefinition()
@@ -1223,17 +1328,13 @@ namespace EnemySpace
         }
 
         /// <summary>
-        /// <b>다음 표적을 창이 고른다</b> — 여기가 속도감의 심장이다.
+        /// <b>다음 표적은 가장 가까운 적이다</b> — 미리 와서 기다린 후보(<see cref="standbyOpponent"/>)가 있으면 그것.
+        /// 플레이어가 패턴 사이에 움직이는 거리를 최소로 둔다(docs/SpreadAndStandby).
         ///
-        /// <para>창은 음악이 정해 0.5~2.1초로 4배 흔들린다. 거리를 고정하면 <b>속도가 그만큼 흔들린다.</b>
-        /// 거꾸로 <c>cruiseSpeed × 창</c>을 목표 거리로 삼으면 <b>체감 속도가 일정</b>해지고,
-        /// 짧은 구간은 근거리 난타 / 긴 구간은 무대 횡단 대시로 자연히 갈린다.</para>
-        ///
-        /// <para><b><c>playerShare</c>로 나누는 것이 핵심이다.</b> 플레이어는 간격의 일부만 가므로
-        /// 그 몫이 <c>cruiseSpeed × 창</c>이 되려면 간격은 그보다 커야 한다.
-        /// 안 나누면 비율을 올릴수록 오히려 느려진다.</para>
+        /// <para><b>⚠ 예전에는 창이 거리를 골랐다</b>(<c>cruiseSpeed × 창</c>에 가장 가까운 적 — 속도감 규칙).
+        /// 그 규칙은 폐기됐고, '짧게라도 달린다'는 이제 후보가 기다리는 거리(<see cref="AssignStandby"/>)가 맡는다.</para>
         /// </summary>
-        private EnemyView TakeTargetForWindow(float window, float duelDistance)
+        private EnemyView TakeNearestTarget()
         {
             // ⚠ 마름 방지 — 적 수는 채보가 정하므로(PrepareStage) 여기가 빈다는 것은 채보와 런타임이 어긋났다는 뜻이다.
             // 조용히 무연출로 흘리지 않고, 한 명 세워 전투를 이어 가면서 저작자에게 알린다.
@@ -1247,13 +1348,19 @@ namespace EnemySpace
 
             if (ring.Count == 0) return null;
 
+            // 미리 와 있는 후보가 곧 정답이다 — 그러려고 보내 둔 것이다.
+            if (standbyOpponent != null && IsStandbyCandidate(standbyOpponent))
+            {
+                var waiting = standbyOpponent;
+                standbyOpponent = null;
+                ring.Remove(waiting);
+                waiting.ApplyBackgroundBudget(false);
+                return waiting;
+            }
+
             Vector3 from = PlayerPosition;
 
-            float desired = cruiseSpeed * Mathf.Max(window, 0f) / Mathf.Max(playerShare, 0.01f) + duelDistance;
-            desired = Mathf.Clamp(desired, minTargetDistance, stageRadius * 2f);
-
-            // 후보는 무대에 선 적 전부다 — 무리로 묶지 않으므로 거리 선택지가 무대 전체에 퍼져 있다
-            // (docs/CombatLegibility).
+            // 후보는 무대에 선 적 전부다(docs/CombatLegibility).
             candidateScratch.Clear();
             positionScratch.Clear();
 
@@ -1286,10 +1393,11 @@ namespace EnemySpace
                 }
             }
 
-            int index = EnemyRing.PickTargetByDistance(positionScratch, from, desired);
+            int index = EnemyRing.PickTargetByDistance(positionScratch, from, 0f);
             if (index < 0) return null;
 
             var picked = candidateScratch[index];
+            if (picked == standbyOpponent) standbyOpponent = null;
             ring.Remove(picked);
             picked.ApplyBackgroundBudget(false);
             return picked;
@@ -1393,9 +1501,8 @@ namespace EnemySpace
         /// 도착은 언제나 마감이다. 그러면 <c>convergeUntil</c>이 그 늦은 시각이 되어
         /// <b>서 있는 구간(= 애니메이션 공백)이 통째로 사라진다</b>(docs/EnemyAmbushDodge 정정 6 A).</para>
         ///
-        /// <para><b>예전에는 필요 없었다</b> — <see cref="TakeTargetForWindow"/>가 <c>cruiseSpeed × 창</c>으로
-        /// 거리를 잡아 속도가 이미 일정했기 때문이다. <b>§11-6 무리 배치가 그 전제를 깼다</b>:
-        /// 후보가 무리(반경 2m) 안으로 묶여 거리가 창에 비례하지 않으므로, 창이 길수록 오히려 느리게 걷는다.</para>
+        /// <para>표적 거리가 창에 비례하지 않으므로(가장 가까운 적 — <see cref="TakeNearestTarget"/>)
+        /// 이것이 없으면 창이 길수록 오히려 느리게 걷는다.</para>
         ///
         /// <para><b>⚠ <see cref="playerArriveSlack"/>은 상수여야 한다.</b> 창의 비율로 만들면
         /// "창에 반비례하는 속도"가 그대로 되돌아온다.</para>
@@ -1412,9 +1519,8 @@ namespace EnemySpace
         /// <summary>
         /// 플레이어가 도착할 시각. <b>재접근(같은 상대와 이어 싸움)에서만 앞당긴다.</b>
         ///
-        /// <para>주 경로(새 표적)는 <see cref="TakeTargetForWindow"/>가 <c>cruiseSpeed × 창</c>으로 거리를 잡아
-        /// 이미 체감 속도가 일정하다 — 거기서 창을 더 줄이면 <c>cruiseSpeed</c>를 넘어 달린다.
-        /// 반면 재접근은 그 규율을 안 거쳐 거리를 <c>failRetreatDistance</c>가 통째로 정하고,
+        /// <para>주 경로(새 표적)는 <see cref="ResolvePlayerArrival"/>이 <c>cruiseSpeed</c>로 도착을 앞당긴다.
+        /// 재접근은 그 규율을 안 거쳐 거리를 <c>failRetreatDistance</c>가 통째로 정하고,
         /// 창이 길면 그 거리가 창 전체로 늘어져 <b>0.9 m/s로 기어간다</b>. 이 경로에만 비율을 건다.</para>
         /// </summary>
         private float ResolvePlayerArriveTime(float arriveTime, float departTime, bool reapproach)
@@ -1510,7 +1616,7 @@ namespace EnemySpace
         ///
         /// <para>여기가 <c>currentOpponent</c>를 <b>정하는</b> 유일한 지점이다. 호출 시점이 곧
         /// "이전 패턴의 성패가 반영된 뒤"이고, 동시에 <b>창을 알 수 있는 유일한 시점</b>이라
-        /// 표적 선택(<see cref="TakeTargetForWindow"/>)도 여기서 한다.</para>
+        /// 표적 선택(<see cref="TakeNearestTarget"/>)도 여기서 한다.</para>
         /// </summary>
         private void BindReservation(Reservation r)
         {
@@ -1546,25 +1652,21 @@ namespace EnemySpace
 
             // 출발은 직전 애니메이션이 완전히 마무리된 뒤다 — 그 전에 움직이면 휘두르는 채로 미끄러진다.
             // ⚠ 도착 마감은 못 넘긴다(칼이 맞는 시각이 우선). 여유가 없으면 departTime == arriveTime이 되어
-            // 이동 창이 0이 되고, 그러면 아래 TakeTargetForWindow가 '바로 옆의 적'을 고른다 — 그것이 옳다.
+            // 이동 창이 0이 된다. 그 창은 다음 상대 후보가 기다릴 거리를 정한다(AssignStandby).
             float departTime = playerActionPlayer != null
                 ? Mathf.Clamp(playerActionPlayer.ActionSettleTime, Time.time, arriveTime)
                 : Time.time;
-
-            // 표적 선택도 '도착 시각의 간격'을 쓴다 — 커브가 그 뒤 간격을 바꿔도
-            // 어느 적을 고를지는 붙는 순간의 거리로 정해야 창과 속도감이 맞는다(§11-2).
-            float duelDistance = DuelDistanceOf(r.template, arriveTime - r.impactTime);
 
             // 상대가 남아 있다 = 직전 교전이 처치로 끝나지 않았다 = 같은 적에게 다시 다가간다.
             // 이 경로만 거리가 창에 안 맞춰지므로 여기서만 이동 시간을 줄인다.
             bool reapproach = currentOpponent != null;
 
-            // 상대가 비어 있으면(직전 교전이 처치로 끝났다) 창에 맞는 거리의 적을 새로 고른다.
+            // 상대가 비어 있으면(직전 교전이 처치로 끝났다) 미리 와 있던 후보, 없으면 가장 가까운 적을 새로 고른다.
             // 살아 있으면 그대로 이어 싸운다 — "실패하면 같은 상대와 계속"이 여기서 지켜진다.
             if (currentOpponent == null)
             {
                 var previous = currentOpponent;
-                currentOpponent = TakeTargetForWindow(arriveTime - departTime, duelDistance);
+                currentOpponent = TakeNearestTarget();
                 if (currentOpponent != previous) OnOpponentChanged?.Invoke(previous, currentOpponent);
 
                 // 새 상대 = 새 사슬. 누적은 상대와 수명을 같이한다.
@@ -1575,16 +1677,16 @@ namespace EnemySpace
             var opponent = currentOpponent;
             r.opponent = opponent;
 
-            // 대기 겹을 여기서 한 번 뽑는다 — 패턴당 한 번이어야 경계에 선 둘이 자리를 바꾸지 않는다.
-            RefreshEngageRing();
-
             var plan = BuildDuelPlan(opponent, r.template, arriveTime,
                                      ResolvePlayerArriveTime(arriveTime, departTime, reapproach),
                                      departTime, r.impactTime);
             lastPlan = plan;
             OnDuelScheduled?.Invoke(plan);
 
-            AssignEngageFormation(r, plan, arriveTime, duelDistance);
+            AssignEngageFormation(r, plan);
+
+            // 교전이 다 찬 뒤에 고른다 — 먼저 고르면 다수 교전의 나머지 인원으로 뽑혀 나간다.
+            AssignStandby(r, plan, arriveTime - departTime);
 
             if (r.cue.projectile != null && projectileDirector != null)
             {
@@ -1631,7 +1733,7 @@ namespace EnemySpace
         /// <summary>
         /// 교전에서 빠진 <b>살아 있는</b> 적을 무대로 되돌린다.
         ///
-        /// <para><see cref="TakeTargetForWindow"/>가 교전에 들이면서 <c>ring</c>에서 빼 가므로,
+        /// <para><see cref="TakeNearestTarget"/>가 교전에 들이면서 <c>ring</c>에서 빼 가므로,
         /// 되돌리지 않으면 <b>어느 목록에도 없는 미아</b>가 된다 — 배회도 이격도 기습 후보도 실루엣도 그를 모른다.</para>
         ///
         /// <para>자리를 따로 안 잡는다 — 다음 프레임에 <see cref="TickWander"/>가 궤도 슬롯을 준다
@@ -1657,7 +1759,7 @@ namespace EnemySpace
         ///
         /// <para><b>인원은 패턴이 든다</b>(<c>Pattern.EngagedCount</c>) — 디렉터는 그 수만큼 채울 뿐이다.</para>
         /// </summary>
-        private void AssignEngageFormation(Reservation r, DuelPlan plan, float arriveTime, float duelDistance)
+        private void AssignEngageFormation(Reservation r, DuelPlan plan)
         {
             // 대표를 목록 맨 앞에 둔다. 사슬에서는 이미 들어 있다.
             if (currentOpponent != null && !engagedOpponents.Contains(currentOpponent))
@@ -1665,7 +1767,7 @@ namespace EnemySpace
 
             int want = r.template != null ? r.template.EngagedCount : 1;
 
-            // ⚠ 남으면 먼저 놓아준다. 교전에 들 때 ring에서 빠지므로(TakeTargetForWindow) 그냥 목록에서만 지우면
+            // ⚠ 남으면 먼저 놓아준다. 교전에 들 때 ring에서 빠지므로(TakeNearestTarget) 그냥 목록에서만 지우면
             //   ring에도 목록에도 없는 <b>미아</b>가 되어 배회·이격·기습 후보·실루엣에서 통째로 사라진다.
             //   그리고 자리 배정이 인덱스로 도는데 인원이 저작값보다 많으면 범위를 넘어 <b>둘이 한 점에 겹쳐 선다</b>.
             //   ⚠ 대표(인덱스 0)는 절대 안 놓는다 — want가 최소 1이라 뒤에서 자르면 자동으로 지켜진다.
@@ -1676,10 +1778,10 @@ namespace EnemySpace
                 engagedOpponents.RemoveAt(last);
             }
 
-            // 모자라면 채운다 — 고르는 규율은 대표와 같다(창에 맞는 거리). 뽑힌 뒤 자기 자리로 걸어간다.
+            // 모자라면 채운다 — 고르는 규율은 대표와 같다(가까운 순). 뽑힌 뒤 자기 자리로 걸어간다.
             while (engagedOpponents.Count < want)
             {
-                var extra = TakeTargetForWindow(arriveTime - plan.PlayerDepartTime, duelDistance);
+                var extra = TakeNearestTarget();
                 if (extra == null) break;   // 무대에 더 없다 — 있는 만큼으로 교전한다
 
                 engagedOpponents.Add(extra);
@@ -1939,7 +2041,7 @@ namespace EnemySpace
         /// 실패한 적이 물러날 거리. <b>다음 패턴의 창이 감당하면 회피, 아니면 0(= 제자리 패링)</b>이다.
         ///
         /// <para><b>왜 조건부인가</b>: 물러나면 플레이어가 다시 다가가야 하는데, 그 재접근은
-        /// <see cref="TakeTargetForWindow"/>를 안 거친다(같은 적이 유지되므로). 즉 거리를 창에 맞추는 규율이
+        /// <see cref="TakeNearestTarget"/>를 안 거친다(같은 적이 유지되므로). 즉 거리를 창에 맞추는 규율이
         /// 빠져 있어 <b>창이 짧으면 그대로 늘어져 기어간다</b> — 실측 0.9 m/s, <see cref="cruiseSpeed"/>의 1/5.
         /// 창이 넉넉할 때만 물러나면 그 구간은 <c>cruiseSpeed</c>로 달려와 회피가 회피로 보이고,
         /// 짧은 구간은 제자리 공방이 된다. <b>음악이 정한 창이 곧 연출을 고른다.</b></para>
@@ -1976,9 +2078,9 @@ namespace EnemySpace
         {
             float retreat = RetreatDistanceOf(r.template);
 
-            // 적이 공격자인 패턴의 결말은 어느 쪽이든 물러난다 — 성공은 패링당해 밀려나는 것이고,
-            // 실패는 벤 뒤의 여파다. 둘 다 회피가 아니므로 창을 보지 않는다.
-            if (AttackerOf(r.template) == Attacker.Enemy) return retreat;
+            // 적이 공격자인 패턴: 성공(패링당함)은 제자리에서 젖혀지기만 하고 밀려나지 않는다 — 넉백은 삭제됐다.
+            // 실패는 벤 뒤의 여파라 그대로 물러난다. 둘 다 회피가 아니므로 창을 보지 않는다.
+            if (AttackerOf(r.template) == Attacker.Enemy) return playerSucceeded ? 0f : retreat;
 
             // 여기부터는 전부 Attacker.Player다 — 적이 안 휘두른 패턴이고, 결말이 어느 쪽이든 제자리에 선다.
             //
@@ -1987,7 +2089,7 @@ namespace EnemySpace
             // 혼자 뒷구르기하는 그림이 된다. 거리 0이 곧 패링이라는 규칙은 EnemyView.Resolve의 parried 식에
             // 이미 있고 reactionClip 선택식도 그 값을 보고 Pattern.EnemyParry를 고른다 — 그림에 새 코드가 0줄이다.
             //
-            // 성공(사슬 중간)이 0인 이유는 다르다. 물러나면 재접근이 TakeTargetForWindow를 안 거쳐
+            // 성공(사슬 중간)이 0인 이유는 다르다. 물러나면 재접근이 TakeNearestTarget를 안 거쳐
             // 거리가 창에 안 맞춰지고, 사슬은 그 구간을 매 타격 반복하게 된다(docs/FailConverge/).
             //
             // 예전에는 실패만 다음 패턴의 창을 재서 회피와 패링을 갈랐다. 그 전제가 "플레이어가 헛스윙한다"였고
@@ -2432,7 +2534,7 @@ namespace EnemySpace
 
         /// <summary>
         /// 이격으로 무대를 벗어난 자리를 경계에 붙인다. <b>이것만 막는다</b> —
-        /// 무대 밖 적은 <c>TakeTargetForWindow</c>의 후보 판정과 카메라 프레이밍을 동시에 흔든다.
+        /// 무대 밖 적은 <c>TakeNearestTarget</c>의 후보 판정과 카메라 프레이밍을 동시에 흔든다.
         /// 나머지 표류(집결지에서 조금 벗어남)는 다음 배회·재배치가 흡수한다.
         /// </summary>
         private Vector3 ClampToStage(Vector3 position)
@@ -2447,9 +2549,10 @@ namespace EnemySpace
 
         private void ReleaseEnemy(EnemyView view)
         {
-            // ⚠ 대기 링·교전 목록에서 먼저 뺀다 — 안 빼면 다음 대여가 잘못된 겹으로 나오거나
+            // ⚠ 자리·후보·교전 목록에서 먼저 뺀다 — 안 빼면 다음 대여가 예전 자리·후보 자격을 물려받거나
             //   이미 죽은 적이 교전 중으로 남는다(§11-8 아웃라인과 같은 함정).
-            engageRing.Remove(view);
+            homes.Remove(view);
+            if (view == standbyOpponent) standbyOpponent = null;
             engagedOpponents.Remove(view);
 
             view.ResetState();

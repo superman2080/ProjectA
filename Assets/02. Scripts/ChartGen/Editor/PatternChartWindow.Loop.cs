@@ -74,8 +74,8 @@ namespace ChartGen
         /// <summary>씬 <c>EnemyDirector.maxAliveEnemies</c>의 기본값 복제. 툴은 씬을 모른다(<see cref="WarnEngagedCapacity"/>).</summary>
         private const int AssumedMaxAlive = 10;
 
-        /// <summary>씬 <c>EnemyDirector.engageSlotCount</c>의 기본값 복제.</summary>
-        private const int AssumedEngageSlots = 3;
+        /// <summary>런타임 하한의 복제 — 교전 인원 + 다음 상대 후보 1명(<c>EnemyDirector.ResolveMaxAlive</c>).</summary>
+        private const int AssumedStandbyCount = 1;
 
         private bool IsLoopMode => mode == ChartAuthoring.Loop;
 
@@ -605,11 +605,11 @@ namespace ChartGen
                 max = Mathf.Max(max, d.template.EngagedCount);
             }
 
-            if (max + AssumedEngageSlots <= AssumedMaxAlive) return;
+            if (max + AssumedStandbyCount <= AssumedMaxAlive) return;
 
             Report(
-                $"[PatternChartWindow] 최대 교전 인원이 {max}명입니다 - 씬의 동시 인원(가정 {AssumedMaxAlive}) + " +
-                $"대기 자리(가정 {AssumedEngageSlots})로는 모자라 런타임이 상한을 {max + AssumedEngageSlots}으로 끌어올립니다. " +
+                $"[PatternChartWindow] 최대 교전 인원이 {max}명입니다 - 교전 인원 + " +
+                $"다음 상대 후보 {AssumedStandbyCount}명이 씬의 동시 인원(가정 {AssumedMaxAlive})을 넘어 런타임이 상한을 {max + AssumedStandbyCount}으로 끌어올립니다. " +
                 "의도한 인원이면 EnemyDirector.maxAliveEnemies를 그만큼 올려 두세요.");
         }
 

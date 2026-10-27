@@ -77,6 +77,19 @@ namespace EnemySpace
         [Tooltip("Walk → Idle 전환 속도(m/s). enter보다 작아야 경계에서 깜빡이지 않는다.")]
         [SerializeField] private float walkExitSpeed = 0.12f;
 
+        [Tooltip("배회 Walk → Run 전환 속도(m/s). 걷기 배속 상한(walkClipSpeed × maxWalkSpeedScale ≈ 2.33)보다 조금 높게 —\n" +
+                 "그 위는 걷기 클립으로 발을 못 맞춘다(docs/WanderCatchUp).")]
+        [SerializeField] private float runEnterSpeed = 2.6f;
+
+        [Tooltip("배회 Run → Walk 전환 속도(m/s). enter보다 작아야 경계에서 깜빡이지 않는다.")]
+        [SerializeField] private float runExitSpeed = 2.0f;
+
+        [Tooltip("Run 스테이트의 Speed Multiplier 파라미터. 결투 접근에서는 1로 되돌린다.")]
+        [SerializeField] private string runSpeedParam = "RunSpeed";
+
+        [Tooltip("달리기 클립이 배속 1일 때 실제로 나아가는 속도(m/s). Samurai_Run 실측 3.44.")]
+        [SerializeField] private float runClipSpeed = 3.44f;
+
         [Header("Upper Body (배회 중 상체 고정)")]
         [Tooltip("배회 중 상체를 덮을 마스크 레이어 이름. 못 찾으면 이 기능만 조용히 꺼진다(배선 누락 규율).\n" +
                  "⚠ 왜 필요한가 — Walk 블렌드 트리의 WalkForward는 칼을 '한 손'으로, 나머지 _HS 셋은 '두 손'으로 잡는다.\n" +
@@ -396,7 +409,13 @@ namespace EnemySpace
             if (Current == Phase.Windup || Current == Phase.Dying) return;
             if (Time.time < reactionUntil) return;
 
+            SetRunSpeed(1f); // 결투 접근의 Run은 배회가 남긴 배속을 물려받으면 안 된다
             CrossFade(moving && wantsLocomotion ? moveStateName : idleStateName);
+        }
+
+        private void SetRunSpeed(float scale)
+        {
+            if (animator != null && !string.IsNullOrEmpty(runSpeedParam)) animator.SetFloat(runSpeedParam, scale);
         }
 
         /// <summary>
@@ -418,6 +437,7 @@ namespace EnemySpace
         private Vector2 blend;
         private float smoothedSpeed;
         private bool walkingNow;
+        private bool runningNow;
 
         /// <summary>지금 배회 중인가. 디렉터가 새 슬롯을 줄지 판단하는 데 쓴다.</summary>
         public bool Wandering => wandering;
@@ -432,7 +452,7 @@ namespace EnemySpace
         /// <b>클립이 예약돼 있는가</b>(공격 또는 리액션). <c>IsIdle</c>보다 <b>좁다</b> —
         /// 이동 중은 포함하지 않는다.
         ///
-        /// <para><b>⚠ 좁은 것이 요구다.</b> 이 값을 쓰는 곳은 상대 배정(<c>EnemyDirector.TakeTargetForWindow</c>)이고,
+        /// <para><b>⚠ 좁은 것이 요구다.</b> 이 값을 쓰는 곳은 상대 배정(<c>EnemyDirector.TakeNearestTarget</c>)이고,
         /// 거기서 <c>BusyReasonBy</c>로 넓게 막으면 <b>이동 중인 적까지 후보에서 빠진다</b> —
         /// 무리 집결·링 복귀·등장 걸어오기는 상시 일어나는 정상 상태라(§11-6) 표적 선택이 통째로 좁아진다.
         /// 막아야 하는 것은 <b>이미 자기 클립을 든 적</b> 하나뿐이다.</para>
@@ -472,6 +492,7 @@ namespace EnemySpace
             blendVelocity = Vector2.zero;
             smoothedSpeed = 0f;
             walkingNow = false;
+            runningNow = false;
             ApplyBlend(Vector2.zero);
 
             // 배속을 1로 되돌린다 — 0으로 남기면 다음에 Walk에 들어갈 때 한 프레임 얼어붙는다.
@@ -566,6 +587,25 @@ namespace EnemySpace
                 // 하한을 둔다 — 0에 가까우면 걷기가 얼어붙어 '멈춘 것처럼' 보인다.
                 float scale = walkClipSpeed > 0.01f ? smoothedSpeed / walkClipSpeed : 1f;
                 animator.SetFloat(walkSpeedParam, Mathf.Clamp(scale, 0.15f, Mathf.Max(maxWalkSpeedScale, 0.2f)));
+            }
+
+            // 자리에서 멀어 빨라지면 걷기로는 발을 못 맞춘다 — Run으로 넘긴다(docs/WanderCatchUp).
+            // Idle↔Walk와 같은 히스테리시스.
+            if (runningNow) { if (smoothedSpeed < runExitSpeed) runningNow = false; }
+            else if (smoothedSpeed > runEnterSpeed) runningNow = true;
+
+            if (runningNow)
+            {
+                // ⚠ Run은 전진 단일 클립이라 플레이어를 보며 달리면 게걸음이 된다 — 진행 방향을 본다.
+                //   그동안 TickGaze는 물러난다.
+                if (step.sqrMagnitude > 1e-8f)
+                    transform.rotation = Quaternion.RotateTowards(
+                        transform.rotation, Quaternion.LookRotation(step), gazeTurnSpeed * Time.deltaTime);
+
+                SetRunSpeed(runClipSpeed > 0.01f ? Mathf.Clamp(smoothedSpeed / runClipSpeed, 0.5f, 2f) : 1f);
+                CrossFadeSticky(moveStateName);
+                SetUpperBody(false); // §11-7: Run은 단일 클립이라 상체를 덮지 않는다
+                return;
             }
 
             CrossFadeSticky(walkingNow ? walkStateName : idleStateName);
@@ -697,7 +737,7 @@ namespace EnemySpace
         private void TickGaze()
         {
             if (gazeTarget == null || gazeTurnSpeed <= 0f) return;
-            if (moving) return;
+            if (moving || runningNow) return; // 배회 달리기는 진행 방향을 본다(TickWander가 회전을 소유)
             if (Current == Phase.Windup || Current == Phase.Dying) return;
 
             Vector3 direction = gazeTarget.position - transform.position;
@@ -881,7 +921,7 @@ namespace EnemySpace
         ///
         /// <para><b>둘을 가르는 것은 <paramref name="retreatDistance"/>다</b> — 0이면 패링, 양수면 회피.
         /// 판단은 <c>EnemyDirector.ResolveRetreatDistance</c>가 <b>다음 패턴의 창</b>을 보고 한다(뷰는 창을 모른다).
-        /// 물러나면 플레이어가 다시 다가와야 하는데 그 재접근은 <c>TakeTargetForWindow</c>를 안 거쳐
+        /// 물러나면 플레이어가 다시 다가와야 하는데 그 재접근은 <c>TakeNearestTarget</c>를 안 거쳐
         /// 거리가 후퇴 거리로만 정해진다 — 창이 짧으면 그대로 늘어져 <b>0.9 m/s로 기어가고</b>,
         /// 그 사이 Attack 레이어 웨이트가 1이라 로코모션조차 안 보인다(docs/FailConverge/).</para>
         ///
@@ -1727,6 +1767,8 @@ namespace EnemySpace
             hasPendingAttack = false;
             hasPendingReaction = false;
             attackStarted = false;
+            runningNow = false;   // 안 끄면 다음 대여가 시선 고정이 꺼진 채 나온다
+            SetRunSpeed(1f);
             Current = Phase.RingIdle;
             upperBodyOn = false;
             upperBodyWeight = 0f;

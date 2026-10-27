@@ -214,37 +214,30 @@ namespace EnemySpace
             return bestFallback;
         }
 
-        // ── 배회 궤도 (docs/EnemyIdleWander) ──────────────────────────────────
+        // ── 고른 분포 (docs/SpreadAndStandby) ─────────────────────────────────
 
         /// <summary>
-        /// 플레이어 주위 배회 궤도의 <paramref name="index"/>번째 자리.
+        /// 원 안에 <paramref name="count"/>개의 점을 <b>고르게</b> 뿌린다 — 해바라기 배치(Vogel 나선).
+        /// i번째 점은 반경 <c>R·√((i+0.5)/N)</c>, 각도 <c>i × 137.5°</c>(황금각)에 놓인다.
         ///
-        /// <para><b>각도를 균등 분할하는 것이 곧 겹침 방지다.</b> 서로 밀어내는 반발 계산을 두지 않는다 —
-        /// 그게 원래 "적이 흩어져서 정신없다"의 원인이었다(<see cref="PickStagePosition"/>의 clearance 최대화).
-        /// 균등 분할은 결정적이고, 인덱스가 고정이면 적끼리 자리를 바꾸며 서로를 가로지르는 일도 없다.</para>
-        ///
-        /// <para><paramref name="phase"/>가 시간에 따라 도는 값이라 궤도 전체가 천천히 회전한다.
-        /// <paramref name="jitter"/>는 개체별 고정 오프셋 — 없으면 넷이 정확한 원 위에 서서 인공적이다.</para>
-        ///
-        /// <para>결과는 무대 안으로 클램프된다. 플레이어가 가장자리에 붙어 있으면 궤도의 바깥쪽 절반이
-        /// 무대 밖이므로, 그 자리는 <b>거리를 줄여</b> 안으로 당긴다 — 각도를 바꾸면 자리가 뒤섞인다.</para>
+        /// <para><b>결정적이고 반발 계산이 없다.</b> 같은 인원이면 언제나 같은 점이라, 인원이 안 바뀌는 동안
+        /// 적끼리 자리를 바꾸며 서로를 가로지르는 일이 없다. 플레이어를 기준으로 삼지 않으므로
+        /// 플레이어가 달려도 분포가 따라오지 않는다.</para>
         /// </summary>
-        public static Vector3 PickOrbitSlot(
-            Vector3 playerPosition, int index, int count, float standoffDistance, float phase,
-            Vector3 stageCenter, float stageRadius, float jitter = 0f)
+        /// <param name="output">결과를 담을 목록. 비우고 채운다(할당 0).</param>
+        public static void SpreadSlots(int count, Vector3 center, float radius, List<Vector3> output)
         {
-            count = Mathf.Max(count, 1);
-            index = Mathf.Clamp(index, 0, count - 1);
+            output.Clear();
+            if (count <= 0) return;
 
-            float angle = phase + 360f * index / count + jitter;
-            Vector3 direction = AngleToPosition(Vector3.zero, angle, 1f);
+            const float GoldenAngle = 137.50776f;
+            radius = Mathf.Max(radius, 0f);
 
-            float distance = Mathf.Max(standoffDistance, 0.1f);
-            distance = Mathf.Min(distance, TravelInsideCircle(playerPosition, direction, stageCenter, stageRadius, distance));
-
-            Vector3 slot = playerPosition + direction * distance;
-            slot.y = playerPosition.y;
-            return slot;
+            for (int i = 0; i < count; i++)
+            {
+                float r = radius * Mathf.Sqrt((i + 0.5f) / count);
+                output.Add(AngleToPosition(center, i * GoldenAngle, r));
+            }
         }
 
         /// <summary>

@@ -1225,7 +1225,7 @@ namespace ChartGen
         private void DrawOpenActionEditorButton(Pattern template)
         {
             if (GUILayout.Button("Pattern Action Editor로 열기"))
-                AnimationClipTrimmerWindow.Open(template);
+                PatternActionEditorWindow.Open(template);
         }
 
         /// <summary>

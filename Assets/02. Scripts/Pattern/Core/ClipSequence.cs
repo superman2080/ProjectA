@@ -5,7 +5,7 @@ namespace PatternSpace
 {
     /// <summary>
     /// 한 패턴이 <b>클립 여러 개를 순서대로</b> 재생할 때의 시간 계산. 런타임(<c>CharacterActionPlayer</c>)과
-    /// 저작 툴(<c>Animation Clip Trimmer</c>)이 <b>같은 함수</b>를 부르므로 두 그림이 어긋날 코드가 존재하지 않는다
+    /// 저작 툴(<c>Pattern Action Editor</c>)이 <b>같은 함수</b>를 부르므로 두 그림이 어긋날 코드가 존재하지 않는다
     /// (<see cref="DuelGap"/>과 같은 자리·같은 규율).
     ///
     /// <para><b>정렬 앵커는 여전히 하나뿐이다</b> — 마지막 클립(<c>playerAttack</c>/<c>playerParry</c>)의

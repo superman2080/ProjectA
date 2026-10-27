@@ -1,5 +1,7 @@
 # Plan — CombatLegibility
 
+> ⚠ **일부 폐기(2026-10-27)**: 거리 세 단계(대기 `engageDistance` · 후방 `standoffDistance` 두 겹 궤도)와 창 기반 표적 선택은 `docs/SpreadAndStandby/`로 대체됐다 — 쉬는 적은 무대 전체에 고르게 서고, 다음 상대는 미리 와서 기다린 후보다.
+
 근거: `docs/CombatLegibility/Research_CombatLegibility.md`
 
 ## 방침

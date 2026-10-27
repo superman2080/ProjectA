@@ -86,17 +86,17 @@ namespace PatternSpace
 
         [Tooltip("패턴 진행 중 결투 간격(m). 키 시간 = 임팩트 기준 상대초(0 = 임팩트), 값 = 절대 간격.\n" +
                  "음수면 플레이어가 적을 지나쳐 뒤로 간다. 비우면 duelDistanceOffset 상수 경로 그대로.\n" +
-                 "저작은 Tools/Animation Clip Trimmer. 구동 구간은 플레이어 클립 재생 구간이다.")]
+                 "저작은 Tools/Pattern Action Editor. 구동 구간은 플레이어 클립 재생 구간이다.")]
         [SerializeField] private AnimationCurve duelDistanceCurve = new AnimationCurve();
 
         [Tooltip("패턴 진행 중 플레이어 높이(m). 키 시간 = 임팩트 기준 상대초(간격 커브와 같은 축), 값 = 지면 기준 절대 높이.\n" +
-                 "비우면 0(지면)이라 기존 동작 그대로다. 저작은 Tools/Animation Clip Trimmer.\n" +
+                 "비우면 0(지면)이라 기존 동작 그대로다. 저작은 Tools/Pattern Action Editor.\n" +
                  "⚠ 적 높이가 아니다 - 움직이는 것은 플레이어뿐이고 무대 원 안은 평면이다.")]
         [SerializeField] private AnimationCurve duelHeightCurve = new AnimationCurve();
 
         [Tooltip("이 패턴이 상대하는 적들이 설 자리. <b>리스트 길이가 곧 교전 인원이다.</b>\n" +
                  "좌표는 임팩트 시점 플레이어를 원점으로 한 결투 축 로컬 평면(m) - y = 앞, x = 오른쪽.\n" +
-                 "⚠ 비우면 마주보고 한 명(예전 경로). 저작은 Tools/Animation Clip Trimmer의 배치 패드.")]
+                 "⚠ 비우면 마주보고 한 명(예전 경로). 저작은 Tools/Pattern Action Editor의 배치 패드.")]
         [SerializeField] private List<Vector2> engageOffsets = new List<Vector2>();
 
         [Header("Mash (연타)")]
@@ -112,7 +112,7 @@ namespace PatternSpace
 
         [Tooltip("타격마다 번갈아 쓰는 '베기 + 맞는 리액션' 쌍들. 각 클립은 ImpactTime '부터' 재생된다.\n" +
                  "⚠ 정렬 대상이 아니다 — 타격 시각은 플레이어가 정하므로 역산할 시각이 없다.\n" +
-                 "비우면 무연출(아무 일도 안 일어난다). 저작은 Tools/Animation Clip Trimmer.")]
+                 "비우면 무연출(아무 일도 안 일어난다). 저작은 Tools/Pattern Action Editor.")]
         [SerializeField] private List<MashStrike> mashStrikes = new List<MashStrike>();
 
         [Header("Slice")]

@@ -165,8 +165,8 @@ public class TutorialDirector : MonoBehaviour
         enemyDirector.SetSpawnBudget(spawnBudget > 0 ? spawnBudget : -1);
         enemyDirector.PrepareStage(rosterCount);
 
-        // ⚠ 세워 두되 재운다. EnemyDirector.TickWander가 <b>플레이어 위치를 중심으로</b> 궤도 슬롯을
-        // 매 프레임 나눠 주므로(standoffDistance), 그냥 두면 허물이 25m 밖의 미오에게 걸어온다.
+        // ⚠ 세워 두되 재운다. EnemyDirector.TickWander가 배회 목표를
+        // 매 프레임 나눠 주므로(무대 전체의 고른 자리 · 다음 상대 후보), 그냥 두면 허물이 그리로 걸어간다.
         // 컴포넌트를 끄면 슬롯 배정이 멎어 <b>배회가 아예 시작되지 않고</b>(wandering이 false인 채로 남는다),
         // EnemyView는 자기 Update로 계속 도므로 <b>등장 이동(walk-in)은 그대로 마친 뒤 그 자리에 선다</b>.
         // 도착하면 SetRunning(false)가 깨운다.

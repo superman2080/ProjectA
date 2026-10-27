@@ -341,7 +341,7 @@ namespace SliceSpace.EditorTools
             {
                 EditorGUILayout.HelpBox(
                     "playerAttack의 ImpactTime이 지정되지 않았습니다(0 이하). 트림 끝으로 폴백되어 " +
-                    "유도된 평면이 실제 임팩트와 무관해집니다. Tools/Animation Clip Trimmer로 임팩트를 먼저 찍으세요.",
+                    "유도된 평면이 실제 임팩트와 무관해집니다. Tools/Pattern Action Editor로 임팩트를 먼저 찍으세요.",
                     MessageType.Error);
                 return;
             }
@@ -1163,7 +1163,7 @@ namespace SliceSpace.EditorTools
             if (attack.ImpactTime <= 0f)
             {
                 error = $"'{pattern.name}'의 playerAttack ImpactTime이 지정되지 않았습니다(0 이하). " +
-                        "Tools/Animation Clip Trimmer로 임팩트를 먼저 찍으세요.";
+                        "Tools/Pattern Action Editor로 임팩트를 먼저 찍으세요.";
                 return false;
             }
 

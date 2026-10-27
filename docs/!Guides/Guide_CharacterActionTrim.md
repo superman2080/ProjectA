@@ -1,4 +1,4 @@
-# Guide — 패턴 액션 저작 (`Tools/Animation Clip Trimmer`)
+# Guide — 패턴 액션 저작 (`Tools/Pattern Action Editor`)
 
 패턴 하나의 **전투 액션 짝**(플레이어 + 적)을 함께 저작하는 툴. 창 제목은 `Pattern Action Editor`다.
 
@@ -116,7 +116,7 @@
 
 ## 관련 코드/문서
 
-- 오서링 툴: `Assets/02. Scripts/Character/Editor/AnimationClipTrimmerWindow.cs` (시간 산술은 `Pattern/Core/DuetTimeline.cs`, 테스트됨)
+- 오서링 툴: `Assets/02. Scripts/Character/Editor/PatternActionEditorWindow.cs` (시간 산술은 `Pattern/Core/DuetTimeline.cs`, 테스트됨)
 - 재생·배속 로직: `Assets/02. Scripts/Character/CharacterActionPlayer.cs` (`HandleJudgeTargetBegan`, `TryStartPendingSuccess`, `PlaySlot`)
 - 트림 데이터: `Assets/02. Scripts/Pattern/Core/ClipAlignment.cs` (슬롯은 `Pattern.cs`)
 - 임팩트 프레임 정렬 설계: `docs/SliceImpactFrame/` · 다중 히트스톱: `docs/MultiHitStop/`
