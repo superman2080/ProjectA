@@ -9,19 +9,15 @@ namespace ChartGen
     /// <summary>
     /// SongChart를 오디오 재생 시각에 맞춰 순차적으로 PatternHandler.SetPattern에 흘려보내는 재생 글루.
     ///
-    /// <para><b>진행의 주인이기도 하다</b>(<see cref="StageMode.Loop"/>). 공격 패턴을 실패하면 그 엔트리는
-    /// 소비되지 않고 <b>사슬 머리부터 다시</b> 나오며, 스테이지는 곡 길이가 아니라
-    /// <b>모든 엔트리가 소비되면</b> 끝난다. 소비의 기준은 역할이 아니라 <b>대가를 치렀는가</b>다 —
-    /// 적의 칼이 닿았으면(<see cref="Pattern.HitsOnFail"/>) 그 엔트리는 끝난 것이다.
-    /// </para>
+    /// <para><b>진행의 주인이기도 하다</b>(<see cref="StageMode.Loop"/>). 모든 엔트리는 한 번 나오면 소비되고,
+    /// 스테이지는 곡 길이가 아니라 <b>모든 엔트리가 소비되면</b> 끝난다. 처치 엔트리를 끝냈는데 적 체력이 남았으면
+    /// <b>그만큼의 노트를 가진 패턴을 끼워 넣어</b> 갚게 한다(docs/EnemyHealth — 예전의 재시도를 대체한다).</para>
     ///
-    /// <para><b>⚠ 되감는 것은 채보 시계뿐이고 오디오는 손대지 않는다.</b> 재시도할 때
-    /// <see cref="chartOffset"/>을 밀어 채보 시계를 그 사슬의 스폰 시각으로 되돌리므로,
-    /// 뒤따르는 엔트리의 <b>간격</b>이 보존된다(그러지 않으면 재시도 뒤에 전부 쏟아진다).</para>
+    /// <para><b>⚠ 끼워 넣을 때 미는 것은 채보 시계뿐이고 오디오는 손대지 않는다.</b>
+    /// <see cref="chartOffset"/>을 밀어 뒤따르는 엔트리를 통째로 뒤로 보내므로 그 <b>간격</b>이 보존된다.</para>
     ///
-    /// <para><b>⚠ 드리프트는 박의 정수배로만 쌓인다.</b> 대기를 초가 아니라 <b>박 수</b>로 저작하고
-    /// 되감기 양을 박(또는 마디) 간격으로 <b>올림</b>하기 때문에, 되감긴 온셋이 <c>BeatGrid</c> 위에
-    /// 그대로 앉는다. 곡이 루프라 끝나지 않는 것과 <b>이 둘이 같이 참일 때만</b> 동기화가 유지된다.</para>
+    /// <para><b>⚠ 드리프트는 박의 정수배로만 쌓인다.</b> 미는 양을 박(또는 마디) 간격으로 <b>올림</b>하고 끼운 패턴의
+    /// 온셋을 박 격자에 앉히므로, 곡이 루프라 끝나지 않는 것과 <b>이 둘이 같이 참일 때만</b> 동기화가 유지된다.</para>
     /// </summary>
     public class ChartPlayer : MusicPlayerBase
     {
@@ -43,11 +39,15 @@ namespace ChartGen
         [Tooltip("스테이지 모드. GameSession.StageModeOverride가 있으면 그것이 이긴다.")]
         [SerializeField] private StageMode stageMode = StageMode.Loop;
 
-        [Tooltip("공격 실패 후 같은 사슬이 다시 나오기까지의 대기(박). 적 방어 클립이 들어갈 창이기도 하다 - " +
-                 "BPM이 빠른 곡에서는 그만큼 짧아진다. 4박 = 1마디.")]
+        [Tooltip("처치 엔트리를 끝냈는데 체력이 남았을 때, 끼워 넣을 잔여 패턴이 나오기까지의 대기(박).\n" +
+                 "적 반응 클립과 체력 바가 줄어드는 연출이 들어갈 창이기도 하다 - BPM이 빠른 곡에서는 그만큼 짧아진다. 4박 = 1마디.\n" +
+                 "⚠ 노출 시간보다 짧으면 노출 시간으로 늘린다(첫 링이 지금보다 이르게 뜰 수 없다).")]
         [Min(1)] [SerializeField] private int retryGapBeats = 4;
 
-        [Tooltip("되감기 양을 마디 단위로 올림한다. 격자 보존에는 박이면 충분하고, 프레이즈 머리에 맞추려면 마디다.")]
+        [Tooltip("잔여 패턴의 노드 간격(박).")]
+        [Min(0.25f)] [SerializeField] private float residualNodeGapBeats = 1f;
+
+        [Tooltip("미는 양을 마디 단위로 올림한다. 격자 보존에는 박이면 충분하고, 프레이즈 머리에 맞추려면 마디다.")]
         [SerializeField] private bool rewindToBar = false;
 
         [Tooltip("마디당 박 수. rewindToBar일 때만 쓰인다. 채보가 beatsPerBar를 들고 있으면 그것이 이긴다.")]
@@ -71,31 +71,17 @@ namespace ChartGen
         /// </summary>
         public event System.Action<float> OnCountdownStarted;
 
-        /// <summary>
-        /// 사슬 하나가 <b>되감겼다</b>. 인자는 사슬 머리 엔트리와 그 사슬의 시도 횟수(2부터)다.
-        ///
-        /// <para><b>지금은 구독자가 0이다</b> — 재시도 피드백(전용 SFX·HUD·화면 효과)이 붙을 확장 포인트이며,
-        /// <c>CharacterActionPlayer.OnSwingBegan</c>처럼 발행만 하고 비워 둔다. <c>attempt</c>를 같이 싣는 이유는
-        /// 나중 연출이 <i>"또 실패했다"</i>를 구분할 유일한 수단이라서다 — 나중에 추가하면 시그니처가 깨진다.</para>
-        /// </summary>
-        public event System.Action<SongChartEntry, int> OnPatternRetried;
-
         /// <summary>엔트리 하나의 진행 상태. 채보 에셋은 건드리지 않는다(같은 곡을 다시 플레이할 수 있어야 한다).</summary>
         private sealed class EntryCursor
         {
             public SongChartEntry entry;
 
-            /// <summary>정렬된 전체 목록에서의 위치. <c>pending</c>의 정렬 키이기도 하다.</summary>
+            /// <summary>정렬된 전체 목록에서의 위치. 스폰 시각이 같을 때의 정렬 키다(끼운 패턴은 끼운 자리의 값을 쓴다).</summary>
             public int index;
 
-            /// <summary>이 엔트리가 속한 사슬의 첫 엔트리 <see cref="index"/>. 재시도 단위가 사슬이다.</summary>
-            public int chainHead;
-
             /// <summary>
-            /// 이 엔트리가 완료 이벤트를 <b>실제로 한 번이라도 겪었는가</b>. 겪었으면 다시 나올 때 채점되지 않는다.
-            ///
-            /// <para><b>⚠ 취소는 겪은 것으로 치지 않는다</b> — 플레이어가 입력할 기회가 없었다.
-            /// 사슬 단위로 표식을 매기면 사슬 뒤쪽 엔트리가 <b>첫 시도를 해 본 적도 없이 영원히 채점 불가</b>가 된다.</para>
+            /// 채점에서 뺄 것인가. 끼운 잔여 패턴은 처음부터 참이다(만회 수단이 아니다, §12).
+            /// <b>⚠ 취소는 겪은 것으로 치지 않는다</b> — 큐에서 걷혀 다시 나오는 엔트리는 입력할 기회가 없었다.
             /// </summary>
             public bool experienced;
         }
@@ -103,7 +89,6 @@ namespace ChartGen
         private List<EntryCursor> ordered;                                     // 정렬된 전체(Play에서 한 번 만든다)
         private List<EntryCursor> pending;                                     // 남은 것. 언제나 index 오름차순
         private readonly List<EntryCursor> inAir = new List<EntryCursor>();    // 투입됐고 아직 완료 안 된 것(FIFO)
-        private readonly Dictionary<int, int> chainAttempts = new Dictionary<int, int>();
 
         private Coroutine playCoroutine;
         private bool songEndRaised;
@@ -117,8 +102,9 @@ namespace ChartGen
         private float chartOffset;
         private float clipLength;
 
-        private bool retryRequested;
+        private bool cancelRequested;
         private bool bpmWarned;
+        private bool residualWarned;
         private float finishAt = float.NaN;
         private float fadeFactor = 1f;
 
@@ -223,10 +209,9 @@ namespace ChartGen
             ordered = null;
             pending = null;
             inAir.Clear();
-            chainAttempts.Clear();
 
             songStarted = false;
-            retryRequested = false;
+            cancelRequested = false;
             loops = 0;
             prevAudioTime = 0f;
             songTime = 0f;
@@ -245,8 +230,14 @@ namespace ChartGen
                 : stageMode;
             audioSource.loop = activeMode == StageMode.Loop;
 
+            // 처치 엔트리를 끝내고 남은 체력을 들고 갈지(잔여 삽입)는 모드가 정한다 — Linear는 뒤로 밀 시간이 없다.
+            enemyDirector?.SetCarryResidual(activeMode == StageMode.Loop);
+
             BuildCursors();
             songEndRaised = false;
+
+            // 합 클립의 박 → 배속 환산 템포와 밀림 짝 기록(범위 = 곡 하나)을 여기서 연다.
+            patternHandler.BeginSong(Bpm);
             clipLength = ActiveChart.song != null ? ActiveChart.song.length : 0f;
 
             // 카운트다운이 곧 프리웜 창이다 — 곡 도중에는 Instantiate가 한 번도 일어나면 안 된다
@@ -284,9 +275,10 @@ namespace ChartGen
         }
 
         /// <summary>
-        /// 엔트리를 정렬하고 <b>사슬 경계</b>를 한 번 계산한다. 사슬은 <c>killOnSuccess == false</c>가
-        /// 이어지다 <c>true</c>인 엔트리에서 끝나는 구간이고(§11-5), 그 정보가 이미 채보에 있다 —
-        /// <b>새 저작 데이터가 0개</b>다. 비사슬 엔트리는 길이 1인 사슬이라 분기가 늘지 않는다.
+        /// 엔트리를 정렬하고 사슬마다 <b>체력</b>을 한 번 찍는다. 사슬은 <c>killOnSuccess == false</c>가
+        /// 이어지다 <c>true</c>인 엔트리에서 끝나는 구간이고(§11-5), 체력은 그 안 <c>Attacker.Player</c> 엔트리의
+        /// 노트 수 합이다(연타 = 목표 타수). 사슬 첫머리 엔트리에만 찍는다 — <c>EnemyDirector</c>가 그 엔트리를
+        /// 배정할 때 체력을 통째로 잡는다(docs/EnemyHealth D-1).
         /// </summary>
         private void BuildCursors()
         {
@@ -297,16 +289,38 @@ namespace ChartGen
 
             ordered = new List<EntryCursor>(sorted.Count);
             int head = 0;
+            int health = 0;
 
             for (int i = 0; i < sorted.Count; i++)
             {
-                ordered.Add(new EntryCursor { entry = sorted[i], index = i, chainHead = head });
+                var entry = sorted[i];
+                ordered.Add(new EntryCursor { entry = entry, index = i });
 
-                bool chainEnds = sorted[i].enemyCue == null || sorted[i].enemyCue.killOnSuccess;
-                if (chainEnds) head = i + 1;
+                if (entry.enemyCue == null) entry.enemyCue = new EnemySpace.EnemyCue();
+                entry.enemyCue.chainHealth = 0;
+                entry.enemyCue.isResidual = false;
+
+                health += NotesOf(entry.template);
+
+                bool chainEnds = entry.enemyCue.killOnSuccess;
+                if (!chainEnds) continue;
+
+                sorted[head].enemyCue.chainHealth = health;
+                head = i + 1;
+                health = 0;
             }
 
+            // 처치로 끝나지 않은 꼬리 사슬(저장 검사가 막지만 디버그 채보는 있을 수 있다)
+            if (head < sorted.Count) sorted[head].enemyCue.chainHealth = health;
+
             pending = new List<EntryCursor>(ordered);
+        }
+
+        /// <summary>체력에 들어가는 노트 수. 방어(<c>Attacker.Enemy</c>)는 0 — 더하지도 빼지도 않는다.</summary>
+        private static int NotesOf(Pattern template)
+        {
+            if (template == null || template.Attacker != EnemySpace.Attacker.Player) return 0;
+            return template.IsMash ? template.MashTargetHits : template.AllData.Count;
         }
 
         private void Update()
@@ -317,9 +331,9 @@ namespace ChartGen
 
             // ⚠ 취소는 완료 이벤트 디스패치 안에서 부를 수 없다 — 구독 순서가 보장되지 않아
             //   실패 패턴의 토큰을 아직 꺼내지 못한 구독자가 있으면 엉뚱한 예약이 버려진다.
-            if (retryRequested)
+            if (cancelRequested)
             {
-                retryRequested = false;
+                cancelRequested = false;
                 patternHandler.CancelQueuedPatterns();
             }
 
@@ -379,7 +393,8 @@ namespace ChartGen
             //   빠뜨리면 재시도본이 다음 엔트리의 cue를 먹고 전 채보가 한 칸씩 영구히 밀린다(§11-1의 부류).
             enemyDirector?.EnqueueCue(entry.enemyCue);
             patternHandler.SetPattern(entry.template, relativeInputTimes, relativeSpawnTimes,
-                null, entry.enemyCue != null && !entry.enemyCue.killOnSuccess, cursor.experienced);
+                null, entry.enemyCue != null && !entry.enemyCue.killOnSuccess,
+                cursor.experienced || (entry.enemyCue != null && entry.enemyCue.isResidual));
 
             pending.RemoveAt(0);
             inAir.Add(cursor);
@@ -388,10 +403,14 @@ namespace ChartGen
         // ── 진행 판단 ────────────────────────────────────────────────────────
 
         /// <summary>
-        /// 패턴 하나가 끝났다. <b>소비냐 재시도냐</b>를 여기서 가른다.
+        /// 패턴 하나가 끝났다. 엔트리는 한 번 나오면 소비된다 — 처치 엔트리를 끝냈는데 체력이 남았으면
+        /// 잔여 패턴을 끼워 넣는다(Loop만).
         ///
         /// <para><b>완료 순서가 곧 투입 순서다</b>(취소도 FIFO로 발행된다) — 그래서 <see cref="inAir"/>의
         /// 맨 앞이 언제나 이 완료의 주인이다.</para>
+        ///
+        /// <para><b>체력은 완료 이전(노드 판정)에 확정돼 있다</b> — <c>EnemyDirector</c>와 같은 이벤트를 구독해도
+        /// 구독 순서와 무관하게 같은 값을 읽는다(docs/EnemyHealth Research §4).</para>
         /// </summary>
         private void HandlePatternComplete(PatternCompletionInfo info)
         {
@@ -400,57 +419,151 @@ namespace ChartGen
             var done = inAir[0];
             inAir.RemoveAt(0);
 
-            // 취소 — 우리가 방금 요청한 회수다. 입력 기회가 없었으므로 '겪은' 것으로 치지 않고,
-            // 대기 목록으로 되돌린다(index 오름차순이 유지되므로 정렬 한 번이면 자리가 정확하다).
+            // 취소 — 우리가 방금 요청한 회수다. 입력 기회가 없었으므로 대기 목록으로 되돌린다.
             if (info.Cancelled)
             {
                 Requeue(done);
                 return;
             }
 
-            done.experienced = true;
+            if (activeMode != StageMode.Loop || enemyDirector == null) return;
 
-            if (activeMode != StageMode.Loop) return;
+            var cue = done.entry.enemyCue;
+            var template = done.entry.template;
+            if (cue == null || !cue.killOnSuccess || template == null || template.Attacker != EnemySpace.Attacker.Player) return;
 
-            // 소비 = 성공했거나, 실패했지만 적의 칼이 닿았다. 즉 대가를 치렀으면 그 엔트리는 끝난 것이다.
-            // ⚠ OnPlayerHit을 구독해 판단할 수 없다 — 그것은 임팩트 시각(이 완료보다 goodWindow 뒤)에 난다.
-            bool consumed = info.AllCorrect || (done.entry.template != null && done.entry.template.HitsOnFail);
-            if (consumed) return;
-
-            RequestRetry(done);
+            int owed = enemyDirector.OwedHits;
+            if (owed > 0) InsertResidual(done, owed);
         }
 
         /// <summary>
-        /// 이 엔트리가 속한 <b>사슬 전체</b>를 되돌리고 채보 시계를 그 머리로 되감는다.
+        /// 남은 체력만큼의 노트를 가진 패턴을 <b>지금 자리에</b> 끼워 넣는다(docs/EnemyHealth D-2).
         ///
-        /// <para><b>사슬이 단위인 이유</b>: 사슬 중간을 실패하면 그 뒤 타는 이미 취소됐거나 투입도 안 됐고,
-        /// 적은 안 죽은 채 리액션만 반복하게 된다 — 머리부터 다시 치는 것이 그 교전의 유일한 정의다.</para>
+        /// <list type="number">
+        /// <item>크기 나누기 — <see cref="EnemySpace.ResidualSplit"/>(잔여 1은 2로 올림, 마지막 조각이 1이 되지 않게)</item>
+        /// <item>템플릿 — 그 채보에 쓰인 템플릿 중 공격 · 연타 아님 · 상호 공격 아님 · 교전 인원이 같음 · 노드 수가 맞음에서 무작위</item>
+        /// <item>시계 밀기 — 묶음 길이를 박 격자로 올림해 <see cref="chartOffset"/>에 더한다(뒤따르는 엔트리의 간격 보존)</item>
+        /// <item>큐 회수 — 이미 큐에 오른 다음 엔트리는 다음 <c>Update</c>에서 취소돼 뒤로 되돌아간다</item>
+        /// </list>
+        ///
+        /// <para>끼운 엔트리는 처음부터 '겪은 것'으로 표시돼 채점·마무리 실루엣 카운트에서 빠진다(재시도본과 같은 대우).
+        /// 묶음이 여럿이면 하나의 사슬이 된다 — 마지막 조각만 <c>killOnSuccess</c>다.</para>
         /// </summary>
-        private void RequestRetry(EntryCursor failed)
+        private void InsertResidual(EntryCursor done, int owed)
         {
-            var head = ordered[failed.chainHead];
+            var killTemplate = done.entry.template;
+            var bySize = ResidualCandidates(killTemplate.EngagedCount);
+            var parts = EnemySpace.ResidualSplit.Split(owed, bySize.Keys);
 
-            // ⚠ 되감기 양을 박(또는 마디) 간격으로 올림한다. ChartTime − spawnTimes[0]은 임의 실수라
-            //   그대로 쓰면 격자에서 벗어난 채로 굳고, 그 드리프트는 되감을 때마다 쌓인다.
-            float back = CeilToGrid(ChartTime - head.entry.spawnTimes[0]);
-            chartOffset += back + RetryGapSeconds();
+            if (parts.Count == 0)
+            {
+                WarnResidualOnce($"[ChartPlayer] 잔여 체력 {owed}을 갚을 패턴이 없습니다(공격·비연타·교전 {killTemplate.EngagedCount}명). " +
+                                 "다음 처치 엔트리까지 체력이 남습니다.");
+                return;
+            }
 
-            // 이 사슬의 엔트리를 전부 대기 목록으로 되돌린다. 아직 투입되지 않은 뒤쪽 타가 남아 있을 수 있어
-            // 먼저 빼고 다시 넣는다(안 그러면 같은 엔트리가 두 번 나온다).
-            pending.RemoveAll(c => c.chainHead == failed.chainHead);
-            for (int i = failed.chainHead; i < ordered.Count && ordered[i].chainHead == failed.chainHead; i++)
-                pending.Add(ordered[i]);
+            float beat = BeatInterval;
+            if (beat <= 0f)
+            {
+                WarnMissingBpm();
+                beat = 0.5f;
+            }
+
+            float exposure = done.entry.exposureDurations != null && done.entry.exposureDurations.Length > 0
+                ? done.entry.exposureDurations[0]
+                : 0.5f;
+
+            // 첫 링이 지금보다 이르게 뜰 수 없다 — 대기가 노출보다 짧으면 노출로 늘린다.
+            float wait = retryGapBeats * beat;
+            if (wait < exposure)
+            {
+                WarnResidualOnce($"[ChartPlayer] 잔여 대기({wait:0.00}s)가 노출({exposure:0.00}s)보다 짧아 노출로 늘립니다.");
+                wait = exposure;
+            }
+
+            float gap = Mathf.Max(residualNodeGapBeats, 0.25f) * beat;
+            float between = Mathf.Max(gap, beat) * 2f;     // 조각 사이
+            float trailing = Mathf.Max(beat, 0.5f);        // 마지막 조각 ~ 다음 엔트리
+
+            float span = 0f;
+            for (int i = 0; i < parts.Count; i++)
+                span += (parts[i] - 1) * gap + (i > 0 ? between + beat : 0f); // 조각마다 격자 올림 여유 한 박
+
+            // 묶음 길이 L — 격자 올림이 드리프트를 박의 정수배로 묶는다.
+            float length = CeilToGrid(wait + span + beat + trailing);
+            chartOffset += length;
+
+            // 밀린 뒤의 채보 시계에서 묶음이 시작한다. 온셋은 박 격자 위에 앉힌다.
+            float onset = CeilToBeatGrid(ChartTime + wait);
+            var names = new List<string>();
+
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var templates = bySize[parts[i]];
+                var template = templates[Random.Range(0, templates.Count)];
+                names.Add($"{template.name}({parts[i]})");
+
+                var entry = new SongChartEntry
+                {
+                    template = template,
+                    onsetTimes = new float[parts[i]],
+                    spawnTimes = new float[parts[i]],
+                    exposureDurations = new float[parts[i]],
+                    enemyCue = new EnemySpace.EnemyCue { killOnSuccess = i == parts.Count - 1, isResidual = true }
+                };
+
+                for (int n = 0; n < parts[i]; n++)
+                {
+                    entry.onsetTimes[n] = onset + n * gap;
+                    entry.exposureDurations[n] = exposure;
+                    entry.spawnTimes[n] = entry.onsetTimes[n] - exposure;
+                }
+
+                pending.Add(new EntryCursor { entry = entry, index = done.index, experienced = true });
+                onset = CeilToBeatGrid(entry.onsetTimes[parts[i] - 1] + between);
+            }
 
             SortPending();
 
-            // 큐에 이미 올라간 패턴(언제나 최대 1개)은 다음 Update에서 회수한다.
-            retryRequested = true;
+            // 큐에 이미 올라간 다음 엔트리(언제나 최대 1개)는 다음 Update에서 회수한다 — 디스패치 안에서 부를 수 없다.
+            cancelRequested = true;
 
-            chainAttempts.TryGetValue(failed.chainHead, out int attempts);
-            attempts = attempts <= 0 ? 2 : attempts + 1;
-            chainAttempts[failed.chainHead] = attempts;
+            Debug.Log($"[ChartPlayer] 잔여 체력 {owed} → {string.Join(" + ", names)} 삽입 (시계 +{length:0.00}s)", this);
+        }
 
-            OnPatternRetried?.Invoke(head.entry, attempts);
+        /// <summary>노드 수 → 끼울 수 있는 템플릿들. 그 채보에 실제로 쓰인 템플릿에서만 고른다(곡과 어울림·프리웜 보장).</summary>
+        private Dictionary<int, List<Pattern>> ResidualCandidates(int engaged)
+        {
+            var bySize = new Dictionary<int, List<Pattern>>();
+
+            foreach (var cursor in ordered)
+            {
+                var t = cursor.entry.template;
+                if (t == null || t.Attacker != EnemySpace.Attacker.Player || t.IsMash || t.CountersOnFail) continue;
+                if (t.EngagedCount != engaged || t.AllData.Count < Pattern.MinNodeCount) continue;
+
+                if (!bySize.TryGetValue(t.AllData.Count, out var list)) bySize[t.AllData.Count] = list = new List<Pattern>();
+                if (!list.Contains(t)) list.Add(t);
+            }
+
+            return bySize;
+        }
+
+        private void WarnResidualOnce(string message)
+        {
+            if (residualWarned) return;
+            residualWarned = true;
+            Debug.LogWarning(message, this);
+        }
+
+        /// <summary>채보 시각을 다음 박 격자로 올린다(<c>SongChart.beatOffset</c> 기준).</summary>
+        private float CeilToBeatGrid(float chartTime)
+        {
+            float beat = BeatInterval;
+            if (beat <= 0f) return chartTime;
+
+            float origin = ActiveChart != null ? ActiveChart.beatOffset : 0f;
+            return origin + Mathf.Ceil((chartTime - origin) / beat - 1e-4f) * beat;
         }
 
         /// <summary>취소된 엔트리를 대기 목록으로 되돌린다. 이미 들어 있으면(같은 사슬) 아무 일도 안 한다.</summary>
@@ -463,10 +576,14 @@ namespace ChartGen
         }
 
         /// <summary>
-        /// <see cref="pending"/>은 언제나 <see cref="EntryCursor.index"/> 오름차순이다.
-        /// 되돌린 사슬은 인덱스가 작아 정렬만 하면 제자리로 간다 — 앞/뒤를 따질 필요가 없다.
+        /// <see cref="pending"/>은 언제나 (스폰 시각, 인덱스) 오름차순이다. 끼운 잔여 패턴은 의미 있는 인덱스가 없어
+        /// 스폰 시각이 1차 키다 — 취소돼 되돌아간 엔트리도 이 정렬 한 번으로 제자리에 간다.
         /// </summary>
-        private void SortPending() => pending.Sort((a, b) => a.index.CompareTo(b.index));
+        private void SortPending() => pending.Sort((a, b) =>
+        {
+            int bySpawn = a.entry.spawnTimes[0].CompareTo(b.entry.spawnTimes[0]);
+            return bySpawn != 0 ? bySpawn : a.index.CompareTo(b.index);
+        });
 
         private float BeatInterval => Bpm > 0f ? 60f / Bpm : 0f;
 
@@ -479,22 +596,7 @@ namespace ChartGen
             }
         }
 
-        /// <summary>재시도 대기(초). 박 수로 저작하므로 BPM이 바뀌면 같이 따라온다.</summary>
-        private float RetryGapSeconds()
-        {
-            float beat = BeatInterval;
-
-            // ⚠ BPM을 모르면 격자 보존을 포기하고 박 수를 초로 읽는다. 잠기는 것보다 낫다.
-            if (beat <= 0f)
-            {
-                WarnMissingBpm();
-                return retryGapBeats;
-            }
-
-            return retryGapBeats * beat;
-        }
-
-        /// <summary>되감기 양을 격자 단위(박 또는 마디)로 <b>올림</b>한다. 이 올림이 드리프트를 박의 정수배로 묶는다.</summary>
+        /// <summary>미는 양을 격자 단위(박 또는 마디)로 <b>올림</b>한다. 이 올림이 드리프트를 박의 정수배로 묶는다.</summary>
         private float CeilToGrid(float seconds)
         {
             float value = Mathf.Max(seconds, 0f);
@@ -515,8 +617,8 @@ namespace ChartGen
             if (bpmWarned) return;
             bpmWarned = true;
 
-            Debug.LogWarning("[ChartPlayer] 채보의 BPM이 0 이하입니다. 재시도 되감기를 박 격자에 맞출 수 없어 " +
-                             "패턴이 음악에서 조금씩 밀립니다(retryGapBeats를 초로 읽습니다).", this);
+            Debug.LogWarning("[ChartPlayer] 채보의 BPM이 0 이하입니다. 잔여 패턴을 박 격자에 맞출 수 없어 " +
+                             "패턴이 음악에서 조금씩 밀립니다(한 박을 0.5초로 읽습니다).", this);
         }
 
         // ── 종료 ─────────────────────────────────────────────────────────────

@@ -126,13 +126,20 @@ namespace ChartGen
         private bool scrollToSelection;
 
         /// <summary>
-        /// 사슬을 처치로 인정할 성공 타수의 비율. <b>런타임 값은 씬의 <c>EnemyDirector.chainKillRatio</c>다</b> —
-        /// 툴은 씬을 모르므로 같은 기본값을 복제해 저작 시 필요 타수를 보여 주기만 한다.
+        /// 사슬의 체력 = 그 사슬 안 <c>Attacker.Player</c> 엔트리의 노트 수 합(연타 = 목표 타수).
+        /// <b>런타임(<c>ChartPlayer.BuildCursors</c>)과 같은 정의</b>여야 한다 — 다르면 툴이 거짓말을 한다(docs/EnemyHealth).
         /// </summary>
-        private float chainKillRatio = 0.6f;
-
-        /// <summary>EnemyDirector.RequiredHits와 <b>같은 식</b>이어야 한다 — 다르면 툴이 거짓말을 한다.</summary>
-        private int RequiredHits(int length) => Mathf.Max(1, Mathf.CeilToInt(length * chainKillRatio));
+        private int ChainHealth(int start, int length)
+        {
+            int health = 0;
+            for (int i = start; i < start + length && i < drafts.Count; i++)
+            {
+                var t = drafts[i].template;
+                if (t == null || t.Attacker != EnemySpace.Attacker.Player) continue;
+                health += t.IsMash ? t.MashTargetHits : t.AllData.Count;
+            }
+            return health;
+        }
 
         private void OnGUI()
         {
@@ -729,9 +736,7 @@ namespace ChartGen
                                  EditorStyles.miniButton))
                 ApplyChainLength(chainLength);
 
-            GUILayout.Label("처치 비율", EditorStyles.miniLabel, GUILayout.Width(56));
-            chainKillRatio = Mathf.Clamp01(EditorGUILayout.FloatField(chainKillRatio, GUILayout.Width(36)));
-            GUILayout.Label($"→ {chainLength}타 전부 성공해야 처치(실패하면 사슬 전체 재시도)", EditorStyles.miniLabel);
+            GUILayout.Label("→ 사슬의 공격 노트 합이 그 적의 체력 · 처치 엔트리에서 남으면 잔여 패턴이 끼어든다", EditorStyles.miniLabel);
 
             EditorGUILayout.EndHorizontal();
 
@@ -917,10 +922,63 @@ namespace ChartGen
             if (!draft.enemyCue.killOnSuccess)
             {
                 EditorGUILayout.HelpBox(
-                    "연타인데 killOnSuccess가 꺼져 있습니다. 사슬 안의 연타는 chainKillRatio 셈을 흔들고 " +
+                    "연타인데 killOnSuccess가 꺼져 있습니다. 사슬 안의 연타는 체력을 목표 타수만큼 키우고 " +
                     "긴 창 뒤에 또 교전이 이어져 리듬이 무너집니다.",
                     MessageType.Warning);
             }
+        }
+
+        private static int CountExchange(Pattern template)
+        {
+            int n = 0;
+            int max = Mathf.Max(template.AllData.Count - 1, 0);
+            for (int i = 0; i < Mathf.Min(template.PlayerExchangeClips.Count, max); i++)
+                if (template.PlayerExchangeClips[i] != null && template.PlayerExchangeClips[i].IsUsable) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// 합 엔트리의 경고 둘 — ① 이 곡 BPM에서 박 수가 배속 1로 떨어지는 원소(일찍 끝난다, Plan 2 Step 6)
+        /// ② 적의 결정타(EnemyAttack) 와인드업이 합 구간을 먹어 나오지 않는 합(Plan 3 D-5).
+        /// </summary>
+        private void DrawExchangeWarnings(ChartEntryDraft draft)
+        {
+            var template = draft.template;
+            var notFitting = new List<int>();
+
+            for (int i = 0; i < template.PlayerExchangeClips.Count; i++)
+            {
+                var clip = template.PlayerExchangeClips[i];
+                if (clip == null || !clip.IsUsable || clip.Beats <= 0f) continue;
+                if (!BeatClip.FitsAt(ClipSequence.AuthoredDuration(clip), clip.Beats, bpm)) notFitting.Add(i);
+            }
+
+            if (notFitting.Count > 0)
+                EditorGUILayout.HelpBox(
+                    $"합 {string.Join(", ", notFitting)}번의 박 수가 이 곡({bpm:0} BPM)에서 배속 1로 떨어집니다 — 클립이 박보다 일찍 끝납니다.",
+                    MessageType.Warning);
+
+            bool enemyStrikes = template.Attacker == EnemySpace.Attacker.Enemy || template.CountersOnFail;
+            var attack = template.EnemyAttack;
+            if (!enemyStrikes || !template.HasEnemyExchange || attack == null || !attack.IsUsable) return;
+            if (draft.onsetTimes == null || draft.onsetTimes.Length < 2) return;
+
+            float impact = draft.onsetTimes[^1] + GoodWindowApprox + template.ImpactOffset;
+            float attackStart = impact - attack.ResolvedImpactSpan / attack.Speed;
+
+            int total = 0, lost = 0;
+            for (int i = 0; i < Mathf.Min(template.EnemyExchangeClips.Count, draft.onsetTimes.Length - 1); i++)
+            {
+                if (template.EnemyExchangeClips[i] == null || !template.EnemyExchangeClips[i].IsUsable) continue;
+                total++;
+                if (draft.onsetTimes[i] >= attackStart) lost++;
+            }
+
+            if (lost > 0)
+                EditorGUILayout.HelpBox(
+                    $"적 공격 와인드업 > 합 구간 — 적 합 {total}개 중 {lost}개가 안 나옵니다(적의 결정타가 먼저 시작해 이긴다). " +
+                    "노드 간격을 늘리거나 EnemyAttack의 ImpactTime을 앞으로 당기세요.",
+                    MessageType.Warning);
         }
 
         /// <summary>사람이 낼 수 있다고 보는 연타 속도 상한(타/초). 판단 보조일 뿐 저장을 막지 않는다.</summary>
@@ -950,10 +1008,13 @@ namespace ChartGen
             if (!unassigned && draft.template.CountersOnFail)
                 label += "   상호 공격 · 실패 시 피격";
 
-            // 역할 뱃지 — Attacker가 이제 연출이 아니라 진행 규칙의 입력이다(§9). 실패했을 때
-            // 그 엔트리가 다시 나오는지(재시도) 그냥 넘어가는지(통과)를 행에서 바로 읽어야 한다.
+            // 역할 뱃지 — 공격(체력을 깎는다) / 방어(체력과 무관, 실패 시 피격).
             if (!unassigned)
-                label += draft.template.HitsOnFail ? "   통과(실패 시 피격)" : "   재시도(실패 시 다시)";
+                label += draft.template.Attacker == EnemySpace.Attacker.Enemy ? "   방어(실패 시 피격)" : "   공격";
+
+            // 합 뱃지 — 노드마다 나오는 합 클립 수(플레이어 기준).
+            if (!unassigned && draft.template.HasExchange)
+                label += $"   합 {CountExchange(draft.template)}";
 
             // 동시 인원 뱃지 — 인원은 패턴이 들지만(배치 리스트 길이) 총원 셈과 저장 검증이 이 값을 보므로
             // 채보 화면에서 읽혀야 한다(docs/PatternMultiTarget).
@@ -961,10 +1022,13 @@ namespace ChartGen
                 label += $"   동시 {draft.template.EngagedCount}명";
 
             // 사슬 뱃지 — 엔트리가 수백 개라 토글 하나만 보고는 몇 번째 타인지 셀 수 없다.
-            // ⚠ chainKillRatio는 더 이상 쓰이지 않는다: 사슬 전체가 되감기므로 모든 타가 결국 성공한다(§9).
             var chain = ChainInfoAt(index);
+            int chainStart = index - chain.position + 1;
+            int health = ChainHealth(chainStart, chain.length);
             if (chain.length > 1)
-                label += $"   사슬 {chain.position}/{chain.length} · 전부 성공해야 처치";
+                label += $"   사슬 {chain.position}/{chain.length} · 체력 {health}";
+            else if (health > 0)
+                label += $"   체력 {health}";
 
             EditorGUILayout.LabelField(label, EditorStyles.boldLabel);
 
@@ -982,6 +1046,7 @@ namespace ChartGen
             }
 
             if (!unassigned && draft.template.IsMash) DrawMashWarnings(draft);
+            if (!unassigned && draft.template.HasExchange) DrawExchangeWarnings(draft);
 
             if (chain.length > 1 && chain.position == 1)
             {
@@ -997,12 +1062,13 @@ namespace ChartGen
                     EditorGUILayout.HelpBox(
                         "이 사슬 안에 공격 주체가 섞여 있습니다. Attacker.Enemy 타에서만 적이 1.5m 밀려나고, " +
                         "그 재접근은 창에 맞춰지지 않아 기어갑니다(docs/FailConverge). " +
-                        "그리고 Attacker.Enemy 타는 실패해도 통과하므로 이 사슬의 재시도 단위가 흐려집니다.",
+                        "방어 타는 체력에 들어가지 않습니다.",
                         MessageType.Warning);
                 }
 
                 EditorGUILayout.HelpBox(
-                    "이 사슬의 공격 타를 실패하면 사슬 전체가 처음부터 다시 나옵니다 — 사슬 길이가 곧 재시도 단위입니다.",
+                    $"이 사슬의 적 체력은 {health}입니다(공격 노트 합). Good/Perfect 한 타마다 1 줄고, " +
+                    "처치 엔트리에서 남으면 그만큼의 노트를 가진 패턴이 끼어듭니다(Loop).",
                     MessageType.None);
             }
 

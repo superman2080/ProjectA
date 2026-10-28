@@ -234,7 +234,9 @@ public class PatternEffectWindow : EditorWindow
         EditorGUI.LabelField(condRect, cue.Condition.ToString());
         // 연타 타격 큐는 시각이 없다 — 사건에 붙으므로 오프셋도 배지도 의미가 없다.
         EditorGUI.LabelField(timeRect, cue.IsEventDriven
-            ? "타격마다"
+            ? (cue.Timing == EffectTiming.NodeHit
+                ? (cue.NodeIndex >= 0 ? $"노드 합 [{cue.NodeIndex}]" : "노드 합마다")
+                : "타격마다")
             : $"{cue.Timing}{(cue.Timing == EffectTiming.Node ? $"[{cue.NodeIndex}]" : "")} {Signed(cue.TimeOffset)}");
         EditorGUI.LabelField(anchorRect, cue.Anchor + (cue.Follow ? " (follow)" : ""));
 
@@ -558,6 +560,16 @@ public class PatternEffectWindow : EditorWindow
         if (!cue.IsUsable)
         {
             EditorGUILayout.HelpBox("프리팹도 소리도 비어 있습니다 — 이 큐는 예약조차 되지 않습니다(정상적인 '무연출').", MessageType.None);
+            return;
+        }
+
+        if (cue.Timing == EffectTiming.NodeHit)
+        {
+            EditorGUILayout.HelpBox(
+                "합이 나가는 노드마다 발사되는 큐입니다(입력이든 대체 재생이든) — 시각이 아니라 사건에 붙으므로 timeOffset과 타임라인이 의미가 없습니다.\n" +
+                "NodeIndex가 0 이상이면 그 노드에서만, 음수면 모든 합 노드에서 뜹니다.\n" +
+                "조건은 Always여야 합니다(합 순간에는 성패가 아직 안 정해집니다).",
+                cue.NeedsOutcome ? MessageType.Error : MessageType.Info);
             return;
         }
 

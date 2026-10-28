@@ -56,7 +56,7 @@ namespace ChartGen
         // ── 런타임 노브 복제 ────────────────────────────────────────────────
         //
         // ⚠ 상수가 두 곳에 산다. 씬의 PatternHandler를 바꾸면 여기 검사가 조용히 낡는다 —
-        //   chainKillRatio가 이미 그 상태다(§4가 "툴은 씬을 요구하지 않는다"를 일부러 만들었으므로
+        //   GoodWindowApprox가 이미 그 상태다(§4가 "툴은 씬을 요구하지 않는다"를 일부러 만들었으므로
         //   씬을 읽는 쪽으로 되돌리지 않는다). 유일한 방어는 검사 메시지에 가정한 숫자를 찍는 것이다.
 
         /// <summary>판정 창(초). <b>런타임 값은 씬의 <c>PatternHandler.goodWindow</c>가 정한다.</b></summary>
@@ -544,7 +544,7 @@ namespace ChartGen
             foreach (var d in drafts)
             {
                 if (d.template == null) continue;
-                if (d.template.HitsOnFail) pass++;
+                if (d.template.Attacker == EnemySpace.Attacker.Enemy) pass++;
                 else attack++;
             }
 
@@ -563,7 +563,7 @@ namespace ChartGen
             string gapPart = drafts.Count > 1 ? $" · 최소 간격 {MinObservedGap():F2}s" : string.Empty;
 
             EditorGUILayout.LabelField(
-                $"패턴 {drafts.Count}개 (재시도 {attack} · 통과 {pass}) · 총 {enemies}명 · 마지막 판정 {FormatTime(lastInput)} / 곡 {FormatTime(songLength)}" +
+                $"패턴 {drafts.Count}개 (공격 {attack} · 방어 {pass}) · 총 {enemies}명 · 마지막 판정 {FormatTime(lastInput)} / 곡 {FormatTime(songLength)}" +
                 $" · 꼬리 {Mathf.Max(songLength - lastInput, 0f):F1}초{barsPart}{gapPart}",
                 EditorStyles.miniBoldLabel);
         }
@@ -591,7 +591,7 @@ namespace ChartGen
         ///
         /// <para><b>⚠ 툴은 씬 값을 모른다</b>(짝 에디터가 <c>DuelBaseDistance</c>를 읽는 것과 달리 여기는
         /// 씬을 열지 않는다) → <b>기본값을 복제해 두고 가정한 숫자를 메시지에 찍는다</b> —
-        /// <c>MinEntryGap</c>·<c>chainKillRatio</c>가 이미 쓰는 방식이고, 어긋남을 눈으로 보게 하는 유일한 방어다.</para>
+        /// <c>MinEntryGap</c>·<c>GoodWindowApprox</c>가 이미 쓰는 방식이고, 어긋남을 눈으로 보게 하는 유일한 방어다.</para>
         ///
         /// <para>런타임은 모자라면 상한을 <b>끌어올리고</b> 경고를 찍으므로(<c>EnemyDirector.ResolveMaxAlive</c>)
         /// 전투가 깨지지는 않는다. 여기서 막지 않는 이유가 그것이다.</para>
@@ -669,7 +669,7 @@ namespace ChartGen
                 return false;
             }
 
-            // 1) 마지막 엔트리는 공격(재시도) 패턴이어야 한다.
+            // 1) 마지막 엔트리는 공격 패턴이어야 한다(체력으로 끝나야 마무리 실루엣이 선다).
             //    ⚠ 이 강제가 "마지막이 방어라 실패해도 끝나는데 마무리 실루엣이 없다"를 표현 불가능하게 만든다 —
             //      분기가 아니라 데이터로 막히므로 런타임에 대비 코드가 0줄이다.
             //    ⚠ Attacker는 패턴이 소유해 툴이 고칠 수 없다(§5). 그래서 자동 보정이 아니라 저장 차단 + 안내다.
@@ -723,7 +723,7 @@ namespace ChartGen
         /// 실측상 대체로 그랬을 뿐이고, 기존 채보에는 0.25s 간격이 흔하다. 거기서 저장을 막으면
         /// <b>이미 있는 채보를 열어 한 글자 고치는 것조차 불가능</b>해진다(회귀 0이 이 개편의 전제였다).
         /// 격자 저작에서는 반대로 저작자가 방금 놓은 것이라 그 자리에서 고칠 수 있고, 어긴 채보는
-        /// <i>조금 이상한</i> 게 아니라 <b>재시도 취소가 하나만 회수하고 나머지를 흘려 적 배정이 영구히 밀린다</b>.</para>
+        /// <i>조금 이상한</i> 게 아니라 <b>잔여 삽입의 큐 회수가 하나만 회수하고 나머지를 흘려 적 배정이 영구히 밀린다</b>.</para>
         ///
         /// <para>그래서 <b>Linear에서는 같은 사실을 경고로만</b> 알린다 — 그 채보를 <c>StageMode.Loop</c>로
         /// 재생하면 실제로 그 증상이 나므로, 조용히 넘기지도 않는다.</para>
@@ -747,7 +747,7 @@ namespace ChartGen
                 Report(
                     $"[PatternChartWindow] {i}번 엔트리의 입력 간격이 {gap:F2}s로 필요치 {MinEntryGap:F2}s보다 좁습니다 " +
                     $"(goodWindow {AssumedGoodWindow:F2} · 승계 무시 {AssumedHandoverIgnore:F2} · 노출 {defaultExposureDuration:F2} 가정). " +
-                    "승계 직후 입력이 삼켜지고, 재시도 취소가 패턴 하나를 흘려 적 배정이 영구히 밀립니다.");
+                    "승계 직후 입력이 삼켜지고, 잔여 삽입의 큐 회수가 패턴 하나를 흘려 적 배정이 영구히 밀립니다.");
             }
 
             // 3) 큐에 셋이 오르지 않는다 — k가 끝나기 전에 k+2가 스폰되면 안 된다.
@@ -764,7 +764,7 @@ namespace ChartGen
                 ok = false;
                 Report(
                     $"[PatternChartWindow] {k}번 엔트리가 끝나기 전에 {k + 2}번이 스폰됩니다 " +
-                    $"({third.spawnTimes[0]:F2}s ≤ {headDeadline:F2}s). 큐에 패턴이 셋 오르면 재시도 취소가 " +
+                    $"({third.spawnTimes[0]:F2}s ≤ {headDeadline:F2}s). 큐에 패턴이 셋 오르면 잔여 삽입의 큐 회수가 " +
                     "하나만 회수하고 나머지를 흘립니다 — 노출시간을 줄이거나 간격을 벌리세요.");
             }
 

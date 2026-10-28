@@ -275,15 +275,17 @@ public class CharacterActionPlayer : MonoBehaviour
     /// </summary>
     private float impactAuthored;
 
-    // ─── 클립 시퀀스(리드인) ───
-    // 마지막(정렬 대상) 클립 앞에 순서대로 재생되는 원소들. 리스트가 비면 아래 셋은 전부 휴지 상태이고
-    // 재생 경로가 예전과 완전히 같다.
-    private ClipAlignment[] leadInQueue = System.Array.Empty<ClipAlignment>();
-    private int leadInCursor;
-    private bool inLeadIn;              // 아직 마지막 클립에 도달하지 않았다 — 복귀 로직을 통째로 막는 게이트
-    private float elementEndTime;       // 지금 원소의 트림이 끝나는 실시간
-    private float playingElementDuration; // 지금 원소의 트림 길이(클립 초). elementEndTime 재계산의 기준
-    private float sequenceRatio = 1f;   // 시퀀스 전체에 걸리는 균일 배속 비율. 원소 i의 애니메이터 배속 = speed_i × 이 값
+    // ─── 합(노드마다 재생되는 클립) ───
+    // 정렬 대상이 아니다 — 시작은 PatternHandler.OnExchangeCue(입력 또는 대체 재생), 길이는 원소의 박 수다.
+    // 결정타(정렬 대상)가 오면 이어지는 시퀀스로 끊고 들어간다(§6-1의 건너뛰는 여섯).
+    private bool exchangeActive;          // 합 원소를 재생 중이다 — 결정타가 예약돼 있는 동안 복귀 로직을 막는 게이트
+    private bool finalStarted;            // 이번 판정 대상의 결정타가 이미 시작했다 — 그 뒤 합 신호는 버린다(결정타가 늘 이긴다)
+    private Pattern currentTemplate;      // 이번 판정 대상. 다른 패턴의 합 신호를 거른다
+    private bool exchangeNodesLeft;       // 이번 패턴에 아직 합 신호가 올 노드가 남았다 — 결정타가 취소돼도 합 사이에 복귀가 끼지 않게
+    private float exchangeRestoreAt;      // 늦은 입력을 따라잡던 배속을 원래 박 배속으로 되돌릴 시각(= 합의 Impact). 0이면 없음
+    private float exchangeRestoreSpeed;
+    private float elementEndTime;         // 지금 재생 단위의 트림이 끝나는 실시간
+    private float playingElementDuration; // 지금 재생 단위의 트림 길이(클립 초). elementEndTime 재계산의 기준
 
     /// <summary>
     /// 지금 재생 중인 <b>정렬 대상 액션이 어느 패턴의 것인지</b>를 말하는 값 — 그 패턴의 임팩트 절대시각이다.
@@ -326,8 +328,8 @@ public class CharacterActionPlayer : MonoBehaviour
     /// <summary>
     /// 지금 이 순간의 헤드(저작 초). 확정분(<see cref="headAuthored"/>) + 지금 구간의 미확정분이다.
     ///
-    /// <para>환산율이 <c>playSpeed / playingBaseSpeed</c>인 것이 전부다 — 시퀀스 재생 중에는 이 값이
-    /// <see cref="sequenceRatio"/>와 같고, 트림 끝에서 배속이 1로 복원된 뒤에는 <c>1 / 저작배속</c>이 된다.
+    /// <para>환산율이 <c>playSpeed / playingBaseSpeed</c>인 것이 전부다 — 재생 중에는 압축 비율과 같고,
+    /// 트림 끝에서 배속이 1로 복원된 뒤에는 <c>1 / 저작배속</c>이 된다.
     /// <b>비율을 직접 곱하지 않는 이유가 그 두 번째 구간이다</b>(임팩트 이후 거리 커브가 여기서 갈린다).</para>
     /// </summary>
     private float HeadAuthoredNow()
@@ -373,8 +375,7 @@ public class CharacterActionPlayer : MonoBehaviour
     private float pendingDur;        // 트림 전체 길이(클립 초) — 임팩트 이후 잔여 구간까지 포함한다.
     private float pendingImpactSpan; // 트림 시작 → 임팩트 프레임까지의 길이(클립 초).
     private float pendingBaseSpeed;
-    private ClipAlignment[] pendingLeadIn = System.Array.Empty<ClipAlignment>(); // 마지막 클립 앞에 붙는 원소들(쓸 수 있는 것만)
-    private float pendingAuthored;   // 시퀀스 시작 → 마지막 임팩트까지의 저작 초. 시작 시각·배속 역산의 기준.
+    private float pendingAuthored;   // 결정타 시작 → 임팩트까지의 저작 초. 시작 시각·배속 역산의 기준.
     private float pendingScheduleStart;
     private float pendingImpactAlignTime; // 임팩트 프레임이 도달해야 할 절대시각(= 표적 절단 시각).
     private float[] pendingExtraSpans;    // 마지막 베기 이전의 칼질들(트림 시작 기준 상대 초).
@@ -448,6 +449,7 @@ public class CharacterActionPlayer : MonoBehaviour
             handler.OnJudgeTargetFirstMiss += HandleJudgeTargetFirstMiss;
             handler.OnPatternComplete += HandlePatternComplete;
             handler.OnMashHit += HandleMashHit;
+            handler.OnExchangeCue += HandleExchangeCue;
         }
 
         // base 레이어는 이 클래스가 유일하게 소유한다 — 수렴 로코모션도 여기서 정한다.
@@ -463,6 +465,7 @@ public class CharacterActionPlayer : MonoBehaviour
             handler.OnJudgeTargetFirstMiss -= HandleJudgeTargetFirstMiss;
             handler.OnPatternComplete -= HandlePatternComplete;
             handler.OnMashHit -= HandleMashHit;
+            handler.OnExchangeCue -= HandleExchangeCue;
         }
 
         if (enemyDirector != null) enemyDirector.OnDuelScheduled -= HandleDuelScheduled;
@@ -509,18 +512,22 @@ public class CharacterActionPlayer : MonoBehaviour
             ReleaseHitStop();
         }
 
-        TickLeadIn();
+        TickExchangeRestore();
         TryStartPendingSuccess();
         TryStartPendingHit();
 
-        // ⚠ 리드인 원소를 재생 중이면 아래를 하나도 통과시키지 않는다. 중간 원소의 트림 끝에서
-        // 배속 복원·스윙 종료·복귀가 열리면 <b>시퀀스가 1타 만에 끝난다</b>.
-        // 마지막 클립이 시작되는 순간 이 게이트가 내려가고 예전 경로가 그대로 주인이 된다.
-        if (inLeadIn)
+        // ⚠ 합을 재생 중이고 결정타가 아직 남아 있으면 아래를 하나도 통과시키지 않는다. 원소의 트림 끝에서
+        // 배속 복원·스윙 종료·복귀가 열리면 결정타 전에 캐릭터가 서 버린다 — 클립은 트림 뒤로 이어 재생되고
+        // 다음 합이나 결정타가 끊는다(§6 트림 끝은 재생 끝이 아니다). 결정타가 시작하면 게이트가 내려간다.
+        if (exchangeActive && (hasPending || exchangeNodesLeft))
         {
             ApplyBlendIn();
             return;
         }
+
+        // 결정타가 없으면(슬롯이 비었거나 첫 미스로 취소됐다) 합의 트림 끝부터 예전 복귀 경로가 주인이 된다.
+        // 그 순간 합 모드를 내려 다음 합이 새 액션으로 들어오게 한다(안 그러면 블렌드 인 없이 이어 붙는다).
+        if (exchangeActive && Time.time >= actionEndTime) exchangeActive = false;
 
         // 트림 구간이 끝나면 배속을 해제해 마무리 동작이 정상 속도로 재생되게 한다.
         // 이 래치는 트림 끝을 정확히 1회만 통과하므로 스윙 종료 발행 지점으로 그대로 재사용한다.
@@ -966,8 +973,13 @@ public class CharacterActionPlayer : MonoBehaviour
     {
         missedThisTarget = false;
         hasPending = false;
-        hasPendingHit = false;
+        // ⚠ hasPendingHit은 여기서 지우지 않는다 — 앞 패턴의 피격은 그 패턴의 임팩트에 예약돼 있고, 다음 패턴이
+        //   그보다 먼저 판정 대상이 될 수 있다(완료 = Deadline, 임팩트 = Deadline + ImpactOffset). 지우면
+        //   상호 공격·방어 실패의 피격이 통째로 사라진다. 취소된 패턴의 피격은 HandlePatternComplete가 지운다.
+        exchangeNodesLeft = false;
         currentCountersOnFail = false;
+        finalStarted = false;
+        currentTemplate = info.Template;
 
         if (info.Template == null) return;
 
@@ -992,36 +1004,28 @@ public class CharacterActionPlayer : MonoBehaviour
         pendingImpactSpan = alignment.ResolvedImpactSpan;
         pendingBaseSpeed = alignment.Speed;
 
-        // 마지막 클립 '앞에' 붙는 원소들. 비면 아래 계산이 전부 예전 단일 클립 경로와 같은 값이 된다.
-        pendingLeadIn = ClipSequence.Usable(info.Template.PlayerLeadInClips);
-
         // 마지막 베기 이전의 칼질마다 한 번씩 멈춘다 → 그 총 정지 시간(F)만큼 재생이 안 흐른다.
         // ⚠ F를 미리 빼서 '일찍 시작'하는 것이 주 경로다. 배속으로 때우면 모션이 뭉개진다.
         // 정지 길이는 HitStopDirector에서 당겨 온다 — 두 곳에 적으면 언젠가 하나만 고쳐진다.
-        // ⚠ 리드인 원소의 칼질도 같은 예산에 들어간다 — 정지는 시퀀스 어디서 나든 재생을 그만큼 멈춘다.
+        // 합 원소의 칼질은 예산에 안 들어간다 — 합은 정렬 대상이 아니다(Plan 2 D-3).
         pendingExtraSpans = alignment.ResolvedExtraImpactSpans;
         pendingFreeze = ResolveFreezeBudget(pendingExtraSpans.Length);
 
-        // 시퀀스 시작 → 마지막 임팩트까지의 저작 초. 리드인이 비면 impactSpan / speed와 같다.
-        pendingAuthored = ClipSequence.AuthoredSpan(pendingLeadIn, alignment);
+        // 결정타 시작 → 임팩트까지의 저작 초.
+        pendingAuthored = ClipSequence.AuthoredImpactSpan(alignment);
 
         pendingScheduleStart = Mathf.Max(impactAlignTime - pendingFreeze - pendingAuthored, info.FirstNodeTime);
         hasPending = true;
     }
 
     /// <summary>
-    /// 이 시퀀스가 재생 중 소비할 총 정지 시간. <b>리드인 원소의 칼질까지 합산한다</b> —
-    /// 정지가 시퀀스 어디서 나든 그만큼 재생이 안 흐르므로, 예산이 모자라면 마지막 임팩트가 그만큼 늦는다.
+    /// 결정타가 재생 중 소비할 총 정지 시간. 예산이 모자라면 마지막 임팩트가 그만큼 늦는다.
     /// </summary>
     private float ResolveFreezeBudget(int finalExtraCount)
     {
         if (hitStopDirector == null) return 0f;
 
-        int stops = finalExtraCount;
-        for (int i = 0; i < pendingLeadIn.Length; i++)
-            stops += pendingLeadIn[i].ResolvedExtraImpactSpans.Length;
-
-        return stops > 0 ? stops * hitStopDirector.HitStopDuration : 0f;
+        return finalExtraCount > 0 ? finalExtraCount * hitStopDirector.HitStopDuration : 0f;
     }
 
     /// <summary>
@@ -1045,42 +1049,20 @@ public class CharacterActionPlayer : MonoBehaviour
             freeze = 0f;
         }
 
-        // ⚠ 배속은 원소마다 따로 정하지 않는다. 시퀀스 전체에 걸리는 비율 하나를 구해
-        // 원소 i의 애니메이터 배속을 speed_i × ratio로 만든다 — 그래야 창이 모자라도
-        // 원소가 잘리지 않고 '전부 재생되되 같은 비율로 빨라진다'.
         float available = pendingImpactAlignTime - freeze - Time.time;
-        float ratio = ClipSequence.ResolveRatio(pendingAuthored, available);
-
-        // 원소가 하나뿐이면 상한을 유지한다 — 기존 템플릿의 실패 양상을 바꾸지 않기 위해서다.
-        // 원소가 둘 이상이면 상한을 걸지 않는다: "전부 재생된다"가 이 기능의 요구라 상한과 양립하지 않는다.
         float cap = Mathf.Max(maxAttackSpeed, pendingBaseSpeed);
-        if (pendingLeadIn.Length == 0) ratio = Mathf.Min(ratio, cap / pendingBaseSpeed);
+        float needed = ClipSequence.ResolveRatio(pendingAuthored, available);
+        float ratio = Mathf.Min(needed, cap / pendingBaseSpeed);
 
-        WarnIfOverCompressed(ratio, cap);
+        WarnIfOverCompressed(needed, cap);
 
-        sequenceRatio = ratio;
-        leadInQueue = pendingLeadIn;
-        leadInCursor = 0;
         headAuthored = 0f;
 
-        if (leadInQueue.Length > 0)
-        {
-            // ⚠ 게이트는 재생 <b>뒤</b>에 올린다 — PlaySlot(continuesSequence:false)이 진행 중이던 시퀀스를
-            // 끊으려고 inLeadIn을 내리므로, 먼저 올리면 그 리셋에 그대로 덮인다.
-            PlayLeadInElement(0, continuesSequence: false);
-            inLeadIn = true;
-
-            // 리드인 동안의 복귀 판단은 inLeadIn 게이트가 막지만, 값 자체도 시퀀스 끝을 가리키게 둔다.
-            // 마지막 원소가 시작될 때 실제 배속으로 정확히 다시 세워진다.
-            float tailAuthored = Mathf.Max(pendingDur - pendingImpactSpan, 0f) / pendingBaseSpeed;
-            actionEndTime = Time.time + (pendingAuthored + tailAuthored) / Mathf.Max(ratio, 0.01f);
-            recoveryEndTime = actionEndTime + recoveryHoldDuration;
-        }
-        else
-        {
-            inLeadIn = false;
-            PlayAlignedFinal(pendingBaseSpeed * ratio, continuesSequence: false);
-        }
+        // 합을 재생 중이었다면 이어지는 시퀀스로 끊고 들어간다 — 블렌드·스윙·복귀 스케줄을 새로 열지 않는다.
+        bool fromExchange = exchangeActive;
+        exchangeActive = false;
+        PlayAlignedFinal(pendingBaseSpeed * ratio, continuesSequence: fromExchange);
+        finalStarted = true;
 
         // ⚠ PlaySlot이 0으로 리셋한 뒤라 여기서 세워야 한다(피격·일회성은 0으로 남아 정렬 대상이 아니게 된다).
         impactAuthored = pendingAuthored;
@@ -1097,42 +1079,12 @@ public class CharacterActionPlayer : MonoBehaviour
         float finalSpeed = pendingBaseSpeed * ratio;
         if (finalSpeed <= cap) return;
 
-        if (pendingLeadIn.Length > 0)
-        {
-            Debug.LogWarning(
-                $"[CharacterActionPlayer] 클립 시퀀스({pendingLeadIn.Length + 1}개, 저작 {pendingAuthored:0.00}s)가 " +
-                $"창에 안 들어가 {ratio:0.00}배로 압축됩니다(상한 {cap / pendingBaseSpeed:0.00}배 초과). " +
-                "원소를 줄이거나 채보의 노드 간격을 늘리세요.", this);
-            return;
-        }
-
         if (currentAttacker == EnemySpace.Attacker.Enemy)
         {
             Debug.LogWarning(
                 $"[CharacterActionPlayer] 패링 클립이 배속 상한({cap:0.00})에 걸려 임팩트 정렬이 어긋납니다 " +
                 $"(필요 {finalSpeed:0.00}배). 클립의 ImpactTime을 앞으로 당기세요.", this);
         }
-    }
-
-    /// <summary>
-    /// 리드인 원소 하나를 재생한다. <b>정렬 대상이 아니다</b> — 트림 전체가 재생 길이이고
-    /// <c>ImpactTime</c>은 보지 않는다(정렬 앵커는 마지막 클립 하나뿐, §6).
-    /// </summary>
-    private void PlayLeadInElement(int index, bool continuesSequence)
-    {
-        var element = leadInQueue[index];
-        float duration = element.ResolvedDuration;
-
-        PlaySlot(element.Clip, element.StartOffset, duration, element.Speed * sequenceRatio,
-                 isSwing: true, continuesSequence);
-
-        playingBaseSpeed = element.Speed;                 // 헤드 환산 단위(= 이 원소의 저작 배속)
-        playingImpactAlignTime = pendingImpactAlignTime;  // 헤드는 여전히 '이 패턴의 것'이다(§11-9)
-        playingElementDuration = duration;
-        playingExtraSpans = element.ResolvedExtraImpactSpans;
-        extraCursor = 0;
-        EmitNextExtraImpact();
-        RefreshElementEnd();
     }
 
     /// <summary>
@@ -1151,7 +1103,7 @@ public class CharacterActionPlayer : MonoBehaviour
         EmitNextExtraImpact();
         RefreshElementEnd();
 
-        // 리드인을 거쳐 왔다면 복귀 스케줄이 아직 '추정값'이다. 실제 배속을 아는 지금 정확히 세운다.
+        // 합을 거쳐 왔다면 복귀 스케줄이 합의 것이다. 결정타의 배속으로 정확히 다시 세운다.
         if (continuesSequence)
         {
             actionEndTime = Time.time + pendingDur / Mathf.Max(speed, 0.01f);
@@ -1167,27 +1119,6 @@ public class CharacterActionPlayer : MonoBehaviour
     {
         float remaining = Mathf.Max(playingElementDuration - clipConsumed, 0f);
         elementEndTime = Time.time + remaining / Mathf.Max(playSpeed, 0.01f);
-    }
-
-    /// <summary>
-    /// 리드인 원소가 끝나면 다음 원소로 넘긴다. 마지막 리드인이 끝나면 정렬 대상 클립으로 넘어가며
-    /// 그 순간 <see cref="inLeadIn"/>이 내려가 예전 경로가 다시 주인이 된다.
-    /// </summary>
-    private void TickLeadIn()
-    {
-        if (!inLeadIn || Time.time < elementEndTime) return;
-
-        CommitHeadProgress();
-        leadInCursor++;
-
-        if (leadInCursor < leadInQueue.Length)
-        {
-            PlayLeadInElement(leadInCursor, continuesSequence: true);
-            return;
-        }
-
-        inLeadIn = false;
-        PlayAlignedFinal(pendingBaseSpeed * sequenceRatio, continuesSequence: true);
     }
 
     // ─────────────────────────── 히트스톱 ───────────────────────────
@@ -1240,7 +1171,7 @@ public class CharacterActionPlayer : MonoBehaviour
 
     /// <summary>
     /// 정렬 대상 재생이면서 아직 마지막 베기(임팩트 프레임)에 도달하지 않았는가.
-    /// <b>시퀀스 전체의 저작 초로 본다</b> — 리드인 원소를 재생 중이면 언제나 임팩트 이전이다.
+    /// 합 원소는 정렬 대상이 아니라(<c>impactAuthored = 0</c>) 언제나 거짓이다.
     /// </summary>
     private bool IsBeforeImpact() => impactAuthored > 0f && headAuthored < impactAuthored;
 
@@ -1262,8 +1193,6 @@ public class CharacterActionPlayer : MonoBehaviour
 
             if (remainingTime > 0.0001f)
             {
-                // ⚠ 따라잡기는 지금 원소의 배속이 아니라 <b>시퀀스 비율</b>을 다시 잡는다.
-                // 남은 스팬이 원소 경계를 넘을 수 있으므로, 비율을 고쳐야 뒤따르는 원소까지 함께 벌충된다.
                 float needed = remainingAuthored / remainingTime;
                 float cap = Mathf.Max(maxAttackSpeed, playSpeed);
 
@@ -1272,8 +1201,7 @@ public class CharacterActionPlayer : MonoBehaviour
                         $"[CharacterActionPlayer] 히트스톱 이후 따라잡기가 배속 상한({cap:0.00})에 걸렸습니다 " +
                         $"(필요 {needed * playingBaseSpeed:0.00}배) — 마지막 베기가 절단보다 늦습니다. 추가 스톱 수를 줄이세요.", this);
 
-                sequenceRatio = Mathf.Max(needed, 0.01f);
-                playSpeed = Mathf.Clamp(sequenceRatio * playingBaseSpeed, 0.01f, cap);
+                playSpeed = Mathf.Clamp(Mathf.Max(needed, 0.01f) * playingBaseSpeed, 0.01f, cap);
             }
         }
 
@@ -1303,6 +1231,82 @@ public class CharacterActionPlayer : MonoBehaviour
 
             OnExtraImpact.Invoke(Time.time + remainingSpan / Mathf.Max(playSpeed, 0.01f));
             return;
+        }
+    }
+
+    // ─────────────────────────── 합(노드 반응) ───────────────────────────
+
+    /// <summary>
+    /// 합 신호(입력 또는 대체 재생)를 받아 그 노드의 플레이어 클립을 재생한다.
+    ///
+    /// <para><b>버리는 경우가 셋이다</b> — 다른 패턴의 신호(판정 대상이 아니다) · 연타 · <b>결정타가 이미 시작했다</b>.
+    /// 결정타는 임팩트에서 역산해 예약되므로 와인드업이 길면 마지막 합 신호보다 먼저 시작할 수 있고,
+    /// 그때 합을 재생하면 결정타가 끊겨 칼이 임팩트에 안 닿는다(§6 정렬 붕괴). 결정타가 늘 이긴다.</para>
+    /// </summary>
+    private void HandleExchangeCue(ExchangeCueInfo info)
+    {
+        if (info.Template == null || info.Template != currentTemplate || info.Template.IsMash) return;
+        if (finalStarted) return;
+
+        exchangeNodesLeft = info.NodePosition < info.NodeCount - 2;
+
+        var clip = info.ResolveClip(info.Template.PlayerExchangeClips, player: true);
+        if (clip == null) return;
+
+        PlayExchangeElement(clip, Time.time - info.NodeTime, info.Bpm);
+    }
+
+    /// <summary>합의 Impact에 닿으면 따라잡기 배속을 원래 박 배속으로 되돌린다.</summary>
+    private void TickExchangeRestore()
+    {
+        if (exchangeRestoreAt <= 0f || Time.time < exchangeRestoreAt) return;
+        exchangeRestoreAt = 0f;
+
+        // 다른 클립이 이미 들어왔으면(결정타·피격·다음 합) 그 배속을 건드리지 않는다.
+        if (!exchangeActive || hitStopped) return;
+
+        CommitHeadProgress();
+        playSpeed = exchangeRestoreSpeed;
+        animator.SetFloat(attackSpeedHash, playSpeed);
+        RefreshElementEnd();
+        actionEndTime = elementEndTime;
+        recoveryEndTime = actionEndTime + recoveryHoldDuration;
+    }
+
+    /// <summary>
+    /// 합 원소 하나를 재생한다. <b>정렬 대상이 아니다</b> — 배속은 박 수가 정하고(<see cref="BeatClip.PlaySpeed"/>, 1 미만 금지),
+    /// 대체 재생이면 지난 시간만큼 <b>앞으로 감아</b> 예정 시각에 시작한 것과 같은 프레임에서 시작한다.
+    ///
+    /// <para>첫 합은 새 액션으로 들어가고(블렌드 인 · 스윙 발행), 둘째부터는 <b>이어지는 시퀀스</b>다(§6-1의 건너뛰는 여섯).</para>
+    /// </summary>
+    /// <param name="lateSeconds">예정 시각보다 늦은 실시간(초). 늦었으면 Impact가 예정대로 닿도록 그때까지 배속을 올려
+    /// 따라잡고, 따라잡을 수 없으면 늦은 만큼 시작선을 자른다(<see cref="ExchangePlayback"/>). 일찍 친 입력은 처음부터.</param>
+    private void PlayExchangeElement(ClipAlignment clip, float lateSeconds, float bpm)
+    {
+        float speed = clip.Speed * BeatClip.PlaySpeed(ClipSequence.AuthoredDuration(clip), clip.Beats, bpm);
+        var plan = ExchangePlayback.Resolve(clip.ResolvedImpactSpan, speed, lateSeconds, maxAttackSpeed);
+        float skipClip = plan.SkipClip;
+        float duration = clip.ResolvedDuration - skipClip;
+
+        // 감은 양이 트림을 다 먹었으면 건너뛴다 — 끝난 동작을 한 프레임 보여 주면 깜빡임이다.
+        if (duration <= 0.0001f) return;
+
+        bool continues = exchangeActive;
+        PlaySlot(clip.Clip, clip.StartOffset + skipClip, duration, plan.StartSpeed, isSwing: true, continuesSequence: continues);
+
+        // ⚠ PlaySlot(continuesSequence: false)이 합 모드를 내리므로 재생 뒤에 올린다.
+        exchangeActive = true;
+        playingBaseSpeed = clip.Speed;
+        exchangeRestoreAt = plan.RestoreAfter > 0f ? Time.time + plan.RestoreAfter : 0f;
+        exchangeRestoreSpeed = speed;
+        RefreshElementEnd();
+
+        // 이어지는 시퀀스에서는 PlaySlot이 복귀 스케줄을 안 세운다 — 이 원소의 끝으로 다시 잡는다
+        // (결정타가 없을 때 게이트가 열리는 시점이다).
+        if (continues)
+        {
+            actionEndTime = elementEndTime;
+            recoveryEndTime = actionEndTime + recoveryHoldDuration;
         }
     }
 
@@ -1337,15 +1341,8 @@ public class CharacterActionPlayer : MonoBehaviour
 
         hasPending = false; // 예약 취소 → 원래 나올 대응(패링·상호 공격의 베기)이 안 나옴
 
-        // 리드인 재생 중이었다면 다음 원소로 넘기지 않는다 — 지금 원소는 끝까지 재생되고 거기서 복귀한다
-        // (단일 클립에서 진행 중이던 베기가 취소되지 않는 것과 같은 결). 복귀 스케줄은 아직 '추정값'이라
-        // 지금 원소의 끝으로 정확히 다시 잡아 준다.
-        if (inLeadIn)
-        {
-            inLeadIn = false;
-            actionEndTime = elementEndTime;
-            recoveryEndTime = actionEndTime + recoveryHoldDuration;
-        }
+        // 합을 재생 중이었다면 그 원소는 끝까지 재생되고 거기서 복귀한다(게이트가 hasPending을 보므로 저절로 열린다).
+        // 남은 노드의 합은 계속 나온다 — 공방의 박은 끊기지 않는다.
 
         hasPendingHit = true;
         pendingHitTime = pendingImpactAlignTime;
@@ -1503,8 +1500,9 @@ public class CharacterActionPlayer : MonoBehaviour
             // 새 클립이 들어오면 진행 중이던 히트스톱은 의미를 잃는다(정지시킬 대상 자체가 바뀌었다).
             hitStopped = false;
 
-            // 진행 중이던 시퀀스는 여기서 끊긴다 — 다음 패턴 · 피격 · 일회성이 전부 이 경로다.
-            inLeadIn = false;
+            // 진행 중이던 합은 여기서 끊긴다 — 다음 패턴 · 피격 · 일회성이 전부 이 경로다.
+            exchangeActive = false;
+            exchangeRestoreAt = 0f;
 
             // 헤드는 시퀀스 단위다. 정렬 대상이면 호출부가 곧바로 impactAuthored를 채운다.
             headAuthored = 0f;

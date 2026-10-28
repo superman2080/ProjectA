@@ -23,6 +23,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   playerParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -30,6 +32,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   playerAttack:
     clip: {fileID: 7400000, guid: 3d059f898a0c1924980d382f9c756bc0, type: 2}
     startOffset: 0
@@ -37,7 +41,11 @@ MonoBehaviour:
     impactTime: 0.27590674
     speed: 1
     extraImpactTimes: []
-  playerLeadInClips: []
+    beats: 0
+    libraryEntryId: 54b4e36648d94fa6948141bd4f4ff030
+  playerExchangeClips: []
+  enemyExchangeClips: []
+  exchangeMissSet: {fileID: 0}
   enemyFeint:
     clip: {fileID: 7400000, guid: ba3055bd5a8c530479a818ac9969242a, type: 2}
     startOffset: 0
@@ -45,6 +53,8 @@ MonoBehaviour:
     impactTime: 0.06177759
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyDeath:
     clip: {fileID: 7400000, guid: ba3aea449950e0249b2cf236dd7b7c00, type: 2}
     startOffset: 0
@@ -52,6 +62,8 @@ MonoBehaviour:
     impactTime: 0.06088835
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyHit:
     clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
     startOffset: 0
@@ -59,6 +71,8 @@ MonoBehaviour:
     impactTime: 0.05205258
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -66,14 +80,24 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   impactOffset: 0
   duelDistanceOffset: 0
+  retreatDistance: -1
   duelDistanceCurve:
     serializedVersion: 2
     m_Curve: []
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  duelHeightCurve:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  engageOffsets: []
   isMash: 0
   mashTargetHits: 10
   mashStrikes: []

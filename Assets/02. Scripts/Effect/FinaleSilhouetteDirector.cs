@@ -197,7 +197,15 @@ public class FinaleSilhouetteDirector : MonoBehaviour
         // ⚠ 실패로 끝나면 아무 일도 없다 — 시계도 안 건드린다.
         // ⚠ 무장은 여기서 안 내린다. 튜토리얼 드릴은 실패하면 같은 그룹을 다시 내므로,
         // 여기서 내리면 한 번 놓친 플레이어는 마무리 연출을 영영 못 본다.
-        if (!info.AllCorrect) return;
+        //
+        // ⚠ 채보를 끝까지 왔어도 적 체력이 남았으면 잔여 패턴이 뒤에 온다 — 판정이 남은 채 timeScale을 걸 수 없다
+        //   (§14의 근거). 체력이 있는 교전은 '체력 0'이 곧 성공이고(AllCorrect를 안 본다 — 1타만 맞혀도 끝나는
+        //   잔여 패턴이 있다), 드릴의 요청 무장은 예전처럼 AllCorrect를 본다(docs/EnemyHealth D-3).
+        // ⚠ 체력은 완료 이전(노드 판정)에 확정돼 있어 구독 순서와 무관하다.
+        bool succeeded = armedByRequest || enemyDirector == null || !enemyDirector.HealthTracked
+            ? info.AllCorrect
+            : enemyDirector.OwedHits == 0;
+        if (!succeeded) return;
 
         // 성공 하나에 한 번만 터진다(DodgeDirector의 기습 무장과 같은 성질).
         armedByRequest = false;

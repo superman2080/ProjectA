@@ -24,6 +24,8 @@ MonoBehaviour:
     impactTime: 0.2098996
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 29847c070ee5457e8835969e6e5391a2
   playerParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -31,6 +33,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   playerAttack:
     clip: {fileID: 7400000, guid: 0e2fcbecedc05a742bfb97b18957bb73, type: 2}
     startOffset: 0
@@ -38,7 +42,11 @@ MonoBehaviour:
     impactTime: 0.2098996
     speed: 1
     extraImpactTimes: []
-  playerLeadInClips: []
+    beats: 0
+    libraryEntryId: 29847c070ee5457e8835969e6e5391a2
+  playerExchangeClips: []
+  enemyExchangeClips: []
+  exchangeMissSet: {fileID: 0}
   enemyFeint:
     clip: {fileID: 0}
     startOffset: 0
@@ -46,6 +54,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyDeath:
     clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
     startOffset: 0
@@ -53,6 +63,8 @@ MonoBehaviour:
     impactTime: 0.057566687
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyHit:
     clip: {fileID: 0}
     startOffset: 0
@@ -60,6 +72,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -67,6 +81,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   impactOffset: 0
   duelDistanceOffset: 0
   retreatDistance: -1

@@ -50,6 +50,11 @@ public class PatternHandler : MonoBehaviour
     [Tooltip("링의 시작 크기 배율. 노브 크기의 몇 배에서 줄어들기 시작할지.")]
     [SerializeField] private float focusRingStartScale = 2f;
 
+    [Header("Exchange")]
+    [Tooltip("놓친 노드(대체 재생)에서 쓸 공용 밀림 짝 세트. 패턴이 자기 세트(Pattern.exchangeMissSet)를 지정하지 않았을 때 쓰인다.\n" +
+             "비우면 그런 패턴은 합 원소를 그대로 재생한다.")]
+    [SerializeField] private ExchangeMissSet defaultExchangeMissSet;
+
     [Header("Knob")]
     [Tooltip("노브(Point/Visual) 표시·숨김 페이드 시간(초).")]
     [SerializeField] private float knobFadeDuration = 0.12f;
@@ -220,6 +225,13 @@ public class PatternHandler : MonoBehaviour
         public FocusRingView view;
     }
 
+    // 밀림 짝 고르기의 '이번 바퀴에 나온 번호' — 세트마다 하나. 공용 세트도 세트 하나라
+    // 그 기록은 공용 세트를 쓰는 모든 패턴이 공유한다(패턴이 바뀌어도 같은 짝이 연달아 안 나온다).
+    private readonly Dictionary<ExchangeMissSet, List<int>> missPairHistory = new Dictionary<ExchangeMissSet, List<int>>();
+
+    // 재생 중인 곡의 템포. 합 클립의 박 → 배속 환산에 실어 보낸다. 0이면 모른다(배속 1).
+    private float songBpm;
+
     private readonly List<ScheduledSpawn> scheduledSpawns = new List<ScheduledSpawn>();
     private readonly List<ActiveNode> activeFocusRings = new List<ActiveNode>();
     private int spawnCounter;
@@ -247,6 +259,19 @@ public class PatternHandler : MonoBehaviour
     public event Action<MashHitInfo> OnMashHit;
 
     public event Action<int, Vector3> OnNodeConnected;
+
+    /// <summary>
+    /// 확장 포인트: 노드 하나의 판정 — <b>어느 패턴의 몇 번째 노드</b>인지를 싣는다(<see cref="OnJudged"/>는 인덱스만 준다).
+    /// 체력(<c>EnemyDirector</c>)이 구독한다. 오답 인덱스·연타는 내지 않는다.
+    /// </summary>
+    public event Action<NodeJudgedInfo> OnNodeJudged;
+
+    /// <summary>
+    /// 확장 포인트: 합을 <b>지금 시작하라</b>는 신호. 노드 0 … n−2마다 정확히 한 번 —
+    /// Good/Perfect 입력 순간이거나, 끝까지 입력이 없으면 그 노드의 Good 창이 닫히는 순간(대체 재생).
+    /// 플레이어·적 합 클립과 노드 이펙트가 구독한다.
+    /// </summary>
+    public event Action<ExchangeCueInfo> OnExchangeCue;
 
     /// <summary>확장 포인트(캐릭터 액션): 포커스 링이 스폰될 때 (Point 인덱스, 노드 타입, 월드 좌표) 전달.</summary>
     public event Action<int, NodeType, Vector3> OnFocusRingSpawned;
@@ -301,6 +326,9 @@ public class PatternHandler : MonoBehaviour
         ProcessDebugInput();
 #endif
 
+        // ⚠ 만료보다 먼저 돈다 — 정체된 패턴도 회수되기 전에 남은 합을 다 낸다
+        //   (마지막 합 노드의 창 끝 ≤ Deadline이므로 언제나 성립한다).
+        EmitFallbackCues();
         ExpireOverduePatterns();
         ProcessFocusRingSpawns();
 
@@ -821,7 +849,11 @@ public class PatternHandler : MonoBehaviour
         ReleaseRingOf(target, position);
 
         OnJudged?.Invoke(result, index);
+        OnNodeJudged?.Invoke(new NodeJudgedInfo(target.Template, position, target.NodeCount, index, result, target.IsRetry));
         OnFocusRingResolved?.Invoke(index, nodeType, worldPosition, result);
+
+        // Miss는 '입력 없음'으로 친다 — 합은 창 끝의 대체 재생이 낸다.
+        if (result != JudgementResult.Miss) EmitInputCue(target, position);
 
         target.Advance();
 
@@ -874,6 +906,81 @@ public class PatternHandler : MonoBehaviour
             activeFocusRings[i].view.SetLabel(remaining.ToString());
             return;
         }
+    }
+
+    /// <summary>
+    /// 곡이 시작될 때 부른다(<c>ChartPlayer</c>). 합의 박 → 배속 환산에 쓸 템포를 받고,
+    /// 밀림 짝의 '이번 바퀴' 기록을 비운다 — 그 기록의 범위가 곡 하나다.
+    /// </summary>
+    /// <summary>재생 중인 곡의 템포(<see cref="BeginSong"/>이 받은 값). 모르면 0.</summary>
+    public float SongBpm => songBpm;
+
+    public void BeginSong(float bpm)
+    {
+        songBpm = bpm;
+        missPairHistory.Clear();
+    }
+
+    /// <summary>입력으로 합을 낸다. 커서보다 앞선 노드는 이미 냈으므로 무시하고, 커서를 그 다음으로 민다.</summary>
+    private void EmitInputCue(ActivePattern target, int position)
+    {
+        if (target.IsMash || position > target.NodeCount - 2 || position < target.NextCueNode) return;
+
+        // 앞 노드를 일찍 놓쳤고 그 창이 닫히기 전에 이 노드를 쳤다(노드 간격 < 2 × goodWindow) —
+        // 건너뛴 노드의 합도 '노드마다 정확히 한 번'을 지켜 대체 재생으로 먼저 낸다(곧바로 이 입력이 끊는다).
+        while (target.NextCueNode < position) EmitFallbackAt(target, target.NextCueNode);
+
+        target.NextCueNode = position + 1;
+        OnExchangeCue?.Invoke(new ExchangeCueInfo(
+            target.Template, position, target.NodeCount, target.StartTime + target.GetInputTime(position),
+            true, null, -1, songBpm, target.IsRetry));
+    }
+
+    /// <summary>
+    /// 대체 재생 — 판정 대상의 합 커서 노드가 Good 창을 닫았는데 아직 신호가 안 나갔으면 지금 낸다.
+    /// 창이 닫힌 뒤에는 Good/Perfect가 원리적으로 안 나오므로 "끝까지 입력이 없다"를 아는 가장 이른 순간이다.
+    /// </summary>
+    private void EmitFallbackCues()
+    {
+        var target = JudgeTarget;
+        if (target == null || target.IsMash) return;
+
+        while (target.NextCueNode <= target.NodeCount - 2)
+        {
+            int position = target.NextCueNode;
+            float nodeTime = target.StartTime + target.GetInputTime(position);
+            if (Time.time < nodeTime + goodWindow) return;
+
+            EmitFallbackAt(target, position);
+        }
+    }
+
+    /// <summary>노드 하나의 대체 재생 신호를 내고 커서를 넘긴다(밀림 짝을 여기서 고른다).</summary>
+    private void EmitFallbackAt(ActivePattern target, int position)
+    {
+        float nodeTime = target.StartTime + target.GetInputTime(position);
+        target.NextCueNode = position + 1;
+
+        ExchangeMissSet set = target.Template.ExchangeMissSet != null ? target.Template.ExchangeMissSet : defaultExchangeMissSet;
+        int pairIndex = PickMissPair(set);
+        if (pairIndex < 0) set = null;
+
+        OnExchangeCue?.Invoke(new ExchangeCueInfo(
+            target.Template, position, target.NodeCount, nodeTime, false, set, pairIndex, songBpm, target.IsRetry));
+    }
+
+    /// <summary>세트에서 지금까지 나온 것과 다른 짝을 고른다. 세트가 없거나 비었으면 −1.</summary>
+    private int PickMissPair(ExchangeMissSet set)
+    {
+        if (set == null || set.Count == 0) return -1;
+
+        if (!missPairHistory.TryGetValue(set, out var used))
+        {
+            used = new List<int>();
+            missPairHistory[set] = used;
+        }
+
+        return MissPairPicker.Next(set.Count, used, UnityEngine.Random.value);
     }
 
     private JudgementResult Judge(float delta)

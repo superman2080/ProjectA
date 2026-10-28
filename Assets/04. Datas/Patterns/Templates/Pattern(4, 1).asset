@@ -23,6 +23,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   playerParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -30,6 +32,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   playerAttack:
     clip: {fileID: 7400000, guid: d106fbbbd9cfa9f41ab63cd1223975ea, type: 2}
     startOffset: 0
@@ -37,7 +41,27 @@ MonoBehaviour:
     impactTime: 0.38016146
     speed: 1.5
     extraImpactTimes: []
-  playerLeadInClips: []
+    beats: 0
+    libraryEntryId: 7f596cc7c74b4ec184c1a2137db01d3d
+  playerExchangeClips:
+  - clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  enemyExchangeClips:
+  - clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  exchangeMissSet: {fileID: 0}
   enemyFeint:
     clip: {fileID: 0}
     startOffset: 0
@@ -45,6 +69,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyDeath:
     clip: {fileID: 7400000, guid: ba3aea449950e0249b2cf236dd7b7c00, type: 2}
     startOffset: 0
@@ -52,6 +78,8 @@ MonoBehaviour:
     impactTime: 0.07175955
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyHit:
     clip: {fileID: 0}
     startOffset: 0
@@ -59,6 +87,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -66,14 +96,24 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   impactOffset: 0
   duelDistanceOffset: 0
+  retreatDistance: -1
   duelDistanceCurve:
     serializedVersion: 2
     m_Curve: []
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  duelHeightCurve:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  engageOffsets: []
   isMash: 0
   mashTargetHits: 10
   mashStrikes: []

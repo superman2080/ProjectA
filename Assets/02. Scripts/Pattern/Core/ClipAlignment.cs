@@ -46,7 +46,29 @@ namespace PatternSpace
                  "여기 값들은 타격감(다중 히트스톱) 전용이며 절단·판정을 움직이지 않는다.")]
         [SerializeField] private float[] extraImpactTimes;
 
+        [Tooltip("재생 길이를 박 수로 지정한다(합·밀림·견제 클립 전용). 0이면 박 지정 없음 = 저작 배속 그대로.\n" +
+                 "박 → 초 변환은 곡의 BPM으로 런타임에 하고, 배속은 1 미만으로 내려가지 않는다(BeatClip).\n" +
+                 "⚠ 임팩트 정렬 슬롯(PlayerAttack 등)은 이 값을 무시한다 — 그쪽 배속은 임팩트가 정한다.")]
+        [Min(0f)]
+        [SerializeField] private float beats;
+
+        [Tooltip("이 슬롯이 연결된 Beat Clip Library 원소의 id. 비면 손 저작 슬롯이다.\n" +
+                 "에디터 동기화 전용 — 런타임은 읽지 않는다.")]
+        [SerializeField] private string libraryEntryId;
+
         public AnimationClip Clip => clip;
+
+        /// <summary>지정 박 수. 0이면 박 지정 없음(저작 배속 그대로).</summary>
+        public float Beats => Mathf.Max(beats, 0f);
+
+        /// <summary>연결된 라이브러리 원소 id. 비면(null/빈 문자열) 손 저작 슬롯이다. 에디터 전용 의미다.</summary>
+        public string LibraryEntryId => libraryEntryId;
+
+        /// <summary>트림 길이(클립 초) — 저작 툴이 라이브러리 값과 대조하는 데 쓴다.</summary>
+        public float Duration => duration;
+
+        /// <summary>저작 배속 원값(하한 보정 전) — 저작 툴이 라이브러리 값과 대조하는 데 쓴다.</summary>
+        public float RawSpeed => speed;
         public float StartOffset => startOffset;
         public float ImpactTime => impactTime;
         public float Speed => Mathf.Max(speed, 0.01f);
@@ -187,6 +209,70 @@ namespace PatternSpace
             impactTime = newImpactTime;
             speed = newSpeed;
         }
+
+        /// <summary>툴 기입 경로(박 포함). 런타임은 호출하지 않는다.</summary>
+        public void EditorAssign(AnimationClip newClip, float newStartOffset, float newDuration, float newImpactTime, float newSpeed, float newBeats)
+        {
+            EditorAssign(newClip, newStartOffset, newDuration, newImpactTime, newSpeed);
+            beats = Mathf.Max(newBeats, 0f);
+        }
+
+        /// <summary>지정 박만 바꾼다(툴의 클램프·빈 칸 채우기).</summary>
+        public void EditorSetBeats(float newBeats) => beats = Mathf.Max(newBeats, 0f);
+
+        /// <summary>
+        /// 라이브러리 원소의 <b>라이브러리 소유 필드</b>(클립 · 트림 · 저작 배속)만 복사한다.
+        /// 박(슬롯 소유)·임팩트 마크는 건드리지 않는다 — 동기화가 덮는 범위가 정확히 이것이다(Plan 1 D-7).
+        /// </summary>
+        /// <param name="includeImpact">임팩트 정렬 슬롯(결정타 등)이면 임팩트도 라이브러리 소유다.</param>
+        public void EditorCopyLibraryOwned(ClipAlignment source, bool includeImpact = false)
+        {
+            if (source == null) return;
+
+            clip = source.clip;
+            startOffset = source.startOffset;
+            duration = source.duration;
+            speed = source.speed;
+            if (includeImpact) impactTime = source.impactTime;
+        }
+
+        /// <summary>
+        /// 라이브러리 원소를 이 슬롯에 새로 배정한다 — 라이브러리 소유 필드를 복사하고 연결 id를 기입한다.
+        /// 합·밀림·견제 슬롯은 정렬 대상이 아니므로 임팩트 마크는 비운다(남기면 <c>OnValidate</c>가 경고한다).
+        /// </summary>
+        /// <param name="keepImpact">임팩트 정렬 슬롯이면 라이브러리의 임팩트를 가져오고 추가 칼질(슬롯 소유)은 둔다.</param>
+        public void EditorLinkToLibrary(ClipAlignment source, string entryId, float newBeats, bool keepImpact = false)
+        {
+            EditorCopyLibraryOwned(source, keepImpact);
+            if (!keepImpact)
+            {
+                impactTime = 0f;
+                extraImpactTimes = null;
+            }
+            beats = Mathf.Max(newBeats, 0f);
+            libraryEntryId = entryId;
+        }
+
+        /// <summary>연결 끊기 — 이후 동기화 대상에서 빠지고 손 저작 슬롯이 된다. 값은 그대로 둔다.</summary>
+        public void EditorUnlinkLibrary() => libraryEntryId = null;
+
+        /// <summary>라이브러리 소유 필드가 <paramref name="source"/>와 같은가(동기화 어긋남 검사).</summary>
+        public bool EditorMatchesLibraryOwned(ClipAlignment source, bool includeImpact = false)
+        {
+            if (source == null) return false;
+
+            return clip == source.clip
+                && Mathf.Approximately(startOffset, source.startOffset)
+                && Mathf.Approximately(duration, source.duration)
+                && Mathf.Approximately(speed, source.speed)
+                && (!includeImpact || Mathf.Approximately(impactTime, source.impactTime));
+        }
+
+        /// <summary>임팩트 마크가 찍혀 있는가(정렬 대상이 아닌 슬롯의 오해 검사).</summary>
+        public bool HasImpactMarks => impactTime > 0f || HasExtraImpacts;
+
+        /// <summary>추가 칼질(다중 히트스톱) 마크가 있는가.</summary>
+        public bool HasExtraImpacts => extraImpactTimes != null && extraImpactTimes.Length > 0;
 #endif
     }
 }

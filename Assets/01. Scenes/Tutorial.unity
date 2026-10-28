@@ -3735,6 +3735,111 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2782023171430971777, guid: bbf6aaa394158294db5535dd05892380, type: 3}
   m_PrefabInstance: {fileID: 419294820}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &458254391
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1223203410660750237, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4714436259941149788, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: m_Name
+      value: EnemyHealthBar
+      objectReference: {fileID: 0}
+    - target: {fileID: 7361206270446061076, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: finale
+      value: 
+      objectReference: {fileID: 2018511341}
+    - target: {fileID: 7361206270446061076, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
+      propertyPath: enemyDirector
+      value: 
+      objectReference: {fileID: 1729954864}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 7119591359ac76c49af61cda4ceb1219, type: 3}
 --- !u!1 &464872065
 GameObject:
   m_ObjectHideFlags: 0
@@ -6426,6 +6531,7 @@ MonoBehaviour:
   playOnStart: 0
   stageMode: 0
   retryGapBeats: 4
+  residualNodeGapBeats: 1
   rewindToBar: 0
   fallbackBeatsPerBar: 4
   outroHold: 1.5
@@ -17358,6 +17464,7 @@ MonoBehaviour:
   - {r: 0.75, g: 0.45, b: 0.95, a: 1}
   - {r: 0.95, g: 0.55, b: 0.2, a: 1}
   focusRingStartScale: 5
+  defaultExchangeMissSet: {fileID: 11400000, guid: 7683049e1c1c3024da5c882707fd1456, type: 2}
   knobFadeDuration: 0.12
   debugTestPattern: {fileID: 0}
   debugAutoRunOnStart: 0
@@ -18759,13 +18866,16 @@ MonoBehaviour:
   spawnSphereRadius: 0.35
   warpOnPrepareStage: 1
   wanderEnabled: 1
-  standoffDistance: 3.5
-  engageDistance: 5
-  engageSlotCount: 3
+  homeEdgeMargin: 1
+  homeDriftRadius: 0.75
   wanderSpeed: 1.3
+  catchUpStartDistance: 1
+  catchUpGain: 1.5
+  maxWanderSpeed: 5
   orbitSpeed: 15
   orbitReverseInterval: {x: 3, y: 7}
-  orbitJitter: 12
+  standbyDistance: 2.5
+  standbyMaxDistance: 4
   rosterPool:
   - {fileID: 11400000, guid: 96490b6e9479250438249733a0a768de, type: 2}
   slicePositionWeight: 60
@@ -18773,11 +18883,9 @@ MonoBehaviour:
   playerShare: 1
   minFeintWindow: 0.35
   cruiseSpeed: 4.5
-  minTargetDistance: 2
   playerArriveSlack: 0.15
   failRetreatDistance: 4
   retreatDuration: 0.25
-  chainKillRatio: 0.6
   playerApproachShare: 0.75
   scatterSpeed: 2.5
   scatterSpin: 180
@@ -22880,3 +22988,4 @@ SceneRoots:
   - {fileID: 1230273076}
   - {fileID: 1517214845}
   - {fileID: 1360371991}
+  - {fileID: 458254391}

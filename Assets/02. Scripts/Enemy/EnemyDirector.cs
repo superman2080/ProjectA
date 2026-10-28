@@ -194,13 +194,7 @@ namespace EnemySpace
         [Tooltip("후퇴에 걸리는 시간(초). 이 시간이 지나야 다시 접근을 시작한다.")]
         [SerializeField] private float retreatDuration = 0.25f;
 
-        [Header("Chain")]
-        [Range(0f, 1f)]
-        [Tooltip("사슬(한 적에게 이어지는 패턴들)을 처치로 인정할 성공 타수의 비율.\n" +
-                 "1이면 전부 성공해야 하고, 0에 가까우면 마지막 타만 맞으면 된다.\n" +
-                 "비사슬 엔트리(길이 1)는 어느 값이든 1타 필요 — 기존 채보 동작과 같다.")]
-        [SerializeField] private float chainKillRatio = 0.6f;
-
+        [Header("Approach")]
         [Tooltip("회피한 적에게 다시 다가갈 때, 남은 빈 시간(=1) 중 이동에 쓸 비율.\n" +
                  "0.5면 절반 만에 도착하고 나머지 절반은 서서 기다린다 — 같은 거리를 절반 시간에 가므로 속도는 2배다.\n" +
                  "1이면 예전과 같다(창 전체를 이동에 쓴다). 재접근에만 걸리고 새 표적으로 가는 주 경로는 건드리지 않는다.")]
@@ -458,10 +452,65 @@ namespace EnemySpace
 
         private EnemyView currentOpponent;
 
-        // 사슬 누적. 수명은 currentOpponent와 같다 — 상대가 바뀌는 곳이 곧 리셋 지점이다.
-        // 임계 미달로 살아남은 적은 리셋하지 않는다: 계속 맞아 온 적이라 다음 사슬에서 성공이 누적돼 결국 죽는다.
-        private int chainHits;
-        private int chainSuccesses;
+        // ── 교전 체력(docs/EnemyHealth) ──
+        // 사슬 첫머리에 그 사슬의 공격 노트 합으로 잡고, Good/Perfect 한 타마다 1 줄인다.
+        // 처치 엔트리를 해결할 때 0이면 처치, 남았으면 잔여 패턴이 끼어든다(이월 켜짐) 또는 리셋(꺼짐).
+        // 교전 하나에 하나다 — 다수 교전이어도 상대 전원이 공유한다.
+        private int owed;
+        private int healthMax;
+
+        // 체력을 잡은 교전인가. 채보를 안 거친 경로(튜토리얼 드릴·디버그)는 체력이 없어 예전 처치식(성공 여부)을 쓴다 —
+        // 안 그러면 체력 0 = 처치라 실패해도 죽는다.
+        private bool healthTracked;
+
+        // 잔여 이월(Loop)인가. ChartPlayer.Play가 정한다 — 드릴은 Play를 안 거쳐 꺼진 채로 남는다.
+        private bool carryResidual;
+
+        // 체력을 들고 가는 중이다(처치 엔트리를 끝냈는데 남았다) — 잔여 패턴이 갚을 때까지 다음 사슬의 체력을 잡지 않는다.
+        private bool carrying;
+
+        // 사슬 첫머리 예약의 체력 설정은 <b>한 프레임 미룬다</b>. 처치 확정(ResolveReservation)과 다음 예약의 배정
+        // (BindNextReservation)이 같은 완료 디스패치 안이라, 즉시 잡으면 같은 이벤트를 듣는 ChartPlayer·실루엣이
+        // 구독 순서에 따라 '다음 사슬의 체력'을 읽는다(성공한 처치 뒤에도 잔여가 끼어든다). 미루면 그 디스패치 동안
+        // 체력은 언제나 '방금 끝난 엔트리의 값'이다 — 첫 노드는 그보다 한참 뒤라 깎일 일이 없다.
+        private Reservation pendingHealthSet;
+
+        /// <summary>체력을 잡은 교전인가(채보를 거친 경로). 아니면 처치·마무리 판정이 예전처럼 성공 여부를 본다.</summary>
+        public bool HealthTracked => healthTracked;
+
+        /// <summary>남은 체력(갚아야 할 타수). 체력을 안 잡은 교전이면 0.</summary>
+        public int OwedHits => healthTracked ? owed : 0;
+
+        /// <summary>
+        /// 체력이 바뀌었다(잡힘 · 한 타 · 이월 · 정리). 적 머리 위 체력 바(<c>EnemyHealthBarView</c>)가 구독한다.
+        /// </summary>
+        public event System.Action<EnemyHealthInfo> OnHealthChanged;
+
+        /// <summary>
+        /// 처치 엔트리를 끝냈는데 체력이 남았을 때 <b>그 체력을 들고 가는가</b>(잔여 패턴 삽입). Loop에서만 켠다 —
+        /// Linear는 곡 길이로 끝나 뒤로 밀 시간이 없어 사슬 끝에서 리셋한다.
+        /// </summary>
+        public void SetCarryResidual(bool carry) => carryResidual = carry;
+
+        /// <summary>
+        /// 미뤄 둔 사슬 체력을 잡는다(배정 다음 프레임). 이월 중이면 기다린다 — 그 예약은 잔여 삽입의 큐 회수로
+        /// 취소되거나(<see cref="CancelReservation"/>가 지운다), 잔여가 갚아진 뒤에 잡힌다.
+        /// </summary>
+        private void TickHealthSet()
+        {
+            var r = pendingHealthSet;
+            if (r == null || carrying) return;
+
+            pendingHealthSet = null;
+            if (r.resolved) return;
+
+            owed = healthMax = r.cue.chainHealth;
+            healthTracked = true;
+            RaiseHealth(EnemyHealthChange.Set);
+        }
+
+        private void RaiseHealth(EnemyHealthChange reason) =>
+            OnHealthChanged?.Invoke(new EnemyHealthInfo(owed, healthMax, reason));
 
         /// <summary>
         /// 지금 교전 중인 상대. 없으면 null.
@@ -759,6 +808,8 @@ namespace EnemySpace
             handler.OnPatternQueued += HandlePatternQueued;
             handler.OnPatternComplete += HandlePatternComplete;
             handler.OnMashHit += HandleMashHit;
+            handler.OnExchangeCue += HandleExchangeCue;
+            handler.OnNodeJudged += HandleNodeJudged;
             handler.OnJudgeTargetFirstMiss += HandleFirstMiss;
             handler.OnAllPatternsCleared += HandleAllCleared;
         }
@@ -769,6 +820,8 @@ namespace EnemySpace
             handler.OnPatternQueued -= HandlePatternQueued;
             handler.OnPatternComplete -= HandlePatternComplete;
             handler.OnMashHit -= HandleMashHit;
+            handler.OnExchangeCue -= HandleExchangeCue;
+            handler.OnNodeJudged -= HandleNodeJudged;
             handler.OnJudgeTargetFirstMiss -= HandleFirstMiss;
             handler.OnAllPatternsCleared -= HandleAllCleared;
         }
@@ -1636,7 +1689,8 @@ namespace EnemySpace
             // 플레이어가 두들기는 내내 무대를 가로질러 달린다(= 적에게서 멀어진 채 연타가 시작된다).
             //
             // 연타의 진짜 마감은 <b>창이 열리는 순간</b>이다 — 첫 타를 칠 때 이미 적 앞에 서 있어야 한다.
-            if (r.template != null && r.template.IsMash)
+            // 합이 있는 패턴도 같다 — 합이 첫 노드부터 나오므로 그때 이미 서 있어야 한다(Plan 2 D-4).
+            if (r.template != null && (r.template.IsMash || r.template.HasExchange))
                 arriveTime = Mathf.Min(arriveTime, r.firstNodeTime);
 
             // ⚠ 마감을 적 클립만으로 잡으면 안 된다 — Attacker.Player 패턴에는 r.attack이 없어 마감이
@@ -1668,11 +1722,12 @@ namespace EnemySpace
                 var previous = currentOpponent;
                 currentOpponent = TakeNearestTarget();
                 if (currentOpponent != previous) OnOpponentChanged?.Invoke(previous, currentOpponent);
-
-                // 새 상대 = 새 사슬. 누적은 상대와 수명을 같이한다.
-                chainHits = 0;
-                chainSuccesses = 0;
             }
+
+            // 사슬 첫머리면 체력을 잡는다 — 사슬 전체를 한 번에 잡아야 바가 가득 찬 채로 시작해 줄어들기만 한다.
+            // 잔여 삽입본은 잡지 않는다(갚는 패턴이라 잡으면 이중으로 센다).
+            if (r.cue != null && !r.cue.isResidual && r.cue.chainHealth > 0)
+                pendingHealthSet = r;
 
             var opponent = currentOpponent;
             r.opponent = opponent;
@@ -1826,12 +1881,18 @@ namespace EnemySpace
 
             var feint = AttackerOf(r.template) == Attacker.Player ? r.template?.EnemyFeint : null;
 
+            // 합이 있으면 견제는 첫 노드를 묻는다 — 끝이 첫 노드에 붙고, 그 뒤 구간은 막기(합)가 쓴다(Plan 3 D-2).
+            // 합이 없으면 예전 그대로 임팩트에 붙는다(견제 템플릿 회귀 0).
+            bool asksFirstNode = r.template != null && r.template.HasEnemyExchange;
+            float anchor = asksFirstNode ? r.firstNodeTime : r.impactTime;
+
             // 창이 너무 짧으면 아예 걸지 않는다 — 깜빡임으로만 보이는 재생은 없느니만 못하다.
-            bool roomy = (r.impactTime - Time.time) >= minFeintWindow;
+            bool roomy = (anchor - Time.time) >= minFeintWindow;
 
             if (feint != null && feint.IsUsable && roomy)
             {
-                opponent.AssignFeint(feint, r.impactTime, duelPosition, plan.PlayerPosition, maxAttackSpeed);
+                float beatSpeed = BeatClip.PlaySpeed(ClipSequence.AuthoredDuration(feint), feint.Beats, SongBpm);
+                opponent.AssignFeint(feint, anchor, duelPosition, plan.PlayerPosition, maxAttackSpeed, beatSpeed);
                 return;
             }
 
@@ -1881,6 +1942,9 @@ namespace EnemySpace
             if (r.resolved) return;
             r.resolved = true;
 
+            // 이 예약에 미뤄 둔 체력 설정은 버린다 — 다시 투입될 때 다시 잡힌다.
+            if (pendingHealthSet == r) pendingHealthSet = null;
+
             // 표적은 회수해야 한다 — 안 하면 허공을 향해 날아가던 투사체가 그대로 남는다.
             projectileDirector?.Resolve(r.token, false);
             reservations.Remove(r);
@@ -1908,6 +1972,8 @@ namespace EnemySpace
         /// </summary>
         private void HandleMashHit(MashHitInfo info)
         {
+            if (info.Scored) SpendHealth(info.Template);
+
             if (currentOpponent == null || info.Template == null) return;
 
             // 이 타격이 쓴 쌍의 리액션 — 플레이어 클립을 고른 것과 '같은 함수'가 정한다.
@@ -1918,6 +1984,66 @@ namespace EnemySpace
                 : info.Template.EnemyHit;
 
             currentOpponent.PlayMashReaction(reaction);
+        }
+
+        /// <summary>노드 하나가 Good/Perfect면 체력을 1 깎는다. 방어 패턴은 체력과 무관하다.</summary>
+        private void HandleNodeJudged(NodeJudgedInfo info)
+        {
+            if (info.IsHit) SpendHealth(info.Template);
+        }
+
+        /// <summary>
+        /// 한 타를 갚는다. 지금 판정 대상 예약의 패턴과 같을 때만 — 다른 패턴의 판정이 새어 들어오면 안 된다
+        /// (템플릿은 페이로드에서 온다, §11-1의 부류). 체력은 0에서 멈춘다(초과 타격은 버린다).
+        /// </summary>
+        private void SpendHealth(Pattern template)
+        {
+            if (!healthTracked || owed <= 0 || template == null) return;
+            if (AttackerOf(template) != Attacker.Player) return;
+
+            var head = HeadReservation();
+            if (head == null || head.template != template) return;
+
+            owed--;
+            RaiseHealth(EnemyHealthChange.Hit);
+        }
+
+        /// <summary>재생 중인 곡의 템포. 견제의 박 → 배속 환산에 쓴다(합은 신호가 직접 싣는다).</summary>
+        private float SongBpm => handler != null ? handler.SongBpm : 0f;
+
+        /// <summary>
+        /// 합 하나 — 지금 판정 대상 교전의 적 전원이 <b>같은 원소</b>를 재생한다(Plan 3 D-3).
+        /// 입력이면 적 합 원소 i, 대체 재생이면 밀림 짝의 적 쪽(<see cref="ExchangeCueInfo.ResolveClip"/>) —
+        /// 짝 번호를 신호가 싣고 오므로 플레이어와 <b>같은 짝의 양쪽</b>이 재생된다. 감은 양도 같다.
+        ///
+        /// <para>템플릿은 페이로드에서 온다 — <c>pendingTokens.Peek()</c>으로 다시 유도하지 않는다.</para>
+        /// </summary>
+        private void HandleExchangeCue(ExchangeCueInfo info)
+        {
+            if (currentOpponent == null || info.Template == null) return;
+
+            var head = HeadReservation();
+            if (head == null || head.template != info.Template) return;
+
+            var clip = info.ResolveClip(info.Template.EnemyExchangeClips, player: false);
+            if (clip == null) return;
+
+            float speed = clip.Speed * BeatClip.PlaySpeed(ClipSequence.AuthoredDuration(clip), clip.Beats, info.Bpm);
+            float late = Time.time - info.NodeTime;
+
+            // 교전 상대 전원 — 한 획이 셋을 스쳤는데 하나만 막으면 안 된다(ResolveReservation과 같은 근거).
+            currentOpponent.PlayExchange(clip, speed, late, maxAttackSpeed);
+            foreach (var extra in engagedOpponents)
+                if (extra != null && extra != currentOpponent) extra.PlayExchange(clip, speed, late, maxAttackSpeed);
+        }
+
+        /// <summary>아직 확정되지 않은 가장 오래된 예약 = 지금 판정 대상.</summary>
+        private Reservation HeadReservation()
+        {
+            foreach (var r in reservations)
+                if (!r.resolved) return r;
+
+            return null;
         }
 
         /// <summary>첫 미스 순간 — 아직 확정되지 않은 가장 오래된 토큰이 곧 현재 판정 대상이다.</summary>
@@ -1943,14 +2069,14 @@ namespace EnemySpace
             var opponent = r.opponent;
             if (opponent != null)
             {
-                // 사슬 누적은 처치 판정보다 먼저 올린다 — 마지막 타 자신이 카운트에 들어가야 한다.
-                chainHits++;
-                if (playerSucceeded) chainSuccesses++;
-
-                // killOnSuccess를 성공하고 사슬 임계를 채웠으면 처치, 아니면 죽지 않고 교전이 이어진다.
+                // 처치 엔트리에서 체력이 0이면 처치, 아니면 죽지 않고 교전이 이어진다.
                 // 이 분기가 "실패하면 같은 상대와 계속"의 유일한 소유자다 — 아래 배정은 그 결과를 읽기만 한다.
-                if (r.cue.killOnSuccess && playerSucceeded && chainSuccesses >= RequiredHits(chainHits))
+                if (r.cue.killOnSuccess && KillsNow(r, playerSucceeded))
                 {
+                    // 체력 추적은 내리지 않는다 — 0으로 남아 '이 교전은 체력으로 끝났다'를 말한다
+                    // (마무리 실루엣 게이트가 같은 완료 이벤트에서 읽는다). 다음 사슬 첫머리가 새로 잡는다.
+                    carrying = false;
+
                     // 처치는 전원 또는 아무도다(killOnSuccess가 bool로 남은 이유) — 교전에 든 적을 전부 벤다.
                     // ⚠ 사본으로 돈다: KillOpponent가 끝에서 목록을 비운다(ReleaseCurrentOpponent).
                     engagedScratch.Clear();
@@ -2006,15 +2132,23 @@ namespace EnemySpace
                         OnEnemyReacted?.Invoke(r.template, parried ? EnemyReaction.Parry : EnemyReaction.Evade, r.impactTime);
                     }
 
-                    // ⚠ 사슬의 마지막 타를 해결했으면 적이 살아남아도 카운터를 접는다.
-                    //    사슬의 정체성은 저작이 정한다 — killOnSuccess=false가 이어지다 true로 끝나는 구간 하나가 사슬이다.
-                    //    "같은 상대인 동안 계속 누적"으로 두면 런타임 정체성이 저작과 어긋나, 길이 1짜리 엔트리(이 채보의 88개 중 80개)에서
-                    //    실패 한 번이 다음 사슬의 요구치를 2로 올린다 — 화면에서는 "성공했는데 안 잘린다"가 되고,
-                    //    실패가 없는 오토플레이에서는 절대 재현되지 않는다.
-                    if (r.cue.killOnSuccess)
+                    // 사슬의 마지막 타를 해결했는데 살아남았다 — 체력을 들고 가거나(잔여 삽입, Loop) 접는다(Linear·드릴).
+                    // ⚠ 이 값은 완료 이전(노드 판정)에 확정돼 있어 ChartPlayer가 같은 완료 이벤트에서 읽어도
+                    //   구독 순서와 무관하다 — 여기서 바꾸는 것은 이월이 꺼졌을 때(읽는 쪽이 없을 때)뿐이다.
+                    if (r.cue.killOnSuccess && healthTracked)
                     {
-                        chainHits = 0;
-                        chainSuccesses = 0;
+                        if (carryResidual && owed > 0 && AttackerOf(r.template) == Attacker.Player)
+                        {
+                            carrying = true;
+                            RaiseHealth(EnemyHealthChange.Carry);
+                        }
+                        else
+                        {
+                            owed = 0;
+                            carrying = false;
+                            healthTracked = false;
+                            RaiseHealth(EnemyHealthChange.Cleared);
+                        }
                     }
 
                     // 관통으로 끝나는 패턴(커브 마지막 키가 음수)은 플레이어를 적 반대편에 세워 둔다.
@@ -2062,8 +2196,17 @@ namespace EnemySpace
         /// 처치하지 못한 채 끝났더라도 마찬가지다(<see cref="ResolveReservation"/>). 상대가 살아 있는 동안 계속 누적하면
         /// 실패 하나가 다음 <b>길이 1</b> 엔트리의 요구치를 2로 올려 성공해도 안 죽는다.</para>
         /// </summary>
-        private int RequiredHits(int chainLength) =>
-            Mathf.Max(1, Mathf.CeilToInt(chainLength * chainKillRatio));
+        private bool KillsNow(Reservation r, bool playerSucceeded)
+        {
+            // 체력이 없는 교전(드릴·디버그)은 예전 처치식 그대로다.
+            if (!healthTracked) return playerSucceeded;
+
+            // 방어 엔트리가 처치 엔트리면 체력과 성공 둘 다 본다(예전 조건 유지).
+            if (AttackerOf(r.template) == Attacker.Enemy) return owed == 0 && playerSucceeded;
+
+            // ⚠ AllCorrect를 안 본다 — 오답 인덱스를 스치면 거짓이 되지만 노트는 다 맞혔을 수 있다.
+            return owed == 0;
+        }
 
         /// <summary>
         /// 이 패턴이 물러날 거리. 패턴이 값을 들고 있으면 그것을, 없으면(음수) 디렉터 기본값을 쓴다.
@@ -2174,10 +2317,6 @@ namespace EnemySpace
             OnEnemyKilled?.Invoke(opponent);
 
             if (currentOpponent == opponent) currentOpponent = null;
-
-            // 사슬이 끝났다. 다음 상대는 새 카운터로 시작한다.
-            chainHits = 0;
-            chainSuccesses = 0;
 
             // 하나 죽었으니 하나 보충한다 — 단, <b>총원을 넘기지 않는다</b>(docs/CombatLegibility).
             // ⚠ 첫 조건이 "잔여 0"을 지키는 전부다: 총원을 다 태우면 보충이 멈춰 인원이 0까지 마르고,
@@ -2328,6 +2467,13 @@ namespace EnemySpace
         {
             CancelPending();
             DissolveAll();
+
+            // 곡 정리 — 교전 체력도 접는다(체력 바가 이것을 듣고 꺼진다).
+            owed = healthMax = 0;
+            healthTracked = false;
+            carrying = false;
+            pendingHealthSet = null;
+            RaiseHealth(EnemyHealthChange.Cleared);
         }
 
         /// <summary>
@@ -2411,6 +2557,7 @@ namespace EnemySpace
 
         void Update()
         {
+            TickHealthSet();
             RecycleDissolved();
             RecycleDebris();
             RecycleCorpses();

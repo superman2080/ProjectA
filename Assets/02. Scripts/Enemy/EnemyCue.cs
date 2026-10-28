@@ -35,5 +35,18 @@ namespace EnemySpace
 
         [Tooltip("이 패턴에서 날아오는 원거리 오브젝트. 비우면 없음.")]
         public SliceSpace.SliceSet projectile;
+
+        /// <summary>
+        /// 이 엔트리가 <b>사슬의 첫머리</b>면 그 사슬의 체력(공격 엔트리 노트 수의 합), 아니면 0.
+        /// <c>ChartPlayer.Play</c>가 채보를 한 번 훑어 찍는 <b>런타임 값</b>이다 — 에셋에 저장하지 않는다
+        /// (저작 데이터로 두면 엔트리를 고칠 때마다 손으로 다시 맞춰야 한다).
+        /// </summary>
+        [NonSerialized] public int chainHealth;
+
+        /// <summary>
+        /// 잔여 체력을 갚으려고 <c>ChartPlayer</c>가 끼워 넣은 엔트리인가. 체력을 새로 잡지 않고(이중으로 센다),
+        /// 채점·마무리 실루엣 카운트에서 빠진다(재시도본과 같은 대우). 런타임 값이다.
+        /// </summary>
+        [NonSerialized] public bool isResidual;
     }
 }

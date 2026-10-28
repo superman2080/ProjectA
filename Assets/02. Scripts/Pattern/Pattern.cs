@@ -45,11 +45,20 @@ namespace PatternSpace
         [Tooltip("무방비 적을 베는 플레이어 공격. Attacker.Player일 때 재생된다. 비우면 무연출.")]
         [SerializeField] private ClipAlignment playerAttack = new ClipAlignment();
 
-        [Tooltip("위 공격/패링 클립 '앞에' 순서대로 재생될 클립들. 비우면 예전 동작(클립 하나).\n" +
-                 "⚠ 정렬 앵커는 언제나 마지막 클립(playerAttack/playerParry) 하나다 — 여기 원소에는 ImpactTime을 찍지 말 것.\n" +
-                 "리드인 구간의 히트스톱은 그 원소의 extraImpactTimes에 찍는다.\n" +
-                 "창이 모자라면 시퀀스 전체가 같은 비율로 배속된다(원소가 잘리지 않는다).")]
-        [SerializeField] private List<ClipAlignment> playerLeadInClips = new List<ClipAlignment>();
+        [Tooltip("노드마다 플레이어가 재생할 합 클립. 원소 i = 노드 i(0 … 노드 수 − 2). 마지막 노드는 결정타(위 슬롯)가 든다.\n" +
+                 "노드 i가 Good/Perfect면 그 순간, 끝까지 입력이 없으면 그 노드의 예정 시각에 맞춰 재생된다(밀림 짝이 있으면 그것).\n" +
+                 "재생 길이는 원소의 beats(박)로 정한다. ⚠ 정렬 대상이 아니다 — ImpactTime·extraImpactTimes를 찍지 말 것.\n" +
+                 "저작은 Tools/Pattern Action Editor(Beat Clip Library에서 고르기).")]
+        [UnityEngine.Serialization.FormerlySerializedAs("playerLeadInClips")]
+        [SerializeField] private List<ClipAlignment> playerExchangeClips = new List<ClipAlignment>();
+
+        [Tooltip("노드마다 적이 재생할 합 클립. 원소 i = 노드 i. 공격 패턴에서는 막기(수비), 방어 패턴에서는 치기(공격).\n" +
+                 "플레이어 합과 같은 신호·같은 박으로 재생된다. 적의 결정타(EnemyAttack)가 시작했으면 그 뒤 원소는 버린다.")]
+        [SerializeField] private List<ClipAlignment> enemyExchangeClips = new List<ClipAlignment>();
+
+        [Tooltip("놓친 노드(대체 재생)에서 재생할 밀림 짝 세트. 비우면 PatternHandler의 공용 세트를 쓴다.\n" +
+                 "공용 세트도 없으면 합 원소를 그대로 재생한다.")]
+        [SerializeField] private ExchangeMissSet exchangeMissSet;
 
         [Tooltip("표적이 된 순간부터 임팩트까지 적이 하는 동작(견제). Attacker.Player일 때만 재생된다. 비우면 기본 Idle.\n" +
                  "⚠ ImpactTime을 찍지 말 것 — 트림 끝이 임팩트에 붙는 것이 기본 동작이다.\n" +
@@ -184,17 +193,48 @@ namespace PatternSpace
         public ClipAlignment PlayerAttack => playerAttack;
 
         /// <summary>
-        /// 활성 슬롯(<see cref="PlayerAttack"/> 또는 <see cref="PlayerParry"/>) <b>앞에</b> 순서대로 재생될 클립들.
+        /// 노드마다 플레이어가 재생할 <b>합 클립</b>. 원소 i = 노드 i(0 … 노드 수 − 2), 마지막 노드는 결정타
+        /// (<see cref="PlayerAttack"/>/<see cref="PlayerParry"/>)가 든다.
         ///
-        /// <para><b>슬롯을 리스트로 갈아엎지 않고 앞에 붙이는 이유</b>: 마지막 클립이 곧 정렬 앵커이고(§6),
-        /// 칼 평면 유도(<c>Tools/Mesh Slice Baker</c>)·이펙트 프리뷰가 전부 그 슬롯을 본다. 앵커를 제자리에 두면
-        /// <b>기존 데이터의 마이그레이션이 0이고 그 소비자들이 한 줄도 안 바뀐다</b>.</para>
+        /// <para><b>정렬 대상이 아니다</b> — 시작은 그 노드의 입력(또는 대체 재생) 신호
+        /// (<c>PatternHandler.OnExchangeCue</c>)이고 길이는 원소의 박 수(<see cref="ClipAlignment.Beats"/>)다.
+        /// 결정타의 임팩트 정렬(§6)은 한 줄도 안 바뀐다.</para>
         ///
-        /// <para><b>리스트가 하나뿐인 이유</b>: "한 패턴은 한 역할만 갖는다"가 이미 참이므로
-        /// (<see cref="Attacker"/> · <c>WarnUnusedSlots</c>) 리드인은 <b>그 패턴의 활성 슬롯 앞</b>으로 정의된다.
-        /// 역할별로 리스트를 나누면 언제나 하나는 죽은 데이터다.</para>
+        /// <para><b>리스트가 하나뿐인 이유</b>: "한 패턴은 한 역할만 갖는다"가 이미 참이라
+        /// 역할별로 나누면 언제나 하나는 죽은 데이터다. 방어 패턴에서는 같은 리스트가 '받아내기'를 든다.</para>
         /// </summary>
-        public IReadOnlyList<ClipAlignment> PlayerLeadInClips => playerLeadInClips;
+        public IReadOnlyList<ClipAlignment> PlayerExchangeClips => playerExchangeClips;
+
+        /// <summary>노드마다 적이 재생할 합 클립. 원소 i = 노드 i. 공격 패턴에서는 막기, 방어 패턴에서는 치기다.</summary>
+        public IReadOnlyList<ClipAlignment> EnemyExchangeClips => enemyExchangeClips;
+
+        /// <summary>
+        /// 놓친 노드에서 재생할 밀림 짝 세트(패턴 지정). 비면 <c>PatternHandler</c>가 공용 세트로 폴백한다 —
+        /// 그 해석은 <c>PatternHandler</c> 한 곳에서 끝난다(소비자는 <see cref="ExchangeCueInfo.MissSet"/>만 본다).
+        /// </summary>
+        public ExchangeMissSet ExchangeMissSet => exchangeMissSet;
+
+        /// <summary>합 클립이 하나라도 있는가(플레이어 쪽).</summary>
+        public bool HasPlayerExchange => AnyUsable(playerExchangeClips);
+
+        /// <summary>합 클립이 하나라도 있는가(적 쪽).</summary>
+        public bool HasEnemyExchange => AnyUsable(enemyExchangeClips);
+
+        /// <summary>
+        /// 이 패턴에서 합이 나오는가(어느 배우든). 합이 있으면 그 패턴의 동작이 <b>첫 노드부터</b> 시작하므로
+        /// 결투 도착 마감과 견제의 앵커가 첫 노드로 당겨진다(Plan 2 D-4 · Plan 3 D-2).
+        /// </summary>
+        public bool HasExchange => !isMash && (HasPlayerExchange || HasEnemyExchange);
+
+        private static bool AnyUsable(List<ClipAlignment> list)
+        {
+            if (list == null) return false;
+
+            for (int i = 0; i < list.Count; i++)
+                if (list[i] != null && list[i].IsUsable) return true;
+
+            return false;
+        }
 
         /// <summary>
         /// 연타 패턴인가. <b>노드의 나열이 아니라 타수를 세는 구간</b>이라 판정 규칙이 통째로 갈린다 —
@@ -269,26 +309,12 @@ namespace PatternSpace
         /// 커브를 든 패턴만 우연히 멀쩡했던 것은 <c>BuildDuelPlan</c>이 <c>DuelCurveStartTime</c>으로
         /// 마감을 따로 앞당기기 때문이다.</para>
         ///
-        /// <para><b>저작 필드를 만들지 않는다</b> — 와인드업은 이미 슬롯의 트림·임팩트·배속과 리드인에 들어 있다
-        /// (<see cref="MashInputDeadlineLead"/>와 같은 관용구). 슬롯이 비면 0이라 <b>무연출 패턴은 예전 동작</b>이다.</para>
+        /// <para><b>저작 필드를 만들지 않는다</b> — 와인드업은 이미 슬롯의 트림·임팩트·배속에 들어 있다
+        /// (<see cref="MashInputDeadlineLead"/>와 같은 관용구). 슬롯이 비면 0이라 <b>무연출 패턴은 예전 동작</b>이다.
+        /// 합 클립은 여기 안 들어간다 — 합이 있으면 마감이 아예 첫 노드로 당겨진다(<see cref="HasExchange"/>).</para>
         /// </summary>
-        public float PlayerSwingLead => ClipSequence.AuthoredSpan(
-            playerLeadInClips,
+        public float PlayerSwingLead => ClipSequence.AuthoredImpactSpan(
             attacker == EnemySpace.Attacker.Enemy ? playerParry : playerAttack);
-
-        /// <summary>재생할 리드인 원소가 하나라도 있는가. 없으면 예전의 단일 클립 경로와 완전히 같다.</summary>
-        public bool HasLeadInClips
-        {
-            get
-            {
-                if (playerLeadInClips == null) return false;
-
-                for (int i = 0; i < playerLeadInClips.Count; i++)
-                    if (playerLeadInClips[i] != null && playerLeadInClips[i].IsUsable) return true;
-
-                return false;
-            }
-        }
 
         /// <summary>
         /// 표적이 된 순간부터 임팩트까지 적이 하는 동작(<c>Attacker.Player</c>일 때만).
@@ -437,6 +463,20 @@ namespace PatternSpace
         public bool HasBladePlane => hasBladePlane;
 
 #if UNITY_EDITOR
+        /// <summary>
+        /// 합 리스트를 노드 수 − 1칸으로 늘린다(저작 툴이 칸을 고정해 그린다 — 빈 칸 = 그 노드는 합 없음).
+        /// 줄이지는 않는다(넘친 원소는 <c>OnValidate</c>가 경고만 한다 — 저작자가 지울지 정한다).
+        /// </summary>
+        public void EditorEnsureExchangeLength()
+        {
+            int want = Mathf.Max((patternDatas != null ? patternDatas.Length : 0) - 1, 0);
+            playerExchangeClips ??= new List<ClipAlignment>();
+            enemyExchangeClips ??= new List<ClipAlignment>();
+
+            while (playerExchangeClips.Count < want) playerExchangeClips.Add(new ClipAlignment());
+            while (enemyExchangeClips.Count < want) enemyExchangeClips.Add(new ClipAlignment());
+        }
+
         /// <summary>굽기 툴 전용 기입 경로. 런타임 코드는 호출하지 않는다.</summary>
         public void EditorAssignBladePlane(SliceSpace.SlicePlane plane)
         {
@@ -488,9 +528,12 @@ namespace PatternSpace
             // 굽기 포즈가 런타임 정합성 요구가 아니라 저작 보조이기 때문(Plan_HumanoidSlice 결정 1-1).
             enemyDeath?.ValidateImpactTime(this, "EnemyDeath");
             enemyFeint?.ValidateImpactTime(this, "EnemyFeint");
-            ValidateLeadInClips();
+            WarnBeatsOnAlignedSlots();
+            ValidateExchangeClips(playerExchangeClips, "PlayerExchange");
+            ValidateExchangeClips(enemyExchangeClips, "EnemyExchange");
             ValidateMash();
             ValidateEngageOffsets();
+            ValidateNodeHitCues();
             WarnUnusedSlots();
             ValidateEffectCues();
 #endif
@@ -509,41 +552,66 @@ namespace PatternSpace
 
 #if UNITY_EDITOR
         /// <summary>
-        /// 리드인 리스트의 <b>배선 실수를 잡는 유일한 장치</b>. 셋을 본다 —
-        /// 트림 구간 검증, <b>정렬 의미가 없는 곳에 찍힌 ImpactTime</b>, 그리고 앵커가 비어 있는 상태다.
-        ///
-        /// <para>정렬 앵커는 마지막 클립 하나뿐이므로(§6) 리드인 원소의 <c>ImpactTime</c>은 아무 일도 하지 않는다 —
-        /// 저작자가 "여기서 칼이 닿는다"로 오해할 유일한 진입점이라 여기서 막는다.</para>
+        /// 임팩트 정렬 슬롯에 박 수가 찍혀 있으면 경고한다. 그 슬롯의 배속은 임팩트가 정하므로(§6)
+        /// 박은 아무 일도 하지 않는다 — 저작자가 "이 클립은 2박"으로 오해할 유일한 진입점이다.
+        /// 견제(<see cref="EnemyFeint"/>)는 박을 쓰므로 빠진다.
         /// </summary>
-        private void ValidateLeadInClips()
+        private void WarnBeatsOnAlignedSlots()
         {
-            if (playerLeadInClips == null || playerLeadInClips.Count == 0) return;
+            Warn(playerAttack, "PlayerAttack");
+            Warn(playerParry, "PlayerParry");
+            Warn(enemyAttack, "EnemyAttack");
+            Warn(enemyHit, "EnemyHit");
+            Warn(enemyParry, "EnemyParry");
+            Warn(enemyDeath, "EnemyDeath");
 
-            bool enemyIsAttacker = attacker == EnemySpace.Attacker.Enemy;
-            var anchor = enemyIsAttacker ? playerParry : playerAttack;
-            string anchorLabel = enemyIsAttacker ? "PlayerParry" : "PlayerAttack";
-
-            for (int i = 0; i < playerLeadInClips.Count; i++)
+            void Warn(ClipAlignment slot, string label)
             {
-                var element = playerLeadInClips[i];
-                if (element == null || element.Clip == null) continue;
+                if (slot == null || slot.Clip == null || slot.Beats <= 0f) return;
 
-                element.ValidateImpactTime(this, $"LeadIn[{i}]");
+                Debug.LogWarning(
+                    $"[Pattern] '{name}'의 {label}에 박 수({slot.Beats:0.##})가 찍혀 있습니다. 임팩트 정렬 슬롯은 " +
+                    "배속을 임팩트가 정하므로 이 값은 무시됩니다 — 0으로 두세요.", this);
+            }
+        }
 
-                if (element.ImpactTime > 0f)
-                {
-                    Debug.LogWarning(
-                        $"[Pattern] '{name}'의 리드인 원소 {i}('{element.Clip.name}')에 ImpactTime이 찍혀 있습니다. " +
-                        "정렬 앵커는 마지막 클립 하나뿐이라 이 값은 아무 일도 하지 않습니다 — " +
-                        "이 구간에서 멈추고 싶다면 같은 원소의 extraImpactTimes에 찍으세요.", this);
-                }
+        /// <summary>
+        /// 합 클립 리스트의 <b>배선 실수를 잡는 유일한 장치</b> — 셋을 본다.
+        /// 연타에 배선된 합(연타는 <c>mashStrikes</c>가 같은 일을 이미 한다) · 노드 수 − 1을 넘는 원소
+        /// (마지막 노드에는 합이 없다) · <b>정렬 의미가 없는 곳에 찍힌 임팩트 마크</b>.
+        /// </summary>
+        private void ValidateExchangeClips(List<ClipAlignment> list, string label)
+        {
+            if (list == null || list.Count == 0) return;
+
+            if (isMash && AnyUsable(list))
+            {
+                Debug.LogError(
+                    $"[Pattern] 연타 '{name}'에 {label} 클립이 배선돼 있습니다. 연타는 합을 쓸 수 없습니다 — " +
+                    "타격마다의 동작은 mashStrikes가 맡습니다. 비우세요.", this);
+                return;
             }
 
-            if (HasLeadInClips && (anchor == null || !anchor.IsUsable))
+            int nodeCount = patternDatas != null ? patternDatas.Length : 0;
+            if (nodeCount > 0 && list.Count > nodeCount - 1)
             {
                 Debug.LogWarning(
-                    $"[Pattern] '{name}'에 리드인 클립이 있는데 {anchorLabel}(정렬 앵커)이 비어 있습니다. " +
-                    "앵커가 없으면 시퀀스 전체가 무연출입니다.", this);
+                    $"[Pattern] '{name}'의 {label} 원소가 {list.Count}개인데 노드는 {nodeCount}개입니다. " +
+                    $"마지막 노드에는 합이 없어(결정타가 든다) 원소 {nodeCount - 1}번부터는 재생되지 않습니다.", this);
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                var element = list[i];
+                if (element == null || element.Clip == null) continue;
+
+                // Impact는 쓴다(늦은 입력을 따라잡는 기준, ExchangePlayback). 추가 칼질(다중 히트스톱)은 합에서 안 쓴다.
+                if (element.HasExtraImpacts)
+                {
+                    Debug.LogWarning(
+                        $"[Pattern] '{name}'의 {label}[{i}]('{element.Clip.name}')에 추가 칼질 마크가 찍혀 있습니다. " +
+                        "합은 노드마다 히트스톱을 걸지 않아 이 값은 아무 일도 하지 않습니다.", this);
+                }
             }
         }
 
@@ -579,13 +647,6 @@ namespace PatternSpace
                 Debug.LogWarning(
                     $"[Pattern] 연타 '{name}'의 attacker가 {attacker}입니다. 연타는 Attacker.Player 전용이라 " +
                     "플레이어가 패링 클립을 고르고 적이 휘두르는 그림이 됩니다.", this);
-            }
-
-            if (HasLeadInClips)
-            {
-                Debug.LogWarning(
-                    $"[Pattern] 연타 '{name}'에 리드인 클립이 배선돼 있습니다. 타격 하나하나가 시퀀스를 끊으므로 " +
-                    "리드인은 재생될 수 없습니다 — 비우세요.", this);
             }
 
             if (!HasMashStrikes)
@@ -649,6 +710,27 @@ namespace PatternSpace
             Debug.LogError(
                 $"[Pattern] '{name}'은 연타인데 교전 배치가 {EngagedCount}개입니다 - " +
                 "연타는 단일 상대 전용입니다(타격 리액션이 현재 상대 하나만 젖힙니다). 배치를 비우세요.", this);
+        }
+
+        /// <summary>노드 합 큐(<see cref="EffectTiming.NodeHit"/>)는 그 순간 성패를 모른다 — 결과 조건이면 영영 안 뜬다.</summary>
+        private void ValidateNodeHitCues()
+        {
+            if (effectCues == null) return;
+
+            for (int i = 0; i < effectCues.Count; i++)
+            {
+                var cue = effectCues[i];
+                if (cue == null || !cue.IsUsable || cue.Timing != EffectTiming.NodeHit) continue;
+
+                if (cue.NeedsOutcome)
+                    Debug.LogWarning(
+                        $"[Pattern] '{name}'의 이펙트 큐 {i}('{cue.Label}')는 타이밍이 NodeHit인데 조건이 {cue.Condition}입니다. " +
+                        "합 순간에는 성패가 아직 안 정해져 재생되지 않습니다 — 조건을 Always로 두세요.", this);
+
+                if (isMash)
+                    Debug.LogWarning(
+                        $"[Pattern] 연타 '{name}'에 NodeHit 큐 {i}('{cue.Label}')가 있습니다. 연타는 합이 없어 뜨지 않습니다 — MashHit을 쓰세요.", this);
+            }
         }
 
         private void WarnUnusedSlots()

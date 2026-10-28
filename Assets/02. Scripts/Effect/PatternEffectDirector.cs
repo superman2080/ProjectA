@@ -148,6 +148,7 @@ public class PatternEffectDirector : MonoBehaviour
             handler.OnPatternComplete += HandlePatternComplete;
             handler.OnAllPatternsCleared += HandleAllCleared;
             handler.OnMashHit += HandleMashHit;
+            handler.OnExchangeCue += HandleExchangeCue;
         }
         else
         {
@@ -165,6 +166,7 @@ public class PatternEffectDirector : MonoBehaviour
             handler.OnPatternComplete -= HandlePatternComplete;
             handler.OnAllPatternsCleared -= HandleAllCleared;
             handler.OnMashHit -= HandleMashHit;
+            handler.OnExchangeCue -= HandleExchangeCue;
         }
 
         if (enemyDirector != null) enemyDirector.OnEnemyReacted -= HandleEnemyReacted;
@@ -300,7 +302,7 @@ public class PatternEffectDirector : MonoBehaviour
         {
             var cue = cues[i];
             if (cue == null || !cue.IsUsable) continue;
-            if (!cue.IsEventDriven || cue.NeedsOutcome) continue;
+            if (cue.Timing != EffectTiming.MashHit || cue.NeedsOutcome) continue;
 
             mashCueScratch.Add(cue);
         }
@@ -311,6 +313,28 @@ public class PatternEffectDirector : MonoBehaviour
         // "1타에 07 소리인데 모션은 3번" 같은 상태가 조용히 만들어진다(Pattern.MashStrikeFor와 같은 규율).
         int index = (Mathf.Max(info.Hits, 1) - 1) % mashCueScratch.Count;
         Fire(mashCueScratch[index]);
+    }
+
+    /// <summary>
+    /// 합 하나 — 그 패턴의 <see cref="EffectTiming.NodeHit"/> 큐를 <b>곧바로</b> 발사한다(연타와 같은 경로).
+    /// 입력·대체 재생 모두에서 뜬다. 대체 재생은 창 끝(<c>goodWindow</c> 뒤)에 오지만 이펙트는 감을 수 없어
+    /// 그대로 둔다 — 0.1초라 감지 한계 근처다(Plan 3 D-4).
+    /// </summary>
+    private void HandleExchangeCue(ExchangeCueInfo info)
+    {
+        if (!effectsEnabled || info.Template == null) return;
+
+        var cues = info.Template.EffectCues;
+        if (cues == null) return;
+
+        for (int i = 0; i < cues.Count; i++)
+        {
+            var cue = cues[i];
+            if (cue == null || !cue.IsUsable || cue.Timing != EffectTiming.NodeHit || cue.NeedsOutcome) continue;
+            if (cue.NodeIndex >= 0 && cue.NodeIndex != info.NodePosition) continue;
+
+            Fire(cue);
+        }
     }
 
     private void HandleAllCleared()

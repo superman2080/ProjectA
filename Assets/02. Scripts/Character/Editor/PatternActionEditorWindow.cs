@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using PatternSpace;
 using UnityEditor;
 using UnityEngine;
@@ -55,23 +56,47 @@ public class PatternActionEditorWindow : EditorWindow
         public Quaternion facing;
 
         /// <summary>
-        /// 이 배우 자리가 <b>리드인 원소</b>인가. 리드인은 정렬 앵커가 아니라서 <c>ImpactTime</c>을 저장하지 않고
+        /// 이 배우 자리가 <b>합 원소</b>인가. 합은 정렬 대상이 아니라서 <c>ImpactTime</c>을 저장하지 않고
         /// (찍혀 있으면 <c>Pattern.OnValidate</c>가 경고한다) 트림 끝이 t 축의 <see cref="tOffset"/> 지점에 온다.
         /// </summary>
-        public bool isLeadIn;
+        public bool isExchange;
+
+        /// <summary>합 원소일 때 몇 번째 노드인가. 타임라인 자리(<see cref="tOffset"/>)를 정한다.</summary>
+        public int exchangeNode;
 
         /// <summary>
-        /// 이 클립의 앵커(<see cref="clipImpact"/>)가 놓이는 t. 마지막 클립은 0이고, 리드인 원소는
-        /// <c>ClipSequence.AuthoredEndOffset</c>이 준 음수다 — 그래야 원소들이 타임라인에 <b>이어져</b> 보인다.
+        /// 이 클립의 앵커(<see cref="clipImpact"/>)가 놓이는 t. 정렬 클립은 0이고, 합 원소는
+        /// <b>그 노드의 예정 시각 + 박 길이</b>다 — 노드 i 자리에서 시작해 박만큼 재생된다.
         /// </summary>
         public float tOffset;
 
+        /// <summary>지정 박 수(슬롯 소유). 합·밀림·견제에서만 뜻이 있다.</summary>
+        public float beats;
+
+        /// <summary>박 → 배속 배율(미리보기 BPM 기준, 1 이상). 저장하지 않는다 — 런타임이 곡 BPM으로 다시 구한다.</summary>
+        public float playRate = 1f;
+
+        /// <summary>연결된 라이브러리 원소 id. 비면 손 저작 슬롯이다.</summary>
+        public string libraryEntryId;
+
+        /// <summary>이 배우 자리가 어떤 슬롯인가 — 라이브러리에서 고를 때의 속성 필터와 Impact를 가져올지를 정한다.</summary>
+        public BeatSlotKind kind;
+
+        public bool UsesImpact => BeatClipAssign.UsesImpact(kind);
+
+        /// <summary>임팩트 정렬 슬롯(결정타 등) — 박을 쓰지 않는다.</summary>
+        public bool IsAligned => BeatClipAssign.IsAligned(kind);
+
         public bool HasClip => clip != null;
         public float Duration => clipEnd - clipStart;
+        public bool IsLinked => !string.IsNullOrEmpty(libraryEntryId);
+
+        /// <summary>미리보기에서 실제로 흐르는 배속 = 저작 배속 × 박 배율. 저장되는 것은 <see cref="speed"/>뿐이다.</summary>
+        public float EffectiveSpeed => speed * Mathf.Max(playRate, 0.01f);
 
         /// <summary>지금 t에서 이 배우가 서 있어야 할 클립 시각(트림으로 잘린 값).</summary>
         public float SampleTime(float t) => DuetTimeline.ClampToTrim(
-            DuetTimeline.ClipTimeOf(clipImpact, speed, t - tOffset), clipStart, clipEnd);
+            DuetTimeline.ClipTimeOf(clipImpact, EffectiveSpeed, t - tOffset), clipStart, clipEnd);
     }
 
     /// <summary>
@@ -114,8 +139,12 @@ public class PatternActionEditorWindow : EditorWindow
         Feint,   // 표적이 된 순간 ~ 임팩트 (Attacker.Player 전용)
         Attack,  // 표적이 된 순간 ~ 임팩트 — 상호 공격(Attacker.Player에서 견제를 대체한다)
         Hit,     // 임팩트 — 맞았는데 안 죽었다(사슬 중간 타격)
-        Parry    // 임팩트 — 막아냈다
+        Parry,   // 임팩트 — 막아냈다
+        Exchange // 노드 i — 적 합(공격 패턴에서는 막기, 방어 패턴에서는 치기)
     }
+
+    /// <summary>적 보조 슬롯이 <see cref="EnemyAuxSlot.Exchange"/>일 때 몇 번째 노드인가.</summary>
+    private int enemyExchangeIndex;
 
     private EnemyAuxSlot enemyAuxSlot = EnemyAuxSlot.Feint;
 
@@ -123,7 +152,7 @@ public class PatternActionEditorWindow : EditorWindow
     /// 플레이어 자리에 열려 있는 클립의 <b>종류</b>. 셋 다 한 배우의 다른 구간이라 배우를 늘리지 않고
     /// 슬롯만 갈아 끼운다(<see cref="EnemyAuxSlot"/>과 같은 관용구).
     ///
-    /// <para>종류와 인덱스를 <b>한 정수에 인코딩하지 않는다</b> — 리드인과 연타 타격이 둘 다 리스트라
+    /// <para>종류와 인덱스를 <b>한 정수에 인코딩하지 않는다</b> — 합과 연타 타격이 둘 다 리스트라
     /// 음수/양수로 가르면 세 번째가 생기는 순간 무너진다.</para>
     /// </summary>
     private enum PlayerSlotKind
@@ -131,8 +160,8 @@ public class PatternActionEditorWindow : EditorWindow
         /// <summary>정렬 앵커(<c>playerAttack</c>/<c>playerParry</c>). 연타에서는 '마무리 일격'이다.</summary>
         Anchor,
 
-        /// <summary>앵커 앞에 순서대로 붙는 리드인 원소.</summary>
-        LeadIn,
+        /// <summary>노드 i의 합 원소(정렬 대상이 아니다 — 시작 = 노드, 길이 = 박).</summary>
+        Exchange,
 
         /// <summary>연타 타격 클립. <b>정렬 대상이 아니지만 ImpactTime은 의미가 있다</b> — 재생 시작점이다.</summary>
         MashHit
@@ -143,9 +172,16 @@ public class PatternActionEditorWindow : EditorWindow
     /// <summary>리스트형 슬롯에서 몇 번째인지. <see cref="PlayerSlotKind.Anchor"/>면 쓰이지 않는다.</summary>
     private int playerSlotIndex;
 
-    private int LeadInCount => targetPattern != null && targetPattern.PlayerLeadInClips != null
-        ? targetPattern.PlayerLeadInClips.Count
+    /// <summary>합 칸 수 = 노드 수 − 1(마지막 노드는 결정타). 연타는 0.</summary>
+    private int ExchangeCount => targetPattern != null && !targetPattern.IsMash
+        ? Mathf.Max(targetPattern.AllData.Count - 1, 0)
         : 0;
+
+    // 합 미리보기 — 곡을 모르는 창이라 BPM과 노드 간격을 손으로 넣는다(저장하지 않는다).
+    private float previewBpm = 120f;
+    private float nodeGapBeats = 1f;
+    private const float GoodWindowApprox = 0.1f;
+    private BeatClipLibrary beatLibrary;
 
     private int MashClipCount => targetPattern != null && targetPattern.MashStrikes != null
         ? targetPattern.MashStrikes.Count
@@ -165,6 +201,30 @@ public class PatternActionEditorWindow : EditorWindow
         EnemyAuxSlot.Parry => "enemyParry",
         _ => "enemyFeint"
     };
+
+    /// <summary>
+    /// 노드 i의 예정 시각(임팩트 기준 상대초). 임팩트 = 마지막 노드 + goodWindow + ImpactOffset이고
+    /// 노드 간격이 <see cref="nodeGapBeats"/>박이라고 본다 — 미리보기 근사다(채보마다 실제 간격은 다르다).
+    /// </summary>
+    private float NodeRelTime(int node)
+    {
+        if (targetPattern == null) return 0f;
+
+        int last = Mathf.Max(targetPattern.AllData.Count - 1, 0);
+        float gap = Mathf.Max(nodeGapBeats, 0f) * BeatClip.BeatSeconds(previewBpm);
+        return -((last - node) * gap + GoodWindowApprox + targetPattern.ImpactOffset);
+    }
+
+    /// <summary>합 원소 배우의 타임라인 자리(트림 끝) — 노드 시각 + 박 배속으로 흐른 재생 길이.</summary>
+    private void PlaceExchangeActor(Actor actor)
+    {
+        float seconds = actor.speed > 0f ? actor.Duration / actor.speed : 0f;
+        actor.playRate = BeatClip.PlaySpeed(seconds, actor.beats, previewBpm);
+
+        // Impact가 없거나 트림 밖이면 트림 끝(런타임 폴백과 같다). 앵커(Impact)가 놓이는 t = 노드 시각 + Impact까지의 재생 시간.
+        if (actor.clipImpact <= actor.clipStart || actor.clipImpact > actor.clipEnd) actor.clipImpact = actor.clipEnd;
+        actor.tOffset = NodeRelTime(actor.exchangeNode) + (actor.clipImpact - actor.clipStart) / Mathf.Max(actor.EffectiveSpeed, 0.01f);
+    }
 
     private static string AuxSlotLabel(EnemyAuxSlot slot) => slot switch
     {
@@ -312,18 +372,18 @@ public class PatternActionEditorWindow : EditorWindow
     /// </summary>
     private void DrawPlayerSlotSelector()
     {
-        int leadIn = LeadInCount;
+        int leadIn = ExchangeCount;
         int mash = IsMashTarget ? MashClipCount : 0;
 
-        // 목록: [마지막] [리드인 0..N] [연타 타격 0..M]
+        // 목록: [결정타] [합 노드 0..N-2] [연타 타격 0..M]
         var names = new string[1 + leadIn + mash];
-        names[0] = IsMashTarget ? "마지막 (마무리 일격)" : "마지막 (정렬 앵커)";
-        for (int i = 0; i < leadIn; i++) names[1 + i] = $"리드인 [{i}]";
+        names[0] = IsMashTarget ? "마지막 (마무리 일격)" : "결정타 (정렬 앵커)";
+        for (int i = 0; i < leadIn; i++) names[1 + i] = $"합 [노드 {i}]";
         for (int i = 0; i < mash; i++) names[1 + leadIn + i] = $"연타 타격 [{i}]";
 
         int current = playerSlotKind switch
         {
-            PlayerSlotKind.LeadIn => 1 + Mathf.Clamp(playerSlotIndex, 0, Mathf.Max(leadIn - 1, 0)),
+            PlayerSlotKind.Exchange => 1 + Mathf.Clamp(playerSlotIndex, 0, Mathf.Max(leadIn - 1, 0)),
             PlayerSlotKind.MashHit => 1 + leadIn + Mathf.Clamp(playerSlotIndex, 0, Mathf.Max(mash - 1, 0)),
             _ => 0
         };
@@ -331,20 +391,20 @@ public class PatternActionEditorWindow : EditorWindow
         EditorGUI.BeginChangeCheck();
         int picked = EditorGUILayout.Popup(
             new GUIContent("플레이어 슬롯", "한 배우의 다른 구간이라 배우를 늘리지 않고 슬롯만 바꾼다.\n" +
-                                       "리드인 = 마지막 클립 '앞에' 순서대로 재생(ImpactTime 없음).\n" +
+                                       "합 = 노드 i의 입력(또는 대체 재생)에 재생, 길이는 박(ImpactTime 없음).\n" +
                                        "연타 타격 = 입력마다 번갈아 재생(ImpactTime이 '재생 시작점'이다)."),
             Mathf.Clamp(current, 0, names.Length - 1), names);
         if (EditorGUI.EndChangeCheck() && picked != current && ConfirmBeforeReload())
         {
             if (picked == 0) { playerSlotKind = PlayerSlotKind.Anchor; playerSlotIndex = 0; }
-            else if (picked <= leadIn) { playerSlotKind = PlayerSlotKind.LeadIn; playerSlotIndex = picked - 1; }
+            else if (picked <= leadIn) { playerSlotKind = PlayerSlotKind.Exchange; playerSlotIndex = picked - 1; }
             else { playerSlotKind = PlayerSlotKind.MashHit; playerSlotIndex = picked - 1 - leadIn; }
 
             LoadFromPattern();
         }
 
         if (IsMashTarget) DrawMashClipTools(mash);
-        else DrawLeadInTools(leadIn);
+        else DrawExchangeTools();
     }
 
     /// <summary>연타 타격 리스트 편집 + 이 슬롯의 뜻을 한 줄로 설명한다.</summary>
@@ -416,36 +476,155 @@ public class PatternActionEditorWindow : EditorWindow
         }
     }
 
-    private void DrawLeadInTools(int count)
+    /// <summary>
+    /// 합 도구 — 미리보기 BPM·노드 간격, 빈 칸 채우기(플레이어만 / 플레이어·적 함께), 채운 칸 수와 속성 어긋남.
+    /// 칸 수는 노드 수 − 1로 고정이다(빈 칸 = 그 노드는 합 없음).
+    /// </summary>
+    private void DrawExchangeTools()
     {
+        beatLibrary ??= BeatClipAssign.FindLibrary();
+
         using (new EditorGUILayout.HorizontalScope())
         {
-            if (GUILayout.Button("+ 리드인 추가", GUILayout.Width(110f)))
-                InsertListElement("playerLeadInClips", count, PlayerSlotKind.LeadIn, count);
+            EditorGUI.BeginChangeCheck();
+            previewBpm = Mathf.Max(EditorGUILayout.FloatField(new GUIContent("미리보기 BPM", "박 → 배속 환산. 저장하지 않는다."), previewBpm), 1f);
+            nodeGapBeats = Mathf.Max(EditorGUILayout.FloatField(new GUIContent("노드 간격(박)", "타임라인에 노드를 늘어놓는 간격. 빈 칸 채우기의 박이기도 하다."), nodeGapBeats), 0f);
+            if (EditorGUI.EndChangeCheck()) RefreshExchangePlacement();
+        }
 
-            using (new EditorGUI.DisabledScope(playerSlotKind != PlayerSlotKind.LeadIn))
+        int count = ExchangeCount;
+        int filledPlayer = CountUsable(targetPattern.PlayerExchangeClips, count);
+        int filledEnemy = CountUsable(targetPattern.EnemyExchangeClips, count);
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            using (new EditorGUI.DisabledScope(beatLibrary == null || count == 0))
             {
-                if (GUILayout.Button("◀", GUILayout.Width(30f))) MoveListElement("playerLeadInClips", playerSlotIndex, -1, PlayerSlotKind.LeadIn);
-                if (GUILayout.Button("▶", GUILayout.Width(30f))) MoveListElement("playerLeadInClips", playerSlotIndex, 1, PlayerSlotKind.LeadIn);
-                if (GUILayout.Button("원소 삭제", GUILayout.Width(80f))) RemoveListElement("playerLeadInClips", playerSlotIndex);
+                if (GUILayout.Button("빈 칸 채우기", GUILayout.Width(100f))) FillExchange(enemyToo: false);
+                if (GUILayout.Button("플레이어·적 함께 채우기", GUILayout.Width(160f))) FillExchange(enemyToo: true);
             }
 
             GUILayout.FlexibleSpace();
-
-            float authored = ClipSequence.AuthoredSpan(targetPattern.PlayerLeadInClips, AnchorAlignment);
-            EditorGUILayout.LabelField(
-                $"시퀀스 {count + 1}개 · 저작 {authored:0.00}s", EditorStyles.miniLabel, GUILayout.Width(180f));
+            EditorGUILayout.LabelField($"합 {filledPlayer}/{count} · 적 합 {filledEnemy}/{count}",
+                EditorStyles.miniLabel, GUILayout.Width(160f));
         }
 
-        if (count > 0 && (AnchorAlignment == null || !AnchorAlignment.IsUsable))
-        {
+        if (beatLibrary == null)
+            EditorGUILayout.HelpBox("Beat Clip Library가 없습니다 — Tools/Beat Clip Tool에서 만드세요.", MessageType.Info);
+
+        DrawMissSetField();
+
+        int roleMismatch = CountRoleMismatch();
+        if (roleMismatch > 0)
             EditorGUILayout.HelpBox(
-                "리드인이 있는데 정렬 앵커(마지막 클립)가 비어 있습니다 — 시퀀스 전체가 무연출입니다.",
+                $"속성이 맞지 않는 칸 {roleMismatch}개 — 패턴 역할({targetPattern.Attacker})에서 요구하는 속성과 라이브러리 원소의 속성이 다릅니다.",
                 MessageType.Warning);
-        }
+
+        int drift = BeatClipAssign.SlotsOf(targetPattern).Count(slot => BeatClipSync.DriftOf(beatLibrary, slot).HasValue);
+        if (drift > 0)
+            EditorGUILayout.HelpBox($"라이브러리와 어긋난 칸 {drift}개 — 칸을 열어 [동기화]하거나 Tools/Beat Clip Tool에서 모두 동기화하세요.",
+                MessageType.Warning);
     }
 
-    /* 아래 셋은 리드인과 연타 타격이 <b>공유</b>한다. 둘 다 ClipAlignment 리스트라
+    /// <summary>
+    /// 밀림 세트 칸(놓친 노드에서 재생할 클립 쌍). 비우면 씬 <c>PatternHandler</c>의 공용 세트를 쓴다.
+    /// 세트의 짝은 세트 인스펙터에서 편집한다(새 창 없음). 이 칸은 에셋에 바로 쓴다.
+    /// </summary>
+    private void DrawMissSetField()
+    {
+        var so = new SerializedObject(targetPattern);
+        var prop = so.FindProperty("exchangeMissSet");
+        if (prop == null) return;
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            EditorGUI.BeginChangeCheck();
+            EditorGUILayout.PropertyField(prop, new GUIContent("밀림 세트", "놓친 노드(대체 재생)에서 재생할 짝 목록. 비우면 공용 세트."));
+            if (EditorGUI.EndChangeCheck())
+            {
+                so.ApplyModifiedProperties();
+                AssetDatabase.SaveAssetIfDirty(targetPattern);
+            }
+
+            if (prop.objectReferenceValue == null)
+                GUILayout.Label("공용 세트 사용", EditorStyles.miniLabel, GUILayout.Width(80f));
+        }
+
+        var set = prop.objectReferenceValue as ExchangeMissSet ?? SceneDefaultMissSet();
+        string name = prop.objectReferenceValue != null ? set.name : set != null ? "공용" : "공용(씬 없음)";
+        EditorGUILayout.LabelField(" ", set != null ? $"놓치면: {name} · 짝 {set.Count}개" : $"놓치면: {name} — 합 원소를 그대로 재생",
+            EditorStyles.miniLabel);
+    }
+
+    /// <summary>씬 <c>PatternHandler</c>의 공용 세트. 씬이 없으면 null(툴은 씬 없이도 돈다).</summary>
+    private static ExchangeMissSet SceneDefaultMissSet()
+    {
+        var handler = Object.FindFirstObjectByType<PatternHandler>(FindObjectsInactive.Include);
+        if (handler == null) return null;
+
+        return new SerializedObject(handler).FindProperty("defaultExchangeMissSet")?.objectReferenceValue as ExchangeMissSet;
+    }
+
+    private static int CountUsable(IReadOnlyList<ClipAlignment> list, int count)
+    {
+        int n = 0;
+        for (int i = 0; i < Mathf.Min(list.Count, count); i++)
+            if (list[i] != null && list[i].IsUsable) n++;
+        return n;
+    }
+
+    /// <summary>연결된 칸 중 원소 속성이 요구 속성과 다른 칸 수(역할을 바꾸면 생긴다 — 지우지 않고 알린다).</summary>
+    private int CountRoleMismatch()
+    {
+        if (beatLibrary == null) return 0;
+
+        int n = 0;
+        foreach (var slot in BeatClipAssign.SlotsOf(targetPattern))
+        {
+            var entry = slot.Alignment != null ? beatLibrary.Find(slot.Alignment.LibraryEntryId) : null;
+            var role = BeatClipAssign.RoleFor(slot.Kind, targetPattern.Attacker);
+            if (entry != null && role != BeatClipRole.Unassigned && !entry.Serves(role)) n++;
+        }
+        return n;
+    }
+
+    private void FillExchange(bool enemyToo)
+    {
+        if (!ConfirmBeforeReload()) return;
+
+        Undo.RecordObject(targetPattern, "Fill Exchange Clips");
+        targetPattern.EditorEnsureExchangeLength();
+
+        int count = ExchangeCount;
+        var shortSlots = new List<int>();
+        var players = targetPattern.PlayerExchangeClips.Take(count).ToList();
+        int filled = BeatClipAssign.FillEmpty(targetPattern, players,
+            BeatClipAssign.RoleFor(BeatSlotKind.PlayerExchange, targetPattern.Attacker), nodeGapBeats, beatLibrary, shortSlots);
+
+        if (enemyToo)
+        {
+            var enemies = targetPattern.EnemyExchangeClips.Take(count).ToList();
+            filled += BeatClipAssign.FillEmpty(targetPattern, enemies,
+                BeatClipAssign.RoleFor(BeatSlotKind.EnemyExchange, targetPattern.Attacker), nodeGapBeats, beatLibrary);
+        }
+
+        AssetDatabase.SaveAssetIfDirty(targetPattern);
+        Debug.Log($"[PatternActionEditor] '{targetPattern.name}' 빈 칸 {filled}개를 채웠습니다" +
+                  (shortSlots.Count > 0 ? $" — 노드 간격({nodeGapBeats:0.##}박)을 다 못 채운 칸: {string.Join(", ", shortSlots)}" : "."),
+                  targetPattern);
+
+        LoadFromPattern();
+    }
+
+    /// <summary>미리보기 BPM·노드 간격이 바뀌면 합 배우의 타임라인 자리를 다시 잡는다.</summary>
+    private void RefreshExchangePlacement()
+    {
+        if (player.isExchange) PlaceExchangeActor(player);
+        if (feint.isExchange) PlaceExchangeActor(feint);
+        Repaint();
+    }
+
+    /* 아래 셋은 연타 타격 리스트가 쓴다. 둘 다 ClipAlignment 리스트라
      * 배열 이름만 다르고 조작이 같다 — 따로 두면 한쪽만 고쳐지는 날이 온다. */
 
     private void InsertListElement(string arrayName, int index, PlayerSlotKind kind, int selectIndex)
@@ -535,9 +714,36 @@ public class PatternActionEditorWindow : EditorWindow
         enemyAuxSlot = (EnemyAuxSlot)EditorGUILayout.EnumPopup(
             new GUIContent("적 보조 슬롯", "적 한 명의 다른 시각 구간이라 배우를 늘리지 않고 슬롯만 바꾼다.\n" +
                                       "Feint = 표적이 된 순간~임팩트 / Attack = 상호 공격(같은 구간, 닿는다) / " +
-                                      "Hit = 맞았는데 안 죽음(사슬 중간) / Parry = 막아냄."),
+                                      "Hit = 맞았는데 안 죽음(사슬 중간) / Parry = 막아냄 / Exchange = 노드 i의 적 합."),
             enemyAuxSlot);
         if (EditorGUI.EndChangeCheck()) LoadFromPattern();
+
+        if (enemyAuxSlot == EnemyAuxSlot.Exchange)
+        {
+            int count = ExchangeCount;
+            var names = Enumerable.Range(0, count).Select(i => $"적 합 [노드 {i}]").ToArray();
+
+            if (count == 0)
+            {
+                EditorGUILayout.HelpBox("이 패턴은 합을 쓸 수 없습니다(연타이거나 노드가 하나뿐).", MessageType.Info);
+            }
+            else
+            {
+                EditorGUI.BeginChangeCheck();
+                int picked = EditorGUILayout.Popup("적 합 노드", Mathf.Clamp(enemyExchangeIndex, 0, count - 1), names);
+                if (EditorGUI.EndChangeCheck() && picked != enemyExchangeIndex && ConfirmBeforeReload())
+                {
+                    enemyExchangeIndex = picked;
+                    LoadFromPattern();
+                }
+
+                EditorGUILayout.HelpBox(
+                    targetPattern.Attacker == EnemySpace.Attacker.Enemy
+                        ? "방어 패턴 — 적이 노드마다 칩니다(속성: 공격). 적의 결정타(enemyAttack)가 시작하면 그 뒤 합은 버려집니다."
+                        : "공격 패턴 — 적이 노드마다 플레이어의 칼을 받습니다(속성: 수비). 플레이어 합과 같은 노드 자리에 그려집니다.",
+                    MessageType.Info);
+            }
+        }
 
         if (enemyAuxSlot == EnemyAuxSlot.Hit || enemyAuxSlot == EnemyAuxSlot.Parry)
         {
@@ -951,8 +1157,7 @@ public class PatternActionEditorWindow : EditorWindow
     /// 그보다 이른 키는 화면에 나타날 수 없다 — 그 구간에는 아직 수렴 이동이 진행 중이다.
     /// </summary>
     /// <remarks>
-    /// ⚠ <b>선택된 원소가 아니라 시퀀스 전체의 시작</b>이다. 리드인이 있으면 재생은 그만큼 먼저 시작하므로
-    /// 앵커 클립만 보고 재면 구동 구간을 실제보다 짧게 잡아 멀쩡한 키에 경고가 뜬다.
+    /// 합 원소는 거리 커브를 구동하지 않는다(제자리 공방, Plan 2 D-3) — 구동은 결정타 구간뿐이다.
     /// </remarks>
     private float CurveDriveStart
     {
@@ -962,7 +1167,7 @@ public class PatternActionEditorWindow : EditorWindow
                 ? -DuetTimeline.LeadOf(player.clipStart, player.clipImpact, player.speed)
                 : -0.5f;
 
-            float authored = ClipSequence.AuthoredSpan(targetPattern.PlayerLeadInClips, AnchorAlignment);
+            float authored = ClipSequence.AuthoredImpactSpan(AnchorAlignment);
             return authored > 0f ? -authored : -0.5f;
         }
     }
@@ -1018,11 +1223,21 @@ public class PatternActionEditorWindow : EditorWindow
         if (targetPattern == null) return;
 
         bool enemyIsAttacker = targetPattern.Attacker == EnemySpace.Attacker.Enemy;
+        beatLibrary ??= BeatClipAssign.FindLibrary();
+
+        // 합 칸은 노드 수 − 1로 고정해 그린다 — 짧으면 늘린다(저장 경로가 그 원소를 찾아야 한다).
+        if (!targetPattern.IsMash && (targetPattern.PlayerExchangeClips.Count < ExchangeCount
+                                      || targetPattern.EnemyExchangeClips.Count < ExchangeCount))
+        {
+            Undo.RecordObject(targetPattern, "Ensure Exchange Slots");
+            targetPattern.EditorEnsureExchangeLength();
+            EditorUtility.SetDirty(targetPattern);
+        }
 
         // 다른 패턴으로 갈아타면 리스트 길이가 달라진다 — 범위 밖이면 앵커로 되돌린다.
         int slotCount = playerSlotKind switch
         {
-            PlayerSlotKind.LeadIn => LeadInCount,
+            PlayerSlotKind.Exchange => ExchangeCount,
             PlayerSlotKind.MashHit => IsMashTarget ? MashClipCount : 0,
             _ => 0
         };
@@ -1036,34 +1251,40 @@ public class PatternActionEditorWindow : EditorWindow
 
         switch (playerSlotKind)
         {
-            case PlayerSlotKind.LeadIn:
-                // ⚠ 리드인만 isLeadIn이다 — ImpactTime을 저장하지 않고 트림 끝이 t 축 앵커다.
-                player.isLeadIn = true;
-                player.slotPath = $"playerLeadInClips.Array.data[{playerSlotIndex}]";
-                player.label = $"플레이어 — 리드인 [{playerSlotIndex}] (앵커 앞 {LeadInCount - playerSlotIndex}번째)";
-                player.tOffset = ClipSequence.AuthoredEndOffset(targetPattern.PlayerLeadInClips, playerSlotIndex, AnchorAlignment);
+            case PlayerSlotKind.Exchange:
+                // ⚠ 합만 isExchange다 — ImpactTime을 저장하지 않고 트림 끝이 t 축 앵커다.
+                player.isExchange = true;
+                player.exchangeNode = playerSlotIndex;
+                player.slotPath = $"playerExchangeClips.Array.data[{playerSlotIndex}]";
+                player.label = $"플레이어 — 합 [노드 {playerSlotIndex}] (속성: " +
+                               $"{BeatClipAssign.RoleLabel(BeatClipAssign.RoleFor(BeatSlotKind.PlayerExchange, targetPattern.Attacker))})";
+                player.tOffset = 0f; // 로드 뒤 PlaceExchangeActor가 잡는다
+                player.kind = BeatSlotKind.PlayerExchange;
                 break;
 
             case PlayerSlotKind.MashHit:
                 // ⚠ 연타 타격은 정렬 대상이 아니지만 ImpactTime은 '재생 시작점'으로 살아 있다.
-                //    그래서 일반 슬롯과 똑같이 다룬다(저장도 하고 t=0 앵커로도 쓴다) — isLeadIn이 아니다.
-                player.isLeadIn = false;
+                //    그래서 일반 슬롯과 똑같이 다룬다(저장도 하고 t=0 앵커로도 쓴다) — isExchange가 아니다.
+                player.isExchange = false;
                 player.slotPath = $"mashStrikes.Array.data[{playerSlotIndex}].playerClip";
                 player.label = $"플레이어 — 연타 타격 [{playerSlotIndex}] / {MashClipCount}개";
                 player.tOffset = 0f;
+                player.kind = BeatSlotKind.MashPlayer;
                 break;
 
             default:
-                player.isLeadIn = false;
+                player.isExchange = false;
                 player.slotPath = anchorPath;
                 player.label = targetPattern.IsMash
                     ? $"플레이어 — {anchorPath} (마무리 일격)"
                     : $"플레이어 — {anchorPath} (정렬 앵커)";
                 player.tOffset = 0f;
+                player.kind = enemyIsAttacker ? BeatSlotKind.PlayerParry : BeatSlotKind.PlayerAttack;
                 break;
         }
 
         enemy.slotPath = enemyIsAttacker ? "enemyAttack" : "enemyDeath";
+        enemy.kind = enemyIsAttacker ? BeatSlotKind.EnemyAttack : BeatSlotKind.EnemyDeath;
         enemy.label = enemyIsAttacker ? "적 — enemyAttack" : "적 — enemyDeath (사망)";
 
         if (playerSlotKind == PlayerSlotKind.MashHit)
@@ -1072,6 +1293,7 @@ public class PatternActionEditorWindow : EditorWindow
             // 둘은 짝이고, 짝을 나란히 보는 것이 이 슬롯 저작의 전부다(보조 슬롯 팝업을 덮는다).
             feint.slotPath = $"mashStrikes.Array.data[{playerSlotIndex}].enemyReaction";
             feint.label = $"적 — 연타 리액션 [{playerSlotIndex}] (이 타격의 짝)";
+            feint.kind = BeatSlotKind.MashEnemy;
         }
         else
         {
@@ -1080,14 +1302,38 @@ public class PatternActionEditorWindow : EditorWindow
             // 견제·상호 공격은 Attacker.Player 전용이다 — 적이 공격자면 그 구간을 위의 enemy 배우가
             // 이미 enemyAttack으로 열고 있어, 여기서 또 열면 같은 슬롯이 화면에 둘 뜬다.
             bool auxIsEngage = enemyAuxSlot == EnemyAuxSlot.Feint || enemyAuxSlot == EnemyAuxSlot.Attack;
+            feint.isExchange = false;
             feint.slotPath = enemyIsAttacker && auxIsEngage ? null : AuxSlotPath(enemyAuxSlot);
             feint.label = AuxSlotLabel(enemyAuxSlot);
+            feint.kind = enemyAuxSlot switch
+            {
+                EnemyAuxSlot.Attack => BeatSlotKind.EnemyAttack,
+                EnemyAuxSlot.Hit => BeatSlotKind.EnemyHit,
+                EnemyAuxSlot.Parry => BeatSlotKind.EnemyParry,
+                EnemyAuxSlot.Exchange => BeatSlotKind.EnemyExchange,
+                _ => BeatSlotKind.Feint
+            };
+
+            if (enemyAuxSlot == EnemyAuxSlot.Exchange)
+            {
+                int count = ExchangeCount;
+                enemyExchangeIndex = Mathf.Clamp(enemyExchangeIndex, 0, Mathf.Max(count - 1, 0));
+                feint.isExchange = count > 0;
+                feint.exchangeNode = enemyExchangeIndex;
+                feint.slotPath = count > 0 ? $"enemyExchangeClips.Array.data[{enemyExchangeIndex}]" : null;
+                feint.label = $"적 — 합 [노드 {enemyExchangeIndex}] (속성: " +
+                              $"{BeatClipAssign.RoleLabel(BeatClipAssign.RoleFor(BeatSlotKind.EnemyExchange, targetPattern.Attacker))})";
+            }
         }
 
         var so = new SerializedObject(targetPattern);
         LoadActor(so, player);
         LoadActor(so, enemy);
         LoadActor(so, feint);
+
+        player.playRate = feint.playRate = enemy.playRate = 1f;
+        if (player.isExchange) PlaceExchangeActor(player);
+        if (feint.isExchange) PlaceExchangeActor(feint);
 
         duelDistanceOffset = so.FindProperty("duelDistanceOffset")?.floatValue ?? 0f;
         duelDistanceCurve = so.FindProperty("duelDistanceCurve")?.animationCurveValue ?? new AnimationCurve();
@@ -1110,8 +1356,13 @@ public class PatternActionEditorWindow : EditorWindow
         {
             actor.clip = null;
             actor.clipStart = actor.clipImpact = actor.clipEnd = 0f;
+            actor.beats = 0f;
+            actor.libraryEntryId = null;
             return;
         }
+
+        actor.beats = so.FindProperty($"{actor.slotPath}.beats")?.floatValue ?? 0f;
+        actor.libraryEntryId = so.FindProperty($"{actor.slotPath}.libraryEntryId")?.stringValue;
 
         actor.clip = so.FindProperty($"{actor.slotPath}.clip")?.objectReferenceValue as AnimationClip;
         actor.clipStart = so.FindProperty($"{actor.slotPath}.startOffset")?.floatValue ?? 0f;
@@ -1124,8 +1375,7 @@ public class PatternActionEditorWindow : EditorWindow
             : (actor.clip != null ? actor.clip.length : actor.clipStart);
 
         // 미오서링(0 이하)이면 런타임 폴백과 같게 트림 끝에 세운다.
-        // ⚠ 리드인 원소는 언제나 트림 끝이 앵커다 — ImpactTime은 저장하지 않는다(§ClipSequence).
-        float impact = actor.isLeadIn ? 0f : (so.FindProperty($"{actor.slotPath}.impactTime")?.floatValue ?? 0f);
+        float impact = so.FindProperty($"{actor.slotPath}.impactTime")?.floatValue ?? 0f;
         actor.clipImpact = impact > 0f ? impact : actor.clipEnd;
 
         actor.extraImpacts.Clear();
@@ -1183,6 +1433,10 @@ public class PatternActionEditorWindow : EditorWindow
     {
         if (!feint.HasClip) return enemy;
         if (!enemy.HasClip) return feint;
+
+        // 합은 그 노드 자리부터 재생된다 — 그 전에는 앞 구간(견제)이 없으니 사망 클립의 첫 포즈로 서 있는다.
+        if (feint.isExchange)
+            return t >= NodeRelTime(feint.exchangeNode) && t < -HandoffLead ? feint : enemy;
 
         return t < -HandoffLead ? feint : enemy;
     }
@@ -1538,21 +1792,20 @@ public class PatternActionEditorWindow : EditorWindow
             player.clipStart, player.clipImpact, player.clipEnd, player.speed,
             enemy.clipStart, enemy.clipImpact, enemy.clipEnd, enemy.speed);
 
-        // 리드인 원소는 임팩트보다 한참 앞에 산다 — 범위에서 빠지면 그 구간을 스크럽할 수가 없다.
+        // 합 원소는 임팩트보다 한참 앞에 산다 — 범위에서 빠지면 그 구간을 스크럽할 수가 없다.
         if (player.HasClip && !Mathf.Approximately(player.tOffset, 0f))
         {
-            min = Mathf.Min(min, player.tOffset - DuetTimeline.LeadOf(player.clipStart, player.clipImpact, player.speed));
+            min = Mathf.Min(min, player.tOffset - DuetTimeline.LeadOf(player.clipStart, player.clipImpact, player.EffectiveSpeed));
             max = Mathf.Max(max, player.tOffset);
         }
 
-        // 앵커를 보고 있어도 시퀀스 전체를 훑을 수 있어야 한다(원소들이 이어지는지가 저작의 판단점이다).
-        min = Mathf.Min(min, ClipSequence.AuthoredEndOffset(
-            targetPattern != null ? targetPattern.PlayerLeadInClips : null, -1, AnchorAlignment));
+        // 결정타를 보고 있어도 첫 노드부터 훑을 수 있어야 한다(합이 이어지는지가 저작의 판단점이다).
+        if (ExchangeCount > 0) min = Mathf.Min(min, NodeRelTime(0));
 
         if (feint.HasClip)
         {
-            min = Mathf.Min(min, -DuetTimeline.LeadOf(feint.clipStart, feint.clipImpact, feint.speed));
-            max = Mathf.Max(max, DuetTimeline.TailOf(feint.clipImpact, feint.clipEnd, feint.speed));
+            min = Mathf.Min(min, feint.tOffset - DuetTimeline.LeadOf(feint.clipStart, feint.clipImpact, feint.EffectiveSpeed));
+            max = Mathf.Max(max, feint.tOffset + DuetTimeline.TailOf(feint.clipImpact, feint.clipEnd, feint.EffectiveSpeed));
         }
 
         // 거리 커브는 트림 끝보다 뒤까지 뻗을 수 있다(지나쳐 나가는 구간은 임팩트 '이후'다).
@@ -1605,6 +1858,10 @@ public class PatternActionEditorWindow : EditorWindow
         DrawActorMarkers(rect, min, max, enemy, new Color(0.4f, 0.7f, 0.95f), new Color(0.9f, 0.5f, 0.9f));
         DrawActorMarkers(rect, min, max, feint, new Color(0.85f, 0.8f, 0.35f), new Color(0.85f, 0.65f, 0.2f));
 
+        // 노드 자리 — 합이 시작하는 지점. 플레이어 합과 적 합이 같은 자리에 위아래로 붙는다.
+        for (int i = 0; i < ExchangeCount + (ExchangeCount > 0 ? 1 : 0); i++)
+            DrawMarker(rect, Mathf.InverseLerp(min, max, NodeRelTime(i)), new Color(1f, 1f, 1f, 0.35f), 1f);
+
         // 처치 확정 — 견제가 사망으로 넘어가는 지점. 여기가 이어지는지가 저작의 판단점이다.
         if (feint.HasClip && enemy.HasClip)
             DrawMarker(rect, Mathf.InverseLerp(min, max, -HandoffLead), new Color(0.95f, 0.95f, 0.95f), 2f);
@@ -1617,8 +1874,8 @@ public class PatternActionEditorWindow : EditorWindow
     {
         if (!actor.HasClip) return;
 
-        float startT = DuetTimeline.RelativeOf(actor.clipImpact, actor.speed, actor.clipStart) + actor.tOffset;
-        float endT = DuetTimeline.RelativeOf(actor.clipImpact, actor.speed, actor.clipEnd) + actor.tOffset;
+        float startT = DuetTimeline.RelativeOf(actor.clipImpact, actor.EffectiveSpeed, actor.clipStart) + actor.tOffset;
+        float endT = DuetTimeline.RelativeOf(actor.clipImpact, actor.EffectiveSpeed, actor.clipEnd) + actor.tOffset;
 
         DrawMarker(rect, Mathf.InverseLerp(min, max, startT), startColor, 2f);
         DrawMarker(rect, Mathf.InverseLerp(min, max, endT), endColor, 2f);
@@ -1643,7 +1900,13 @@ public class PatternActionEditorWindow : EditorWindow
         string prefix = isEnemySlot && feint.HasClip && enemy.HasClip && IsActiveEnemy(actor) ? "▶ " : "";
         EditorGUILayout.LabelField(prefix + actor.label, EditorStyles.boldLabel);
 
-        actor.clip = (AnimationClip)EditorGUILayout.ObjectField("Clip", actor.clip, typeof(AnimationClip), false);
+        bool usesBeats = actor.isExchange || actor.slotPath == "enemyFeint";
+
+        // 클립은 직접 꽂지 않고 Beat Clip 데이터(클립 + Start/Impact/End)를 고른다 — 노드마다 마크를 다시 찍는
+        // 반복을 없애는 것이 목적이다. 클립 칸은 보여 주기만 한다(새 클립은 Beat Clip Tool에 넣는다).
+        DrawLibraryRow(actor);
+        using (new EditorGUI.DisabledScope(true))
+            EditorGUILayout.ObjectField("Clip", actor.clip, typeof(AnimationClip), false);
 
         if (!actor.HasClip)
         {
@@ -1655,25 +1918,27 @@ public class PatternActionEditorWindow : EditorWindow
         using (new EditorGUILayout.HorizontalScope())
         {
             if (GUILayout.Button("Mark Start")) actor.clipStart = CurrentClipTime(actor);
-            if (!actor.isLeadIn && GUILayout.Button("Mark Impact")) MarkImpact(actor);
+            if (GUILayout.Button("Mark Impact")) MarkImpact(actor);
             if (GUILayout.Button("Mark End")) actor.clipEnd = CurrentClipTime(actor);
         }
 
         // 입력 필드는 클립 시간이다 — 에셋에 들어갈 숫자를 그대로 보여 인스펙터와 눈으로 대조할 수 있게.
         actor.clipStart = Mathf.Max(EditorGUILayout.FloatField("Start (clip s)", actor.clipStart), 0f);
 
-        // ⚠ 리드인에는 Impact 필드가 없다. 정렬 앵커는 마지막 클립 하나뿐이라(§ClipSequence)
-        // 여기 값을 받으면 "여기서 칼이 닿는다"는 오해만 만든다 — 트림 끝이 곧 다음 원소의 시작이다.
-        if (!actor.isLeadIn)
-            actor.clipImpact = Mathf.Max(EditorGUILayout.FloatField("Impact (clip s)", actor.clipImpact), 0f);
+        // 합의 Impact는 정렬 앵커가 아니라 '늦은 입력을 따라잡는 기준'이다 — 예정 시각에 시작했을 때 칼이 닿는 순간에
+        // 늦은 입력도 닿도록 그때까지 배속을 올린다(ExchangePlayback).
+        actor.clipImpact = Mathf.Max(EditorGUILayout.FloatField("Impact (clip s)", actor.clipImpact), 0f);
 
         actor.clipEnd = EditorGUILayout.FloatField("End (clip s)", actor.clipEnd);
 
-        if (actor.isLeadIn)
+        if (usesBeats) DrawBeatsField(actor);
+
+        if (actor.isExchange)
         {
-            actor.clipImpact = actor.clipEnd; // t 축 앵커. 저장되지 않는다.
+            PlaceExchangeActor(actor);
             EditorGUILayout.LabelField("타임라인 위치",
-                $"트림 끝이 t = {actor.tOffset:+0.000;-0.000;0.000}s (다음 원소가 시작하는 지점)");
+                $"노드 {actor.exchangeNode} (t = {NodeRelTime(actor.exchangeNode):+0.000;-0.000;0.000}s)에서 시작 · " +
+                $"배속 x{actor.playRate:0.00} · 트림 끝 t = {actor.tOffset:+0.000;-0.000;0.000}s");
         }
 
         EditorGUILayout.LabelField("Duration", $"{actor.Duration:0.000}s   ·   speed {actor.speed:0.00}");
@@ -1683,9 +1948,114 @@ public class PatternActionEditorWindow : EditorWindow
         if (actor.clipImpact < actor.clipStart || actor.clipImpact > actor.clipEnd)
             EditorGUILayout.HelpBox("Impact가 Start~End 밖입니다. 저장 시 구간 안으로 클램프됩니다.", MessageType.Warning);
 
-        DrawExtraImpacts(actor);
+        if (!actor.isExchange) DrawExtraImpacts(actor);
 
         EditorGUILayout.EndVertical();
+    }
+
+    /// <summary>
+    /// 라이브러리 줄 — 요구 속성으로 걸러 고르기 · 연결 상태 · 라이브러리와 다르면 [동기화] · [연결 끊기].
+    /// 고르면 창의 값만 바뀐다(저장은 Apply — 이 창의 다른 편집과 같다).
+    /// </summary>
+    private void DrawLibraryRow(Actor actor)
+    {
+        beatLibrary ??= BeatClipAssign.FindLibrary();
+        if (beatLibrary == null) return;
+
+        BeatClipRole role = BeatClipAssign.RoleFor(actor.kind, targetPattern.Attacker);
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            var picked = BeatClipAssign.Popup("Beat Clip", beatLibrary, role, actor.libraryEntryId);
+            if (picked != null) CopyFromLibrary(actor, picked, keepBeats: false);
+
+            if (actor.IsLinked)
+            {
+                var entry = beatLibrary.Find(actor.libraryEntryId);
+
+                if (entry == null)
+                    GUILayout.Label("라이브러리에 없음", EditorStyles.miniLabel, GUILayout.Width(90f));
+                else if (!MatchesEntry(actor, entry) && GUILayout.Button("라이브러리 값으로", GUILayout.Width(110f)))
+                    CopyFromLibrary(actor, entry, keepBeats: true);
+
+                if (GUILayout.Button("연결 끊기", GUILayout.Width(70f))) actor.libraryEntryId = null;
+            }
+        }
+
+        if (actor.IsLinked)
+        {
+            var entry = beatLibrary.Find(actor.libraryEntryId);
+            if (entry == null)
+                EditorGUILayout.HelpBox("연결된 원소가 라이브러리에서 삭제됐습니다 — 값은 그대로 재생됩니다. 다른 원소를 고르거나 연결을 끊으세요.", MessageType.Warning);
+            else if (!MatchesEntry(actor, entry))
+                EditorGUILayout.HelpBox(
+                    $"트림이 라이브러리('{entry.DisplayName}')와 다릅니다 — Apply하면 이 트림이 라이브러리 원소에 쓰이고 " +
+                    "그 원소에 연결된 다른 패턴·밀림 세트에도 퍼집니다. 되돌리려면 [라이브러리 값으로].",
+                    MessageType.Info);
+            else if (role != BeatClipRole.Unassigned && !entry.Serves(role))
+                EditorGUILayout.HelpBox($"원소 속성({BeatClipAssign.RoleLabel(entry.Role)})이 이 칸의 요구 속성({BeatClipAssign.RoleLabel(role)})과 다릅니다.", MessageType.Warning);
+        }
+    }
+
+    private static bool MatchesEntry(Actor actor, BeatClipEntry entry)
+    {
+        var a = entry.Alignment;
+        float end = a.Duration > 0f ? a.StartOffset + a.Duration : (a.Clip != null ? a.Clip.length : a.StartOffset);
+        float impact = a.ImpactTime > 0f ? a.ImpactTime : end;
+
+        return actor.clip == a.Clip
+               && (!actor.UsesImpact || Mathf.Approximately(actor.clipImpact, impact))
+               && Mathf.Approximately(actor.clipStart, a.StartOffset)
+               && Mathf.Approximately(actor.clipEnd, end)
+               && Mathf.Approximately(actor.speed, Mathf.Max(a.RawSpeed, 0.01f));
+    }
+
+    private void CopyFromLibrary(Actor actor, BeatClipEntry entry, bool keepBeats)
+    {
+        var a = entry.Alignment;
+        actor.clip = a.Clip;
+        actor.clipStart = a.StartOffset;
+        actor.clipEnd = a.Duration > 0f ? a.StartOffset + a.Duration : (a.Clip != null ? a.Clip.length : a.StartOffset);
+        actor.speed = Mathf.Max(a.RawSpeed, 0.01f);
+        actor.libraryEntryId = entry.Id;
+
+        // 결정타·합·연타는 라이브러리의 Impact를 그대로 쓴다. 견제는 Impact를 안 쓴다(트림 끝이 앵커).
+        if (actor.UsesImpact)
+        {
+            actor.clipImpact = a.ImpactTime > 0f ? a.ImpactTime : actor.clipEnd;
+        }
+        else
+        {
+            actor.clipImpact = actor.clipEnd;
+            actor.extraImpacts.Clear();
+        }
+
+        float max = BeatClipAssign.MaxBeatsOf(beatLibrary, a);
+        float beats = keepBeats && actor.beats > 0f ? actor.beats : (nodeGapBeats > 0f ? nodeGapBeats : a.Beats);
+        actor.beats = max > 0f ? Mathf.Min(beats, max) : 0f;
+
+        // 정렬 슬롯은 배속을 임팩트가 정한다 — 박을 쓰지 않는다(찍혀 있으면 Pattern.OnValidate가 경고한다).
+        if (actor.IsAligned) actor.beats = 0f;
+
+        if (actor.isExchange) PlaceExchangeActor(actor);
+        Repaint();
+    }
+
+    /// <summary>지정 박 — 최대 박(배속 ≥ 1)으로 클램프한다. 0이면 저작 배속 그대로.</summary>
+    private void DrawBeatsField(Actor actor)
+    {
+        float seconds = actor.speed > 0f ? actor.Duration / actor.speed : 0f;
+        float max = BeatClip.MaxBeats(seconds, previewBpm, beatLibrary != null ? beatLibrary.BeatStep : BeatClip.DefaultStep);
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            float beats = EditorGUILayout.FloatField(new GUIContent("박", "재생 길이(박). 배속 1보다 느려지는 값은 받지 않는다."), actor.beats);
+            actor.beats = max > 0f ? Mathf.Clamp(beats, 0f, max) : 0f;
+            EditorGUILayout.LabelField($"최대 {BeatClipAssign.FormatBeats(max)}박 @ {previewBpm:0} BPM", EditorStyles.miniLabel, GUILayout.Width(150f));
+        }
+
+        if (actor.isExchange && nodeGapBeats > 0f && actor.beats > nodeGapBeats + 1e-4f)
+            EditorGUILayout.LabelField(" ", $"주의: 노드 간격({nodeGapBeats:0.##}박)보다 길다 — 다음 노드의 합이 끊는다", EditorStyles.miniLabel);
     }
 
     /// <summary>
@@ -1758,10 +2128,10 @@ public class PatternActionEditorWindow : EditorWindow
 
     /// <summary>클립 시각 하나를 타임라인 t(임팩트 기준 상대시간)로 되돌린다. 마크로 점프하는 데 쓴다.</summary>
     private static float TimeOfClipMark(Actor actor, float clipMark) =>
-        DuetTimeline.RelativeOf(actor.clipImpact, actor.speed, clipMark);
+        DuetTimeline.RelativeOf(actor.clipImpact, actor.EffectiveSpeed, clipMark) + actor.tOffset;
 
     /// <summary>지금 t가 가리키는 이 배우의 클립 시각. 마킹의 유일한 변환 지점이다.</summary>
-    private float CurrentClipTime(Actor actor) => DuetTimeline.ClipTimeOf(actor.clipImpact, actor.speed, t);
+    private float CurrentClipTime(Actor actor) => DuetTimeline.ClipTimeOf(actor.clipImpact, actor.EffectiveSpeed, t - actor.tOffset);
 
     /// <summary>
     /// 임팩트는 시간축의 원점이다 — 옮기면 원점이 따라 옮겨지고 <c>t</c>는 0이 된다.
@@ -1905,15 +2275,19 @@ public class PatternActionEditorWindow : EditorWindow
         var storedClip = so.FindProperty($"{actor.slotPath}.clip")?.objectReferenceValue as AnimationClip;
         float off = so.FindProperty($"{actor.slotPath}.startOffset")?.floatValue ?? 0f;
         float dur = so.FindProperty($"{actor.slotPath}.duration")?.floatValue ?? 0f;
-        // 리드인은 ImpactTime을 저장하지 않으므로(0이 정상) 창의 시각 앵커와 대조하면 안 된다.
-        float imp = actor.isLeadIn
-            ? Mathf.Clamp(actor.clipImpact, actor.clipStart, actor.clipEnd)
-            : so.FindProperty($"{actor.slotPath}.impactTime")?.floatValue ?? 0f;
+        float imp = so.FindProperty($"{actor.slotPath}.impactTime")?.floatValue ?? 0f;
+        // 합은 Impact를 안 찍으면 0으로 저장되고 창은 트림 끝을 앵커로 쓴다 — 그 경우는 같은 것으로 본다.
+        if (actor.isExchange && imp <= 0f) imp = actor.clipEnd;
+
+        float beats = so.FindProperty($"{actor.slotPath}.beats")?.floatValue ?? 0f;
+        string linked = so.FindProperty($"{actor.slotPath}.libraryEntryId")?.stringValue;
 
         return storedClip == actor.clip
                && Mathf.Approximately(off, actor.clipStart)
                && Mathf.Approximately(dur, actor.Duration)
-               && Mathf.Approximately(imp, Mathf.Clamp(actor.clipImpact, actor.clipStart, actor.clipEnd));
+               && Mathf.Approximately(imp, Mathf.Clamp(actor.clipImpact, actor.clipStart, actor.clipEnd))
+               && Mathf.Approximately(beats, actor.beats)
+               && string.Equals(linked ?? string.Empty, actor.libraryEntryId ?? string.Empty);
     }
 
     /// <summary>
@@ -1949,6 +2323,7 @@ public class PatternActionEditorWindow : EditorWindow
         AssetDatabase.SaveAssetIfDirty(targetPattern);
 
         VerifyRoundTrip();
+        WriteTrimsToLibrary();
 
         Debug.Log(
             $"[PatternActionEditor] '{targetPattern.name}' 저장 — " +
@@ -1957,6 +2332,39 @@ public class PatternActionEditorWindow : EditorWindow
             (HasHeightCurve ? $" / 높이커브 키 {duelHeightCurve.length}개" : string.Empty) +
             (engageOffsets.Count > 0 ? $" / 교전 {engageOffsets.Count}명" : string.Empty),
             targetPattern);
+    }
+
+    /// <summary>
+    /// 연결된 칸의 트림을 <b>라이브러리 원소에 쓰고</b> 연결된 모든 슬롯에 퍼뜨린다 — 트림의 주인은 이 창이고,
+    /// 라이브러리는 그 값을 공유하는 곳이다. 박·속성은 라이브러리 원소 것을 그대로 둔다.
+    /// </summary>
+    private void WriteTrimsToLibrary()
+    {
+        if (beatLibrary == null) return;
+
+        bool changed = false;
+        foreach (var actor in new[] { player, enemy, feint })
+        {
+            if (!actor.IsLinked || !actor.HasClip || actor.Duration <= 0f) continue;
+
+            var entry = beatLibrary.Find(actor.libraryEntryId);
+            if (entry == null || MatchesEntry(actor, entry)) continue;
+
+            if (!changed) Undo.RecordObject(beatLibrary, "Write Trim To Beat Clip Library");
+            var a = entry.Alignment;
+            // 정렬 슬롯이면 이 창에서 찍은 Impact도 라이브러리 것이 된다. 아니면 라이브러리의 Impact를 둔다.
+            float impact = actor.UsesImpact ? Mathf.Clamp(actor.clipImpact, actor.clipStart, actor.clipEnd) : a.ImpactTime;
+            a.EditorAssign(actor.clip, actor.clipStart, actor.Duration, impact, actor.speed, a.Beats);
+            changed = true;
+
+            Debug.Log($"[PatternActionEditor] 트림 → 라이브러리 '{entry.DisplayName}' [{actor.clipStart:0.000} + {actor.Duration:0.000}s]", beatLibrary);
+        }
+
+        if (!changed) return;
+
+        EditorUtility.SetDirty(beatLibrary);
+        AssetDatabase.SaveAssetIfDirty(beatLibrary);
+        BeatClipSync.SyncLibrary(beatLibrary, Undo.GetCurrentGroup());
     }
 
     private bool WriteActor(SerializedObject so, Actor actor)
@@ -1984,9 +2392,17 @@ public class PatternActionEditorWindow : EditorWindow
         offProp.floatValue = actor.clipStart;
         durProp.floatValue = actor.Duration;
 
-        // ⚠ 리드인 원소에는 ImpactTime을 쓰지 않는다. 정렬 앵커는 마지막 클립 하나뿐이라 아무 일도 하지 않는데,
-        // 값이 남아 있으면 Pattern.OnValidate가 "오해의 진입점"으로 보고 경고한다.
-        impProp.floatValue = actor.isLeadIn ? 0f : actor.clipImpact;
+        // 합은 Impact가 트림 끝이면(안 찍었으면) 0으로 둔다 — 런타임 폴백과 같고 라이브러리 값과도 맞는다.
+        impProp.floatValue = actor.isExchange && Mathf.Approximately(actor.clipImpact, actor.clipEnd) ? 0f : actor.clipImpact;
+
+        var speedProp = so.FindProperty($"{actor.slotPath}.speed");
+        if (speedProp != null) speedProp.floatValue = actor.speed;
+
+        var beatsProp = so.FindProperty($"{actor.slotPath}.beats");
+        if (beatsProp != null) beatsProp.floatValue = actor.beats;
+
+        var linkProp = so.FindProperty($"{actor.slotPath}.libraryEntryId");
+        if (linkProp != null) linkProp.stringValue = actor.libraryEntryId ?? string.Empty;
 
         // 추가 칼질 — 트림 시작~마지막 베기 '사이'만 남긴다. 밖의 값은 런타임이 어차피 버리므로
         // 여기서 걸러야 "찍었는데 안 나온다"가 안 생긴다.

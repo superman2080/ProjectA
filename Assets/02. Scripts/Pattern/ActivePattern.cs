@@ -81,6 +81,14 @@ namespace PatternSpace
             return MashHits <= Template.MashTargetHits;
         }
 
+        /// <summary>
+        /// 합 신호를 다음에 낼 노드(합 커서). 노드 0 … NodeCount − 2마다 신호가 정확히 한 번 나가도록
+        /// <c>PatternHandler</c>가 민다 — 입력으로 노드 i를 내면 i + 1로, 창이 닫혀 대체 재생을 내면 한 칸.
+        /// <b>판정 위치(<see cref="CurrentPosition"/>)와 따로 가는 이유</b>: Miss 입력은 판정을 진행시키지만
+        /// 합은 내지 않는다(창 끝의 대체 재생을 기다린다).
+        /// </summary>
+        public int NextCueNode { get; set; }
+
         public int ExpectedPointIndex => Template.AllData[CurrentPosition].index;
 
         /// <summary>

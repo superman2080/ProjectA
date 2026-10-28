@@ -226,6 +226,10 @@ namespace EnemySpace
         // Attack 슬롯에 마지막으로 건 배속. 히트스톱 해제가 되돌릴 값이다.
         private float lastAttackSpeed = 1f;
 
+        // 합의 따라잡기 배속을 원래 배속으로 되돌릴 시각(= 합의 Impact). 0이면 없음.
+        private float exchangeRestoreAt;
+        private float exchangeRestoreSpeed;
+
         // 사망 재생 스냅샷 — 히트스톱 캐치업이 "지금까지 소비한 클립 초"를 역산하는 데 쓴다.
         private float deathSpeed;
         private float deathDur;
@@ -829,8 +833,13 @@ namespace EnemySpace
         /// <para><b>예약 필드는 공격과 공유한다.</b> 이 경로가 도는 패턴에는 진짜 공격 예약이 없어 충돌할 수 없고,
         /// <see cref="Resolve"/>·<see cref="MarkDying"/>이 이미 <c>hasPendingAttack</c>을 내리므로 정리 경로가 따라온다.</para>
         /// </summary>
-        public void AssignFeint(ClipAlignment feint, float impactTime, Vector3 duelPosition, Vector3 faceTarget, float maxSpeed)
+        /// <param name="anchorTime">견제의 끝이 붙는 시각. 합이 없으면 임팩트, 합이 있으면 첫 노드다(Plan 3 D-2) —
+        /// 그 뒤 구간은 합이 쓴다. 트림 끝 폴백이 그대로 "끝 = 앵커"를 만들어 새 수학이 없다.</param>
+        /// <param name="beatSpeed">박 → 배속 배율(<c>BeatClip.PlaySpeed</c>, 1 이상). 박 지정이 없으면 1.</param>
+        public void AssignFeint(ClipAlignment feint, float anchorTime, Vector3 duelPosition, Vector3 faceTarget, float maxSpeed,
+                                float beatSpeed = 1f)
         {
+            float impactTime = anchorTime;
             StopWander();
             Current = Phase.Engage;
 
@@ -845,7 +854,7 @@ namespace EnemySpace
 
             pendingAttack = feint;
             pendingImpactTime = impactTime;
-            pendingScheduleStart = feint.ResolveScheduleStart(impactTime, Time.time);
+            pendingScheduleStart = Mathf.Max(impactTime - feint.ResolvedImpactSpan / (feint.Speed * Mathf.Max(beatSpeed, 1f)), Time.time);
             pendingMaxSpeed = maxSpeed;
             pendingIsFeint = true;
             hasPendingAttack = true;
@@ -970,6 +979,41 @@ namespace EnemySpace
         /// <para><b>⚠ 클립은 재생을 끝내지 못한다.</b> 초당 8타면 간격이 0.125초라 보이는 것은 앞부분뿐이고
         /// 계속 처음부터 다시 시작한다 — 그게 샌드백의 그림이지만, <b>젖혀지는 동작이 클립 맨 앞에 와야 한다</b>.</para>
         /// </summary>
+        /// <summary>
+        /// 합 하나 — 노드 신호(입력 또는 대체 재생)에 맞춰 이 적의 합 클립을 <b>지금</b> 재생한다.
+        /// <see cref="PlayMashReaction"/>의 일반화다: 예약하지 않고, <see cref="Current"/>(Phase)를 안 건드리고,
+        /// <see cref="reactionUntil"/>로 로코모션·상체 마스크를 막는다.
+        ///
+        /// <para><b>⚠ 적의 결정타가 이미 시작했으면 버린다</b>(방어 패턴·상호 공격의 <c>EnemyAttack</c>) —
+        /// 끊으면 칼이 임팩트에 안 닿는다. 결정타가 늘 이긴다(Plan 3 D-5).</para>
+        ///
+        /// <para><b>⚠ 공격 예약은 지우지 않는다</b> — 지우면 적이 안 휘둘러 막을 것도, 실패 시 피격도 사라진다.
+        /// 지우는 것은 아직 시작 안 한 <b>견제</b> 예약뿐이다(안 지우면 늦게 시작한 견제가 합을 덮는다).</para>
+        /// </summary>
+        /// <param name="lateSeconds">예정 시각보다 늦은 실시간(초). 늦었으면 Impact까지 배속을 올려 따라잡고,
+        /// 못 따라잡으면 늦은 만큼 시작선을 자른다(<see cref="ExchangePlayback"/> — 플레이어와 같은 함수).</param>
+        public void PlayExchange(ClipAlignment clip, float speed, float lateSeconds, float maxSpeed)
+        {
+            if (Current == Phase.Dying || clip == null || !clip.IsUsable) return;
+            if (hasPendingAttack && attackStarted && !pendingIsFeint) return;
+
+            if (hasPendingAttack && pendingIsFeint && !attackStarted) hasPendingAttack = false;
+
+            var plan = ExchangePlayback.Resolve(clip.ResolvedImpactSpan, speed, lateSeconds, maxSpeed);
+            float remaining = clip.ResolvedDuration - plan.SkipClip;
+            if (remaining <= 0.0001f) return; // 끝난 동작을 한 프레임 보여 주면 깜빡임이다
+
+            PlayAttack(clip, plan.StartSpeed, -1f, plan.SkipClip);
+
+            exchangeRestoreAt = plan.RestoreAfter > 0f ? Time.time + plan.RestoreAfter : 0f;
+            exchangeRestoreSpeed = speed;
+
+            float realLength = plan.RestoreAfter > 0f
+                ? plan.RestoreAfter + (clip.ResolvedDuration - clip.ResolvedImpactSpan) / Mathf.Max(speed, 0.01f)
+                : remaining / Mathf.Max(speed, 0.01f);
+            reactionUntil = Time.time + Mathf.Max(realLength, reactionHoldDuration);
+        }
+
         public void PlayMashReaction(ClipAlignment reaction)
         {
             if (Current == Phase.Dying) return;
@@ -1317,8 +1361,19 @@ namespace EnemySpace
             TickWander();    // 진짜 이동이 없을 때만 실제로 움직인다(CanWander가 moving을 거른다)
             TickUpperBody(); // ⚠ TickWander 안이 아니다 — 배회가 끝나도 웨이트는 계속 내려가야 한다
             TickGaze();      // 이동이 없을 때만 실제로 돈다(TickMove가 회전을 소유한다)
+            TickExchangeRestore();
             TryStartAttack();
             TryStartReaction();
+        }
+
+        private void TickExchangeRestore()
+        {
+            if (exchangeRestoreAt <= 0f || Time.time < exchangeRestoreAt) return;
+            exchangeRestoreAt = 0f;
+            if (hitStopped) return;
+
+            animator.SetFloat(attackSpeedHash, exchangeRestoreSpeed);
+            lastAttackSpeed = exchangeRestoreSpeed;
         }
 
         /// <summary>
@@ -1525,18 +1580,19 @@ namespace EnemySpace
             animator.CrossFadeInFixedTime(deathStateHash, crossFadeDuration, 0, alignment.StartOffset / Mathf.Max(speed, 0.01f));
         }
 
-        private void PlayAttack(ClipAlignment alignment, float speed, float crossFadeOverride = -1f)
+        private void PlayAttack(ClipAlignment alignment, float speed, float crossFadeOverride = -1f, float skipClipSeconds = 0f)
         {
             if (animator == null || overrideController == null || attackPlaceholder == null) return;
 
             overrideController[attackPlaceholder] = alignment.Clip;
             animator.SetFloat(attackSpeedHash, speed);
             lastAttackSpeed = speed; // 히트스톱 해제가 되돌릴 값
+            exchangeRestoreAt = 0f;  // 새 클립 — 앞 합의 따라잡기 복원은 의미를 잃는다(합 재생은 호출 뒤 다시 세운다)
 
             float fade = crossFadeOverride >= 0f ? crossFadeOverride : crossFadeDuration;
 
             // fixedTimeOffset은 '스테이트 재생 초'라 speed가 곱해진다 — 클립 초를 speed로 나눠 넘겨야 맞다.
-            animator.CrossFadeInFixedTime(attackStateHash, fade, 0, alignment.StartOffset / Mathf.Max(speed, 0.01f));
+            animator.CrossFadeInFixedTime(attackStateHash, fade, 0, (alignment.StartOffset + skipClipSeconds) / Mathf.Max(speed, 0.01f));
         }
 
         /// <summary>

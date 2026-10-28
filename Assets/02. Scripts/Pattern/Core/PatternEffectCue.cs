@@ -52,7 +52,18 @@ namespace PatternSpace
         /// <para><b>⚠ 이 값은 언제나 enum의 끝에 있어야 한다.</b> <see cref="EffectTiming"/>은 명시 정수가 없어
         /// 서수가 곧 직렬화 키다 — 중간에 끼우면 기존 패턴의 <b>모든</b> 큐가 한 칸씩 밀린다.</para>
         /// </summary>
-        MashHit
+        MashHit,
+
+        /// <summary>
+        /// 합이 나가는 노드마다(<c>PatternHandler.OnExchangeCue</c> — 입력이든 대체 재생이든). 불꽃·쇳소리 자리다.
+        /// <see cref="MashHit"/>와 같은 성질(사건에 붙는다)이라 예약하지 않고 그 신호에서 곧바로 발사한다.
+        ///
+        /// <para><see cref="PatternEffectCue.NodeIndex"/>가 0 이상이면 그 노드에서만, 음수면 합이 나는 모든 노드에서 뜬다.</para>
+        ///
+        /// <para><b>⚠ 조건은 <see cref="EffectCondition.Always"/>만 유효하다</b> — 그 순간 성패가 아직 안 정해졌다.
+        /// <b>⚠ enum 끝에 있어야 한다</b>(서수가 직렬화 키).</para>
+        /// </summary>
+        NodeHit
     }
 
     /// <summary>이펙트가 붙는 기준 Transform. 실제 배선은 <c>PatternEffectDirector</c>가 든다.</summary>
@@ -99,9 +110,10 @@ namespace PatternSpace
         [Tooltip("시각의 기준점. 여기에 timeOffset을 더한 시각에 재생된다.")]
         [SerializeField] private EffectTiming timing = EffectTiming.Impact;
 
-        [Tooltip("timing이 Node일 때 몇 번째 노드인지(0부터).")]
-        [Min(0)]
-        [SerializeField] private int nodeIndex;
+        [Tooltip("timing이 Node일 때 몇 번째 노드인지(0부터).\n" +
+                 "timing이 NodeHit일 때는 그 노드의 합에서만 뜬다 — -1이면 합이 나는 모든 노드에서 뜬다.")]
+        [Min(-1)]
+        [SerializeField] private int nodeIndex = -1;
 
         [Tooltip("기준점 대비 ±초. 음수면 기준점보다 먼저 뜬다.")]
         [SerializeField] private float timeOffset;
@@ -201,7 +213,7 @@ namespace PatternSpace
         /// 이 큐가 <b>시각이 아니라 사건에 붙는가</b>. true면 <see cref="ResolveTime"/>이 의미를 갖지 않으므로
         /// 예약을 만들면 안 된다 — 발사는 그 사건이 일어날 때 직접 한다.
         /// </summary>
-        public bool IsEventDriven => timing == EffectTiming.MashHit;
+        public bool IsEventDriven => timing == EffectTiming.MashHit || timing == EffectTiming.NodeHit;
 
         /// <summary><see cref="BladeT"/>가 의미를 갖는가. 다른 앵커에서는 인스펙터·툴이 이 값을 감춘다.</summary>
         public bool UsesBlade => anchor == EffectAnchor.PlayerWeapon;
