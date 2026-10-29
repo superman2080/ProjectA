@@ -62,22 +62,22 @@ MonoBehaviour:
     beats: 1
     libraryEntryId: 54b4e36648d94fa6948141bd4f4ff030
   enemyExchangeClips:
-  - clip: {fileID: 7400000, guid: 1fce615e660122d45b99d8ea2b4f572d, type: 2}
+  - clip: {fileID: 7400000, guid: 681b322cea2d3b146bebfcace0bd4fbc, type: 2}
     startOffset: 0
-    duration: 1
-    impactTime: 0.4470934
+    duration: 0.37665617
+    impactTime: 0.08422713
     speed: 1
     extraImpactTimes: []
-    beats: 1
-    libraryEntryId: 31a6423aaafa4ee8b910b6d6dfd6a9c8
-  - clip: {fileID: 7400000, guid: a55642d3e1786884c99c3d1c2954c024, type: 2}
+    beats: 0.75
+    libraryEntryId: 6905cd8d213e43098635eb3ab0e6c525
+  - clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
     startOffset: 0
-    duration: 1
-    impactTime: 0.45984456
+    duration: 0.393658
+    impactTime: 0.09834385
     speed: 1
     extraImpactTimes: []
-    beats: 1
-    libraryEntryId: 86e952e5776d4c16bfd0a70ccc3f999f
+    beats: 0.75
+    libraryEntryId: bdc6dda420f442c19af762601bb15ea5
   exchangeMissSet: {fileID: 0}
   enemyFeint:
     clip: {fileID: 0}
@@ -162,24 +162,6 @@ MonoBehaviour:
     sfxPitch: 1
   - label: 
     prefab: {fileID: 0}
-    condition: 1
-    timing: 4
-    nodeIndex: 0
-    timeOffset: 0
-    anchor: 0
-    follow: 0
-    bladeT: 0
-    alignToBlade: 0
-    positionOffset: {x: 0, y: 1, z: 0}
-    rotationOffset: {x: 0, y: 0, z: 203.58}
-    scale: 1
-    speed: 1
-    poolSize: 0
-    sfx: {fileID: 8300000, guid: 5174415e9879415498f7b0dd794d19c5, type: 3}
-    sfxVolume: 0.3
-    sfxPitch: 2
-  - label: 
-    prefab: {fileID: 0}
     condition: 2
     timing: 4
     nodeIndex: 0
@@ -211,6 +193,42 @@ MonoBehaviour:
     scale: 1
     speed: 1
     poolSize: 4
-    sfx: {fileID: 0}
-    sfxVolume: 1
-    sfxPitch: 1
+    sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1.5
+  - label: BloodSplash
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 0
+    timing: 4
+    nodeIndex: 0
+    timeOffset: -0.5
+    anchor: 0
+    follow: 0
+    bladeT: 1
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1.15, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 4
+    sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1.5
+  - label: BloodSplash
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 0
+    timing: 1
+    nodeIndex: 0
+    timeOffset: 0
+    anchor: 0
+    follow: 0
+    bladeT: 1
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1.15, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 4
+    sfx: {fileID: 8300000, guid: 05d0536a3eefc80438f95f9662331f52, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2

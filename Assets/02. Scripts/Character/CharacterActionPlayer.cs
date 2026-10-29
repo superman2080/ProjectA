@@ -201,7 +201,8 @@ public class CharacterActionPlayer : MonoBehaviour
     /// <summary>
     /// 지금 액션의 <b>마무리 동작 노출이 끝나는 시각</b>(= 애니메이션이 완전히 마무리되는 시각).
     /// 다음 교전으로의 <b>이동은 이 시각 이후에 시작한다</b>(<c>DuelPlan.PlayerDepartTime</c>) —
-    /// 그 전에 움직이면 칼을 휘두르는 채로 미끄러진다.
+    /// 그 전에 움직이면 칼을 휘두르는 채로 미끄러진다. 단 출발 상한(<c>PlayerLatestDepartTime</c>)이 먼저 오면
+    /// 마무리를 자르고 떠난다(<see cref="CutForDeparture"/>, docs/ArrivalSnap).
     ///
     /// <para><b>히트스톱이 밀면 이 값도 같이 밀린다</b>(<see cref="ApplyHitStop"/>이 <c>recoveryEndTime</c>을 민다) —
     /// 예약 시점에 읽은 값보다 늦어질 수 있고, 그래서 출발 판단은 <c>PlayerCombatMover</c>가 매 프레임 다시 본다.</para>
@@ -324,6 +325,21 @@ public class CharacterActionPlayer : MonoBehaviour
             return HeadAuthoredNow() - impactAuthored;
         }
     }
+
+    /// <summary>예약만 되고 아직 시작 안 한 결정타의 임팩트 절대시각(= 그 패턴의 신분증). 예약이 없으면 <c>NaN</c>.</summary>
+    public float PendingImpactAlignTime => hasPending ? pendingImpactAlignTime : float.NaN;
+
+    /// <summary>
+    /// 결정타 <b>이전</b> 구간(합)의 거리 커브 시각 — 결정타 예약에 이어 붙인 월드 시계다.
+    /// 결정타가 시작하는 순간 <see cref="DuelCurveTime"/>과 같은 값(<c>−pendingAuthored</c>)이라 이음매가 없고,
+    /// 압축·정지 예산이 없으면 <c>Time.time − impact</c>와 같아 툴의 <c>t</c>와 일치한다.
+    ///
+    /// <para>월드 시계를 써도 되는 이유: 이 구간에는 히트스톱도 배속 압축도 없고, 정지 예산은
+    /// <see cref="pendingScheduleStart"/>에 이미 들어 있다(docs/DuelDistanceCurve/Research_ExchangeCurveDrive.md 1-2).</para>
+    /// </summary>
+    public float PendingDuelCurveTime => hasPending
+        ? (Time.time - pendingScheduleStart) - pendingAuthored
+        : float.NaN;
 
     /// <summary>
     /// 지금 이 순간의 헤드(저작 초). 확정분(<see cref="headAuthored"/>) + 지금 구간의 미확정분이다.
@@ -495,10 +511,11 @@ public class CharacterActionPlayer : MonoBehaviour
 
         // 보류한 수렴 계획은 출발 시각(= 마무리 동작 노출 끝)에 푼다. 복귀 로직보다 먼저 돌아야
         // SwitchBaseStateUnlessConverging이 방금 건 대시를 Idle로 되돌리지 않는다.
-        if (pendingConvergePlan.HasValue && Time.time >= pendingConvergePlan.Value.PlayerDepartTime)
+        if (pendingConvergePlan.HasValue && Time.time >= DepartTimeOf(pendingConvergePlan.Value))
         {
             var plan = pendingConvergePlan.Value;
             pendingConvergePlan = null;
+            CutForDeparture(plan);
             ApplyConvergeLocomotion(plan);
         }
 
@@ -627,15 +644,59 @@ public class CharacterActionPlayer : MonoBehaviour
 
         // ⚠ 대시는 <b>출발 시각</b>에 건다. 여기서 바로 걸면 마무리 동작을 노출하는 동안(Attack 웨이트 1)
         //   base 레이어가 안 보이는 채로 흐르므로 <b>단발 Quickshift가 화면 밖에서 소비된다</b>.
-        if (Time.time < plan.PlayerDepartTime)
+        if (Time.time < DepartTimeOf(plan))
         {
             pendingConvergePlan = plan;
             return;
         }
 
         pendingConvergePlan = null;
+        CutForDeparture(plan);
         ApplyConvergeLocomotion(plan);
     }
+
+    /// <summary>
+    /// 지금 이 계획으로 떠날 시각 = 정착, 단 출발 상한(<c>PlayerLatestDepartTime</c>)을 넘지 않는다.
+    /// <c>PlayerCombatMover.ShouldDeferHandover</c>와 같은 규칙이다 — 정착은 히트스톱이 밀 수 있어 매번 다시 읽는다.
+    ///
+    /// <para>⚠ <see cref="EarliestCutTime"/>을 매번 다시 본다 — 계획 시점의 바닥은 정지가 실제로 걸리는 프레임을 몰라
+    /// 한 프레임 이르고, 그 프레임에 계획을 소비하면 자를 기회가 사라진다(QA BUG-1'). 마감이 오면 예외 없이 떠난다.</para>
+    /// </summary>
+    private float DepartTimeOf(EnemySpace.EnemyDirector.DuelPlan plan)
+    {
+        float depart = Mathf.Min(Mathf.Max(plan.PlayerDepartTime, recoveryEndTime), plan.PlayerLatestDepartTime);
+        return Mathf.Min(Mathf.Max(depart, EarliestCutTime), plan.PlayerArriveTime);
+    }
+
+    /// <summary>
+    /// 상한에 걸려 떠나는데 직전 액션이 아직 트림 안이면 <b>트림 끝을 지금으로 당긴다</b> — 같은 프레임의
+    /// 기존 트림 끝 래치가 배속 복원·스윙 종료를 하고, 수렴 중이라 웨이트가 내려가 대시가 보인다(새 상태 0개).
+    /// 안 자르면 Attack 레이어가 웨이트 1로 base를 덮어 대시가 화면 밖에서 소비된다(docs/ArrivalSnap A).
+    ///
+    /// <para>⚠ 임팩트 + 히트스톱 전에는 자르지 않는다(<see cref="EarliestCutTime"/> — 정지 중이면 해제 시각까지 포함).
+    /// <c>hitStopped</c> 플래그로 따로 거르면 안 된다 — 이 블록이 정지 해제보다 먼저 돌아서 <b>해제 시각과 같은 프레임</b>에
+    /// 막히고, 계획은 이미 소비돼 트림이 영영 안 잘린다.</para>
+    ///
+    /// <para>⚠ 도착 마감에 떠나는 경우(창 0 — <c>minTravelWindow</c> 0이거나 바닥이 마감까지 밀림)는 자르지 않는다 — 예전 동작.</para>
+    /// </summary>
+    private void CutForDeparture(EnemySpace.EnemyDirector.DuelPlan plan)
+    {
+        if (Time.time < EarliestCutTime || Time.time >= plan.PlayerArriveTime) return;
+        // ⚠ hasPending으로 거르면 안 된다 — 출발 시점엔 거의 언제나 '다음' 패턴의 결정타가 예약돼 있다.
+        //   다음 패턴의 클립은 도착(≥ 출발) 뒤에야 시작하므로 지금 도는 것은 직전 액션이다. 합 진행 중만 뺀다.
+        if (exchangeActive) return;
+
+        LastDepartureCut = Mathf.Max(recoveryEndTime - Time.time, 0f);
+        LastDepartureCutTime = Time.time;
+
+        if (Time.time < actionEndTime) actionEndTime = Time.time;
+        if (Time.time < recoveryEndTime) recoveryEndTime = Time.time;
+    }
+
+    /// <summary>마지막 출발에서 잘라낸 마무리 길이(초)와 그 시각 — 진단 로그(<c>PlayerCombatMover</c>)용.
+    /// 같은 프레임에 이쪽이 먼저 <c>recoveryEndTime</c>을 당겨 버리므로 무버가 정착 시각으로는 잴 수 없다.</summary>
+    public float LastDepartureCut { get; private set; }
+    public float LastDepartureCutTime { get; private set; } = float.NegativeInfinity;
 
     /// <summary>출발 시각을 기다리는 수렴 계획. 최대 하나면 된다 — 계획은 순차적이다(<c>PlayerCombatMover</c>와 같은 규율).</summary>
     private EnemySpace.EnemyDirector.DuelPlan? pendingConvergePlan;
@@ -1014,8 +1075,59 @@ public class CharacterActionPlayer : MonoBehaviour
         // 결정타 시작 → 임팩트까지의 저작 초.
         pendingAuthored = ClipSequence.AuthoredImpactSpan(alignment);
 
-        pendingScheduleStart = Mathf.Max(impactAlignTime - pendingFreeze - pendingAuthored, info.FirstNodeTime);
+        pendingScheduleStart = FinalStartOf(impactAlignTime, pendingFreeze, pendingAuthored, info.FirstNodeTime);
         hasPending = true;
+    }
+
+    /// <summary>결정타 시작 시각의 식. <b>여기 한 곳에만 적는다</b> — 도착 마감(<c>EnemyDirector</c>)도 이것을 부른다.</summary>
+    private static float FinalStartOf(float impact, float freeze, float authored, float firstNode)
+        => Mathf.Max(impact - freeze - authored, firstNode);
+
+    private ClipAlignment FinalSlotOf(Pattern template) => template == null ? null
+        : template.Attacker == EnemySpace.Attacker.Enemy ? template.PlayerParry : template.PlayerAttack;
+
+    /// <summary>
+    /// 이 패턴의 결정타가 실제로 시작할 시각 — <see cref="pendingScheduleStart"/>와 같은 식(정지 예산 F 포함).
+    /// 슬롯이 비면 <c>NaN</c>. <b>도착 마감이 이것을 써야 한다</b> — F를 빼고 재면 결정타가 F만큼 먼저 시작해
+    /// 미끄러지며 휘두르다가 도착 순간 튄다(docs/ArrivalSnap B).
+    /// </summary>
+    public float ResolveFinalStart(Pattern template, float impactTime, float firstNodeTime)
+    {
+        var slot = FinalSlotOf(template);
+        if (slot == null || !slot.IsUsable) return float.NaN;
+
+        float freeze = ResolveFreezeBudget(slot.ResolvedExtraImpactSpans.Length);
+        return FinalStartOf(impactTime, freeze, ClipSequence.AuthoredImpactSpan(slot), firstNodeTime);
+    }
+
+    /// <summary>
+    /// 거리 커브 시각(임팩트 기준 상대초) → 그 키가 실제로 오는 월드 시각. 결정타 이전 시계
+    /// (<see cref="PendingDuelCurveTime"/>)의 역함수다. 슬롯이 비면 <c>impact + rel</c>(예전 식).
+    /// </summary>
+    public float CurveRelToWorld(Pattern template, float impactTime, float firstNodeTime, float rel)
+    {
+        float start = ResolveFinalStart(template, impactTime, firstNodeTime);
+        return float.IsNaN(start)
+            ? impactTime + rel
+            : start + ClipSequence.AuthoredImpactSpan(FinalSlotOf(template)) + rel;
+    }
+
+    /// <summary>
+    /// 지금 이 배우의 액션을 <b>끊어도 되는 가장 이른 시각</b> — 정렬 결정타의 임팩트 + 히트스톱. 그 전에 끊으면
+    /// 칼이 안 지나갔는데 몸이 갈라진다(§6·§11-3). 걸린 것이 없으면 <c>−∞</c>.
+    /// </summary>
+    public float EarliestCutTime
+    {
+        get
+        {
+            float floor = float.NegativeInfinity;
+            float stop = hitStopDirector != null ? hitStopDirector.HitStopDuration : 0f;
+
+            if (!float.IsNaN(playingImpactAlignTime) && playingImpactAlignTime + stop > Time.time)
+                floor = playingImpactAlignTime + stop;
+            if (hitStopped) floor = Mathf.Max(floor, hitStopReleaseTime);
+            return floor;
+        }
     }
 
     /// <summary>

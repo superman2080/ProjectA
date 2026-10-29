@@ -38,7 +38,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 34f81ebb68cdb3f40a29b14eda9bd14d, type: 2}
   maxScore: 0
   entries:
-  - template: {fileID: 11400000, guid: f51eb06465bc47846afbf443f8170709, type: 2}
+  - template: {fileID: 11400000, guid: ea0441c25111cce4aa3084253d2c065d, type: 2}
     onsetTimes:
     - 2.8
     - 3.2
@@ -67,31 +67,24 @@ MonoBehaviour:
     enemyCue:
       killOnSuccess: 1
       projectile: {fileID: 0}
-  - template: {fileID: 11400000, guid: 6f99946cef38138489b5f36471d166c0, type: 2}
+  - template: {fileID: 11400000, guid: bd28317bd3d89ac44bbf96c576edcc4f, type: 2}
     onsetTimes:
     - 6.4
     - 6.8
-    exposureDurations:
-    - 0.5
-    - 0.5
-    spawnTimes:
-    - 5.9
-    - 6.3
-    enemyCue:
-      killOnSuccess: 0
-      projectile: {fileID: 0}
-  - template: {fileID: 11400000, guid: e08c2b988d67d1f489963854a042d187, type: 2}
-    onsetTimes:
     - 7.2000003
     - 7.6
     exposureDurations:
     - 0.5
     - 0.5
+    - 0.5
+    - 0.5
     spawnTimes:
+    - 5.9
+    - 6.3
     - 6.7000003
     - 7.1
     enemyCue:
-      killOnSuccess: 0
+      killOnSuccess: 1
       projectile: {fileID: 0}
   - template: {fileID: 11400000, guid: 6f99946cef38138489b5f36471d166c0, type: 2}
     onsetTimes:

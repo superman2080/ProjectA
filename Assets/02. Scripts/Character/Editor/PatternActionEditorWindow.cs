@@ -304,7 +304,14 @@ public class PatternActionEditorWindow : EditorWindow
     {
         EditorApplication.update += OnEditorUpdate;
         lastUpdateTime = EditorApplication.timeSinceStartup;
+
+        // 기본 프리뷰 배우 — 비어 있을 때만 채운다(인스펙터에서 바꾼 값은 그대로 둔다).
+        if (player.prefab == null) player.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(DefaultPlayerPrefabPath);
+        if (enemy.prefab == null) enemy.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(DefaultEnemyPrefabPath);
     }
+
+    private const string DefaultPlayerPrefabPath = "Assets/03. Prefabs/Char_School_Katana_FullBody-Magica cloth2.prefab";
+    private const string DefaultEnemyPrefabPath = "Assets/03. Prefabs/Android_SkeletalMesh.fbx";
 
     private void OnDisable()
     {
@@ -397,7 +404,7 @@ public class PatternActionEditorWindow : EditorWindow
         if (EditorGUI.EndChangeCheck() && picked != current && ConfirmBeforeReload())
         {
             if (picked == 0) { playerSlotKind = PlayerSlotKind.Anchor; playerSlotIndex = 0; }
-            else if (picked <= leadIn) { playerSlotKind = PlayerSlotKind.Exchange; playerSlotIndex = picked - 1; }
+            else if (picked <= leadIn) { playerSlotKind = PlayerSlotKind.Exchange; playerSlotIndex = enemyExchangeIndex = picked - 1; }
             else { playerSlotKind = PlayerSlotKind.MashHit; playerSlotIndex = picked - 1 - leadIn; }
 
             LoadFromPattern();
@@ -621,7 +628,70 @@ public class PatternActionEditorWindow : EditorWindow
     {
         if (player.isExchange) PlaceExchangeActor(player);
         if (feint.isExchange) PlaceExchangeActor(feint);
+        RebuildTimelineViews();
         Repaint();
+    }
+
+    // ── 타임라인이 고르는 합 ──
+    // 편집 슬롯은 한 칸이지만 런타임은 노드마다 그 노드의 합을 재생한다. 프리뷰도 t가 선 노드의 합을 보여야
+    // "그 박자로 가면 그 합이 보인다"가 성립하고, 두 배우가 언제나 같은 노드의 짝을 재생한다.
+    // 편집 중인 칸은 저장 전 값이 보이도록 편집 배우가 이긴다.
+    private readonly List<Actor> playerExchangeViews = new List<Actor>();
+    private readonly List<Actor> enemyExchangeViews = new List<Actor>();
+    private readonly Actor playerAnchorView = new Actor();
+
+    private void RebuildTimelineViews()
+    {
+        if (targetPattern == null) return;
+
+        var so = new SerializedObject(targetPattern);
+        playerAnchorView.slotPath = targetPattern.Attacker == EnemySpace.Attacker.Enemy ? "playerParry" : "playerAttack";
+        LoadActor(so, playerAnchorView);
+        LoadExchangeViews(so, playerExchangeViews, "playerExchangeClips");
+        LoadExchangeViews(so, enemyExchangeViews, "enemyExchangeClips");
+    }
+
+    private void LoadExchangeViews(SerializedObject so, List<Actor> views, string listPath)
+    {
+        views.Clear();
+        for (int i = 0; i < ExchangeCount; i++)
+        {
+            var view = new Actor { isExchange = true, exchangeNode = i, slotPath = $"{listPath}.Array.data[{i}]" };
+            LoadActor(so, view);
+            PlaceExchangeActor(view);
+            views.Add(view);
+        }
+    }
+
+    private Actor PlayerExchangeAt(int i) =>
+        player.isExchange && player.exchangeNode == i ? player : (i < playerExchangeViews.Count ? playerExchangeViews[i] : null);
+
+    private Actor EnemyExchangeAt(int i) =>
+        feint.isExchange && feint.exchangeNode == i ? feint : (i < enemyExchangeViews.Count ? enemyExchangeViews[i] : null);
+
+    /// <summary>트림 시작이 놓이는 t.</summary>
+    private static float StartT(Actor a) => DuetTimeline.RelativeOf(a.clipImpact, a.EffectiveSpeed, a.clipStart) + a.tOffset;
+
+    /// <summary>지금 t에 이미 시작한 마지막 합(빈 칸이면 앞 노드의 합이 이어진다 — 런타임도 다음 신호가 끊을 때까지 이어 재생한다).</summary>
+    private Actor ExchangeAt(System.Func<int, Actor> at)
+    {
+        for (int i = ExchangeCount - 1; i >= 0; i--)
+        {
+            if (t < NodeRelTime(i)) continue;
+            var a = at(i);
+            if (a != null && a.HasClip) return a;
+        }
+        return null;
+    }
+
+    /// <summary>지금 t에서 플레이어를 포즈시킬 배우. 결정타가 시작하면 결정타가 이긴다(런타임 규칙).</summary>
+    private Actor ActivePlayerActor()
+    {
+        if (playerSlotKind == PlayerSlotKind.MashHit) return player;
+
+        var anchor = playerSlotKind == PlayerSlotKind.Anchor ? player : playerAnchorView;
+        if (anchor.HasClip && t >= StartT(anchor)) return anchor;
+        return ExchangeAt(PlayerExchangeAt) ?? player;
     }
 
     /* 아래 셋은 연타 타격 리스트가 쓴다. 둘 다 ClipAlignment 리스트라
@@ -734,6 +804,7 @@ public class PatternActionEditorWindow : EditorWindow
                 if (EditorGUI.EndChangeCheck() && picked != enemyExchangeIndex && ConfirmBeforeReload())
                 {
                     enemyExchangeIndex = picked;
+                    if (playerSlotKind == PlayerSlotKind.Exchange) playerSlotIndex = picked; // 짝은 같은 노드끼리 편집한다
                     LoadFromPattern();
                 }
 
@@ -1334,6 +1405,7 @@ public class PatternActionEditorWindow : EditorWindow
         player.playRate = feint.playRate = enemy.playRate = 1f;
         if (player.isExchange) PlaceExchangeActor(player);
         if (feint.isExchange) PlaceExchangeActor(feint);
+        RebuildTimelineViews();
 
         duelDistanceOffset = so.FindProperty("duelDistanceOffset")?.floatValue ?? 0f;
         duelDistanceCurve = so.FindProperty("duelDistanceCurve")?.animationCurveValue ?? new AnimationCurve();
@@ -1409,7 +1481,7 @@ public class PatternActionEditorWindow : EditorWindow
         EnsureInstance(player);
         EnsureInstance(enemy);
         EnsureMirrors();
-        PoseActor(player, player);
+        PoseActor(player, ActivePlayerActor());
         PoseActor(enemy, ActiveEnemyActor()); // 리그는 적 하나, 모션만 시간으로 갈린다
         PoseMirrors();
         MeasureBladeGaps();
@@ -1431,6 +1503,17 @@ public class PatternActionEditorWindow : EditorWindow
     /// </summary>
     private Actor ActiveEnemyActor()
     {
+        // 합 구간 — 적 결정타(방어 패턴의 enemyAttack 시작 / 공격 패턴의 처치 확정)가 오기 전까지 그 노드의 적 합.
+        if (playerSlotKind != PlayerSlotKind.MashHit && targetPattern != null)
+        {
+            float finalStart = targetPattern.Attacker == EnemySpace.Attacker.Enemy ? StartT(enemy) : -HandoffLead;
+            if (!(enemy.HasClip && t >= finalStart))
+            {
+                var exchange = ExchangeAt(EnemyExchangeAt);
+                if (exchange != null) return exchange;
+            }
+        }
+
         if (!feint.HasClip) return enemy;
         if (!enemy.HasClip) return feint;
 

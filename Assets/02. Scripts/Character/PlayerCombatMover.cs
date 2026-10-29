@@ -103,12 +103,44 @@ public class PlayerCombatMover : MonoBehaviour
         // 도착 마감은 어느 이유로도 못 넘긴다 — 칼이 맞는 시각이 위치 소유권보다 우선이다.
         if (Time.time >= plan.PlayerArriveTime) return false;
 
-        // 직전 액션의 애니메이션이 아직 마무리되지 않았으면 출발하지 않는다.
+        // 직전 액션의 애니메이션이 아직 마무리되지 않았으면 출발하지 않는다 — 단 출발 상한까지만(docs/ArrivalSnap).
         // ⚠ 매 프레임 다시 본다 — 히트스톱이 마무리 시각을 뒤로 밀기 때문이다(ActionSettleTime).
-        if (actionPlayer != null && Time.time < actionPlayer.ActionSettleTime) return true;
+        // ⚠ 직전 결정타의 임팩트 + 히트스톱 전에는 떠나지 않는다 — 매 프레임 다시 읽는다. 계획 시점의 바닥은
+        //   정지가 실제로 걸리는 프레임(임팩트 다음 프레임)을 몰라 한 프레임 이르다(QA BUG-1').
+        if (actionPlayer != null && Time.time < actionPlayer.EarliestCutTime) return true;
 
-        // 그 뒤에도 커브가 임팩트 이후 구간(= 관통)을 그리는 중이면 더 기다린다.
-        return IsCurveDriving();
+        bool beforeLatest = Time.time < plan.PlayerLatestDepartTime;
+        if (actionPlayer != null && beforeLatest && Time.time < actionPlayer.ActionSettleTime) return true;
+
+        // 그 뒤에도 커브가 임팩트 이후 구간(= 관통)을 그리는 중이면 상한까지 더 기다린다.
+        // 관통 도중에 끊겨도 괜찮다 — 축이 뒤집히는 것은 같은 상대가 살아남았을 때뿐이고(DuelCurveEndsBehind),
+        // 그때 다음 자리는 커브가 향하던 그 뒤쪽이라 이동이 관통을 같은 방향으로 이어 갈 뿐이다.
+        // (예전엔 관통 중이면 상한을 넘어 기다렸는데, 그러다 다음 마감에 걸려 스냅이 났다 — QA BUG-6.)
+        return beforeLatest && IsCurveDriving();
+    }
+
+    /// <summary>출발 사유 한 줄(docs/ArrivalSnap): 정착 = 기다릴 만큼 기다림 / 상한 = 마무리를 자름 / 마감 = 창 0(스냅).</summary>
+    private void LogDeparture(EnemyDirector.DuelPlan plan)
+    {
+        if (!logDuelCurve) return;
+
+        // 두 컴포넌트의 실행 순서가 정해져 있지 않다 — 액션 플레이어가 이 프레임에 먼저 잘랐으면 정착 시각은
+        // 이미 '지금'으로 당겨져 있으므로 그쪽이 남긴 값을 쓴다.
+        // 마감 출발은 자르지 않는다(CutForDeparture) — 남은 트림을 '잘린' 값으로 찍지 않는다.
+        float cut = 0f;
+        if (actionPlayer != null && Time.time < plan.PlayerArriveTime)
+            cut = actionPlayer.LastDepartureCutTime == Time.time
+                ? actionPlayer.LastDepartureCut
+                : Mathf.Max(actionPlayer.ActionSettleTime - Time.time, 0f);
+
+        string reason = Time.time >= plan.PlayerArriveTime ? "마감"
+                      : cut > 1e-3f ? "상한"
+                      : "정착";
+        float travel = Vector3.ProjectOnPlane(plan.PlayerPosition - transform.position, Vector3.up).magnitude;
+
+        Debug.Log($"[DuelDepart] {(plan.Template != null ? plan.Template.name : "-")} 출발({reason}) — " +
+                  $"창 {plan.PlayerArriveTime - Time.time:F3}s, 거리 {travel:F2}m, " +
+                  $"잘린 마무리 {cut:F3}s, 커브 꼬리 구동 중 {IsCurveDriving()}");
     }
 
     /// <summary>지금 이 커브가 자기 클립을 타고 구동 중이며 아직 마지막 키에 닿지 않았는가.</summary>
@@ -125,6 +157,7 @@ public class PlayerCombatMover : MonoBehaviour
     private void ApplyPlan(EnemyDirector.DuelPlan plan)
     {
         DumpCurveLog(pendingPlan.HasValue ? "보류 해제" : "즉시");
+        LogDeparture(plan);
         pendingPlan = null;
 
         // 결투 도착 시각은 칼이 맞는 시각이라 놓칠 수 없다 — 구르는 중이면 즉시 중단하고 이동에 양보한다.
@@ -200,30 +233,18 @@ public class PlayerCombatMover : MonoBehaviour
     }
 
     /// <summary>
-    /// 커브가 그리는 간격대로 축 위에서 플레이어를 민다. <b>시각은 재생 헤드에서 온다</b>
+    /// 커브가 그리는 간격대로 축 위에서 플레이어를 민다. <b>결정타 재생 중 시각은 재생 헤드에서 온다</b>
     /// (<see cref="CharacterActionPlayer.DuelCurveTime"/>) — 월드 시각을 쓰면 히트스톱에 얼지 않고
-    /// 배속 압축을 따라가지 못한다.
+    /// 배속 압축을 따라가지 못한다. 그 이전(합 구간)은 결정타 예약에 이어 붙인 월드 시계다(<see cref="ResolveCurveTime"/>).
     ///
     /// <para>재생 중인 액션이 없으면(NaN) 아무것도 하지 않는다 — 마지막 위치가 그대로 남는 것이
     /// 곧 커브 구간 밖의 '홀드'와 같은 결과다.</para>
     /// </summary>
     private void TickCurveDrive()
     {
-        // ⚠ 이 커브의 주인이 지금 재생 중인지 먼저 본다. 계획은 클립보다 먼저 도착하므로,
-        // 안 보면 '직전 패턴의 헤드'로 새 커브를 읽어 마지막 키 값(예: −5m)으로 튄다 —
-        // 화면에서는 적을 관통해 뒤로 순간이동한다. NaN이면 이 비교가 false라 자연히 걸러진다.
-        if (!Mathf.Approximately(actionPlayer.PlayingImpactAlignTime, curveImpactTime))
-        {
-            logBlockedGate++;
-            return;
-        }
-
-        float relTime = actionPlayer.DuelCurveTime;
-        if (float.IsNaN(relTime))
-        {
-            logBlockedNaN++;
-            return;
-        }
+        float relTime = ResolveCurveTime(out bool preFinal);
+        if (float.IsNaN(relTime)) return;
+        if (preFinal) logPreFinalFrames++;
 
         float gap = curveTemplate.DuelGapAt(relTime, curveBaseDistance);
 
@@ -240,14 +261,45 @@ public class PlayerCombatMover : MonoBehaviour
         logMaxGap = Mathf.Max(logMaxGap, gap);
     }
 
+    /// <summary>
+    /// 이 커브의 지금 시각. 결정타가 재생 중이면 재생 헤드(<see cref="CharacterActionPlayer.DuelCurveTime"/>),
+    /// 아직 예약만 됐으면 그 예약에 이어 붙인 월드 시계(<see cref="CharacterActionPlayer.PendingDuelCurveTime"/> — 합 구간).
+    /// 둘 다 아니면 <c>NaN</c>(홀드).
+    ///
+    /// <para>⚠ 주인 대조가 먼저다. 계획은 클립보다 먼저 도착하므로, 안 보면 '직전 패턴의 헤드'로 새 커브를 읽어
+    /// 마지막 키 값(예: −5m)으로 튄다 — 화면에서는 적을 관통해 뒤로 순간이동한다. NaN은 비교가 false라 자연히 걸러진다.</para>
+    ///
+    /// <para>⚠ 연타는 결정타 이전 구간을 구동하지 않는다 — 마무리 일격 예약이 있어 안 막으면 연타 창 내내 미끄러진다.</para>
+    /// </summary>
+    private float ResolveCurveTime(out bool preFinal)
+    {
+        preFinal = false;
+
+        if (Mathf.Approximately(actionPlayer.PlayingImpactAlignTime, curveImpactTime))
+        {
+            float playing = actionPlayer.DuelCurveTime;
+            if (float.IsNaN(playing)) logBlockedNaN++;
+            return playing;
+        }
+
+        if (!curveTemplate.IsMash && Mathf.Approximately(actionPlayer.PendingImpactAlignTime, curveImpactTime))
+        {
+            preFinal = true;
+            return actionPlayer.PendingDuelCurveTime;
+        }
+
+        logBlockedGate++;
+        return float.NaN;
+    }
+
     // ── 진단 로그 ────────────────────────────────────────────────────────────
     // 커브가 '어디까지 그려졌나'는 프레임마다 찍으면 안 보인다 — 한 구동의 극값만 모아 끝에 한 줄로 낸다.
-    private int logDriveFrames, logBlockedGate, logBlockedNaN, logBlockedMoving;
+    private int logDriveFrames, logPreFinalFrames, logBlockedGate, logBlockedNaN, logBlockedMoving;
     private float logMinRel, logMaxRel, logMinGap, logMaxGap;
 
     private void ResetCurveLog()
     {
-        logDriveFrames = logBlockedGate = logBlockedNaN = logBlockedMoving = 0;
+        logDriveFrames = logPreFinalFrames = logBlockedGate = logBlockedNaN = logBlockedMoving = 0;
         logMinRel = logMinGap = float.PositiveInfinity;
         logMaxRel = logMaxGap = float.NegativeInfinity;
     }
@@ -257,7 +309,7 @@ public class PlayerCombatMover : MonoBehaviour
         if (!logDuelCurve || curveTemplate == null) return;
 
         Debug.Log($"[DuelCurve] {curveTemplate.name} 인수인계({reason}) — " +
-                  $"구동 {logDriveFrames}F, t {logMinRel:F3}~{logMaxRel:F3} (커브 {curveTemplate.DuelCurveStartTime:F3}~{curveTemplate.DuelCurveEndTime:F3}), " +
+                  $"구동 {logDriveFrames}F(결정타 이전 {logPreFinalFrames}F), t {logMinRel:F3}~{logMaxRel:F3} (커브 {curveTemplate.DuelCurveStartTime:F3}~{curveTemplate.DuelCurveEndTime:F3}), " +
                   $"gap {logMinGap:F2}~{logMaxGap:F2}m, 차단 gate {logBlockedGate} / NaN {logBlockedNaN} / moving {logBlockedMoving}");
     }
 
@@ -363,12 +415,22 @@ public class PlayerCombatMover : MonoBehaviour
 
         // 구르기가 간격을 흐트러뜨렸다 — 커브가 열리기 전에 시작 위치로 되돌린다.
         // 안 되돌리면 클립이 시작하는 프레임에 그 차이만큼 순간이동한다(Step 10과 같은 이음매 규율).
+        // ⚠ 합 구간에서 구르면 커브가 이미 돌고 있다 — 첫 키로 가면 거기로 튀었다가 다음 프레임 현재 값으로
+        //   또 튄다. 그때는 '이동이 끝나는 시각의 커브 값'으로 간다(결정타 이전 시계는 월드 시계라 미리 구할 수 있다).
         float startRel = curveTemplate.DuelCurveStartTime;
-        Vector3 target = curveEnemyPosition - curveAxis * curveTemplate.DuelGapAt(startRel, curveBaseDistance);
+        // 시계는 어느 쪽이든 쓴다 — 결정타가 이미 시작한 뒤에 구르기가 끝나도 첫 키로 튀면 안 된다. NaN이면 비교가 false.
+        float nowRel = ResolveCurveTime(out _);
+        bool curveRunning = nowRel + ResumeBlend > startRel;
+        float endRel = curveRunning ? nowRel + ResumeBlend : startRel;
+
+        Vector3 target = curveEnemyPosition - curveAxis * curveTemplate.DuelGapAt(endRel, curveBaseDistance);
         target.y = transform.position.y;
 
-        ScheduleMove(target, curveImpactTime + startRel - Time.time);
+        ScheduleMove(target, curveRunning ? ResumeBlend : curveImpactTime + startRel - Time.time);
     }
+
+    /// <summary>합 구간에서 구른 뒤 돌아가는 커브로 붙는 이동 시간(초).</summary>
+    private const float ResumeBlend = 0.15f;
 
     /// <summary>구른 뒤 서게 될 자리. 방향(좌/우)을 고를 때 "적이 없는 쪽"을 재는 데 쓴다.</summary>
     public Vector3 PredictArcEnd(Vector3 center, float signedDegrees)

@@ -9,7 +9,8 @@ namespace EnemySpace
     /// <list type="bullet">
     /// <item>배경(검정) — 언제나 가득</item>
     /// <item>피해(빨강) — 방금 깎인 만큼. 쌓이기만 하다가 두 순간에만 걷힌다: 체력이 0이 될 때(즉시) · 잔여가 남아 다음 패턴으로 넘어갈 때</item>
-    /// <item>체력(초록) — 남은 체력, 성공한 타마다 <b>즉시</b> 줄어든다</item>
+    /// <item>체력(초록) — 남은 체력. 피해가 <b>보이는 순간</b>(그 박의 합 클립 끝 · 임팩트 · 연타는 즉시 — 시각은
+    /// <c>EnemyDirector</c>가 정한다, docs/DeferredHealthBar)에 <c>healthLerpDuration</c>만큼 보간으로 줄어든다</item>
     /// </list>
     ///
     /// <para><b>씬에 하나만 둔다</b> — 적 프리팹에 붙이지 않고 현재 상대를 따라간다. 적이 풀로 반납돼도 바가 따라가거나
@@ -49,6 +50,10 @@ namespace EnemySpace
         [Min(0f)]
         [SerializeField] private float drainDuration = 0.15f;
 
+        [Tooltip("초록(남은 체력)이 줄어드는 보간 시간(초). 0이면 즉시. 체력이 0이 되면 이 보간이 끝난 뒤 빨강이 걷힌다.")]
+        [Min(0f)]
+        [SerializeField] private float healthLerpDuration = 0.2f;
+
         // 잔여 대기의 최악값(4박 @180 BPM) − 기본 노출. 런타임 노브를 씬에서 못 읽어 같은 기본값을 복제한다(§5의 관용구).
         private const float WorstResidualLead = 4f * 60f / 180f - 0.5f;
 
@@ -60,8 +65,15 @@ namespace EnemySpace
         private EnemyView pendingTarget;
         private bool hasPendingSet;
 
-        private float green;   // 남은 체력 비율
-        private float red;     // 피해 층 오른쪽 끝(언제나 ≥ green)
+        private float green;   // 남은 체력 비율(목표)
+        private float shownGreen; // 지금 그려진 초록 — green을 향해 보간된다
+        private float red;     // 피해 층 오른쪽 끝(언제나 ≥ shownGreen)
+
+        private bool greenLerping;
+        private float greenFrom;
+        private float greenStart;
+        private float greenLength;
+        private bool drainAfterGreen; // 체력 0 — 초록이 다 줄어든 뒤 빨강을 걷는다
         private bool visible;
         private bool finaleHidden;
 
@@ -133,15 +145,16 @@ namespace EnemySpace
 
                 case EnemyHealthChange.Hit:
                     FlushPending();
-                    // 초록은 즉시, 빨강은 그대로 — 깎인 칸이 빨강으로 드러난다.
-                    green = info.Ratio;
-                    if (info.Current <= 0) BeginDrain(0f);
+                    // 초록은 보간으로 줄고 빨강은 그대로 — 깎인 칸이 빨강으로 차례로 드러난다.
+                    SetGreen(info.Ratio);
+                    if (info.Current <= 0) drainAfterGreen = true;
                     break;
 
                 case EnemyHealthChange.Carry:
                     FlushPending();
-                    // 남은 패턴이 시작하기 전에 빨강을 초록까지 걷는다.
-                    green = info.Ratio;
+                    // 남은 패턴이 시작하기 전에 빨강을 초록까지 걷는다(초록 보간은 끝내 둔다 — 걷힘의 목표가 된다).
+                    green = shownGreen = info.Ratio;
+                    greenLerping = false;
                     BeginDrain(green);
                     break;
 
@@ -182,8 +195,8 @@ namespace EnemySpace
         private void ShowFull(EnemyView view)
         {
             Retarget(view);
-            green = red = 1f;
-            draining = false;
+            green = shownGreen = red = 1f;
+            draining = greenLerping = drainAfterGreen = false;
             SetVisible(target != null);
             Apply();
         }
@@ -202,13 +215,39 @@ namespace EnemySpace
             draining = true;
         }
 
+        /// <summary>초록의 새 목표. 보간 중이면 지금 그려진 값에서 다시 시작한다(튀지 않는다).</summary>
+        private void SetGreen(float to)
+        {
+            green = to;
+            greenFrom = shownGreen;
+            greenStart = Time.time;
+            greenLength = healthLerpDuration; // 줄 때마다 읽는다 — 플레이 중 조정이 다음 타부터 반영된다
+            greenLerping = true;
+        }
+
         private void Update()
         {
-            if (!draining) return;
+            if (!greenLerping && !draining && !drainAfterGreen) return;
 
-            float t = drainLength > 0f ? Mathf.Clamp01((Time.time - drainStart) / drainLength) : 1f;
-            red = Mathf.Lerp(drainFrom, drainTo, t);
-            if (t >= 1f) draining = false;
+            if (greenLerping)
+            {
+                float g = greenLength > 0f ? Mathf.Clamp01((Time.time - greenStart) / greenLength) : 1f;
+                shownGreen = Mathf.Lerp(greenFrom, green, g);
+                if (g >= 1f) greenLerping = false;
+            }
+
+            if (drainAfterGreen && !greenLerping)
+            {
+                drainAfterGreen = false;
+                BeginDrain(0f);
+            }
+
+            if (draining)
+            {
+                float t = drainLength > 0f ? Mathf.Clamp01((Time.time - drainStart) / drainLength) : 1f;
+                red = Mathf.Lerp(drainFrom, drainTo, t);
+                if (t >= 1f) draining = false;
+            }
 
             Apply();
         }
@@ -226,8 +265,8 @@ namespace EnemySpace
 
         private void Apply()
         {
-            red = Mathf.Max(red, green);
-            SetFill(healthFill, green);
+            red = Mathf.Max(red, shownGreen);
+            SetFill(healthFill, shownGreen);
             SetFill(damageFill, red);
         }
 

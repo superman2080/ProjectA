@@ -40,13 +40,61 @@ MonoBehaviour:
     clip: {fileID: 7400000, guid: 19fbfc8a623ef0d4ea86bf26168eda90, type: 2}
     startOffset: 0
     duration: 0.51796424
-    impactTime: 0.50419176
+    impactTime: 0.46479088
     speed: 1
     extraImpactTimes: []
     beats: 0
     libraryEntryId: 782ccb11cd2f478685223bbf6d3f4b0e
-  playerExchangeClips: []
-  enemyExchangeClips: []
+  playerExchangeClips:
+  - clip: {fileID: 7400000, guid: f4c4aeba5a9234646abf77f21caef4c0, type: 2}
+    startOffset: 0
+    duration: 0.6488951
+    impactTime: 0.2494874
+    speed: 1
+    extraImpactTimes: []
+    beats: 1
+    libraryEntryId: 833ab9a278ab4df3b826be5bd71985d0
+  - clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  - clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  enemyExchangeClips:
+  - clip: {fileID: 7400000, guid: 681b322cea2d3b146bebfcace0bd4fbc, type: 2}
+    startOffset: 0
+    duration: 0.37665617
+    impactTime: 0.08422713
+    speed: 1
+    extraImpactTimes: []
+    beats: 0.75
+    libraryEntryId: 6905cd8d213e43098635eb3ab0e6c525
+  - clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  - clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   exchangeMissSet: {fileID: 0}
   enemyFeint:
     clip: {fileID: 7400000, guid: acfaa3806b1b1d9499e1c233ced07a1f, type: 2}
@@ -67,14 +115,14 @@ MonoBehaviour:
     beats: 0
     libraryEntryId: 
   enemyHit:
-    clip: {fileID: 0}
+    clip: {fileID: 7400000, guid: 681b322cea2d3b146bebfcace0bd4fbc, type: 2}
     startOffset: 0
-    duration: 0
-    impactTime: 0
+    duration: 0.37665617
+    impactTime: 0.08422713
     speed: 1
     extraImpactTimes: []
     beats: 0
-    libraryEntryId: 
+    libraryEntryId: 6905cd8d213e43098635eb3ab0e6c525
   enemyParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -180,3 +228,21 @@ MonoBehaviour:
     sfx: {fileID: 0}
     sfxVolume: 1
     sfxPitch: 1
+  - label: BloodSplash
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 0
+    timing: 4
+    nodeIndex: 0
+    timeOffset: -1.1
+    anchor: 0
+    follow: 0
+    bladeT: 1
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1.15, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 4
+    sfx: {fileID: 8300000, guid: 58a5d36d6b134014ea5623d9802082e2, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1.5

@@ -76,6 +76,8 @@ BattleScene
 | `Countdown Duration` | 재생 전 대기 시간(초). 0이면 즉시 재생 |
 | `Play On Start` | true 설정 시 씬 로드 직후 자동 재생 |
 
+> 관련 노브(`EnemyDirector`): `Min Travel Window`(기본 0.1초) — 촘촘한 채보에서 다음 상대로 가는 이동에 보장하는 최소 시간. 모자라면 직전 결정타의 마무리를 자른다. 0이면 예전처럼 순간이동할 수 있다(docs/ArrivalSnap).
+
 ---
 
 ## 씬 구성 (Build Settings)

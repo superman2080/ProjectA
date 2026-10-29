@@ -44,8 +44,40 @@ MonoBehaviour:
     extraImpactTimes: []
     beats: 0
     libraryEntryId: 0ff0cd178420459ead21d4e677b4f843
-  playerExchangeClips: []
-  enemyExchangeClips: []
+  playerExchangeClips:
+  - clip: {fileID: 7400000, guid: 0e2fcbecedc05a742bfb97b18957bb73, type: 2}
+    startOffset: 0
+    duration: 0.2765859
+    impactTime: 0.2098996
+    speed: 1
+    extraImpactTimes: []
+    beats: 0.5
+    libraryEntryId: 29847c070ee5457e8835969e6e5391a2
+  - clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  enemyExchangeClips:
+  - clip: {fileID: 7400000, guid: ba3055bd5a8c530479a818ac9969242a, type: 2}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0.5
+    libraryEntryId: dee7e41ee5fe41c8b78e66d79f1ae867
+  - clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   exchangeMissSet: {fileID: 0}
   enemyFeint:
     clip: {fileID: 7400000, guid: acfaa3806b1b1d9499e1c233ced07a1f, type: 2}
@@ -58,13 +90,13 @@ MonoBehaviour:
     libraryEntryId: 
   enemyDeath:
     clip: {fileID: 7400000, guid: ba3aea449950e0249b2cf236dd7b7c00, type: 2}
-    startOffset: 0.004224097
-    duration: 0.9957759
-    impactTime: 0.06126527
+    startOffset: 0
+    duration: 0.71713984
+    impactTime: 0.087809995
     speed: 1
     extraImpactTimes: []
     beats: 0
-    libraryEntryId: 
+    libraryEntryId: 34354a28170d4c7d8720e959ac923d1f
   enemyHit:
     clip: {fileID: 7400000, guid: acfaa3806b1b1d9499e1c233ced07a1f, type: 2}
     startOffset: 0
@@ -161,3 +193,21 @@ MonoBehaviour:
     sfx: {fileID: 0}
     sfxVolume: 1
     sfxPitch: 1
+  - label: BloodSplash
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 0
+    timing: 4
+    nodeIndex: 0
+    timeOffset: -0.7
+    anchor: 0
+    follow: 0
+    bladeT: 1
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1.15, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 4
+    sfx: {fileID: 8300000, guid: e4b229d1cd4c5954c982c44b6f42eb27, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2

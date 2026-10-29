@@ -52,6 +52,7 @@ public class PatternEffectWindow : EditorWindow
     [SerializeField] private float nodeInterval = 0.4f;
     [SerializeField] private float exposureDuration = 0.5f;
     [SerializeField] private float goodWindow = 0.1f;
+    [SerializeField] private float previewBpm = 120f; // 합 박 → 배속 환산용(곡을 모르는 창이라 손으로 넣는다)
 
     private float t;
     private bool isPlaying;
@@ -421,6 +422,7 @@ public class PatternEffectWindow : EditorWindow
             nodeInterval = EditorGUILayout.FloatField("노드 간격", nodeInterval, EditorStyles.toolbarTextField, GUILayout.Width(130f));
             exposureDuration = EditorGUILayout.FloatField("노출", exposureDuration, EditorStyles.toolbarTextField, GUILayout.Width(110f));
             goodWindow = EditorGUILayout.FloatField("Good창", goodWindow, EditorStyles.toolbarTextField, GUILayout.Width(120f));
+            previewBpm = Mathf.Max(EditorGUILayout.FloatField("BPM", previewBpm, EditorStyles.toolbarTextField, GUILayout.Width(110f)), 1f);
             EditorGUIUtility.labelWidth = 0f;
         }
     }
@@ -806,8 +808,61 @@ public class PatternEffectWindow : EditorWindow
     /// <summary>플레이어는 원점에서 +Z, 적은 결투 거리 앞에서 마주 본다(트리머·슬라이서와 같은 규약).</summary>
     private void PoseActors()
     {
-        PoseActor(playerInstance, PlayerClip(), Vector3.zero, Quaternion.identity);
-        PoseActor(enemyInstance, EnemyClip(), Vector3.forward * duelDistance, Quaternion.Euler(0f, 180f, 0f));
+        var playerClip = PlayerClip();
+        PoseActorAt(playerInstance, playerClip, HasStarted(playerClip), target.PlayerExchangeClips,
+            Vector3.zero, Quaternion.identity);
+
+        // 적의 결정타는 Attacker.Enemy면 공격, 아니면 처치 확정 뒤의 사망이다(견제는 합에 진다).
+        var enemyClip = EnemyClip();
+        bool enemyStarted = target.Attacker == Attacker.Enemy
+            ? HasStarted(enemyClip)
+            : enemyClip != null && enemyClip.IsUsable && enemyClip == target.EnemyDeath && t >= -goodWindow;
+        PoseActorAt(enemyInstance, enemyClip, enemyStarted, target.EnemyExchangeClips,
+            Vector3.forward * duelDistance, Quaternion.Euler(0f, 180f, 0f));
+    }
+
+    /// <summary>임팩트 정렬로 예약된 결정타가 지금 t에 이미 재생을 시작했는가.</summary>
+    private bool HasStarted(ClipAlignment clip) =>
+        clip != null && clip.IsUsable &&
+        DuetTimeline.ClipTimeOf(clip.StartOffset + clip.ResolvedImpactSpan, clip.Speed, t) >= clip.StartOffset;
+
+    /// <summary>
+    /// 결정타가 아직 시작 안 했으면 지금 t에 재생 중인 합(§6-1)으로 세운다 — 런타임과 같은 규칙:
+    /// 노드 i의 합은 노드 시각에 트림 시작부터 박 배속으로 나가고, 결정타가 시작하면 결정타가 이긴다.
+    /// </summary>
+    private void PoseActorAt(GameObject instance, ClipAlignment decisive, bool decisiveStarted,
+        IReadOnlyList<ClipAlignment> exchanges, Vector3 placement, Quaternion facing)
+    {
+        if (!decisiveStarted && TryExchangeAt(exchanges, out var exchange, out float clipTime))
+        {
+            PoseActor(instance, exchange, clipTime, placement, facing);
+            return;
+        }
+
+        PoseActor(instance, decisive, placement, facing);
+    }
+
+    private bool TryExchangeAt(IReadOnlyList<ClipAlignment> exchanges, out ClipAlignment clip, out float clipTime)
+    {
+        clip = null;
+        clipTime = 0f;
+        if (exchanges == null || target.IsMash) return false;
+
+        float[] nodes = NodeTimes();
+        int count = Mathf.Min(exchanges.Count, nodes.Length - 1);
+        for (int i = count - 1; i >= 0; i--)
+        {
+            var candidate = exchanges[i];
+            if (candidate == null || !candidate.IsUsable || t < nodes[i]) continue;
+
+            float rate = BeatClip.PlaySpeed(candidate.ResolvedDuration / candidate.Speed, candidate.Beats, previewBpm);
+            // 박이 지나도 클립은 트림 뒤로 이어 재생된다(다음 합·결정타가 끊는다).
+            clip = candidate;
+            clipTime = Mathf.Min(candidate.StartOffset + (t - nodes[i]) * candidate.Speed * rate, candidate.Clip.length);
+            return true;
+        }
+
+        return false;
     }
 
     private ClipAlignment PlayerClip() =>
@@ -832,20 +887,27 @@ public class PatternEffectWindow : EditorWindow
     /// </summary>
     private void PoseActor(GameObject instance, ClipAlignment alignment, Vector3 placement, Quaternion facing)
     {
+        float clipTime = 0f;
+        if (alignment != null && alignment.IsUsable)
+        {
+            float impact = alignment.StartOffset + alignment.ResolvedImpactSpan;
+            clipTime = DuetTimeline.ClampToTrim(
+                DuetTimeline.ClipTimeOf(impact, alignment.Speed, t),
+                alignment.StartOffset, alignment.StartOffset + alignment.ResolvedDuration);
+        }
+
+        PoseActor(instance, alignment, clipTime, placement, facing);
+    }
+
+    private void PoseActor(GameObject instance, ClipAlignment alignment, float clipTime, Vector3 placement, Quaternion facing)
+    {
         if (instance == null) return;
 
         var tr = instance.transform;
         tr.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 
         if (alignment != null && alignment.IsUsable)
-        {
-            float impact = alignment.StartOffset + alignment.ResolvedImpactSpan;
-            float clipTime = DuetTimeline.ClampToTrim(
-                DuetTimeline.ClipTimeOf(impact, alignment.Speed, t),
-                alignment.StartOffset, alignment.StartOffset + alignment.ResolvedDuration);
-
             alignment.Clip.SampleAnimation(instance, clipTime);
-        }
 
         Quaternion rootRotation = tr.localRotation;
         tr.SetPositionAndRotation(placement, facing * rootRotation);

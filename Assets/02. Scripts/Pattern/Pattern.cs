@@ -303,7 +303,7 @@ namespace PatternSpace
         /// 플레이어의 클립 시퀀스가 <b>임팩트보다 얼마나 먼저 시작하는가</b>(저작 초).
         /// <c>CharacterActionPlayer</c>의 <c>pendingScheduleStart</c>를 역산하는 것과 같은 값이다.
         ///
-        /// <para><b>결투 도착 마감이 이 값을 읽어야 한다.</b> <c>EnemyDirector</c>는 원래 <b>적 클립</b>으로만
+        /// <para>⚠ <b>정지 예산 F를 모른다 — 도착 마감에는 <c>CharacterActionPlayer.ResolveFinalStart</c>를 쓴다</b>(docs/ArrivalSnap B). 이 값은 액션 플레이어가 없을 때의 폴백이다. 예전 근거: <c>EnemyDirector</c>는 원래 <b>적 클립</b>으로만
         /// 마감을 잡는데, <c>Attacker.Player</c> 패턴에는 그 클립이 없어 마감이 임팩트 그 자체가 된다 —
         /// 그러면 플레이어가 <b>자기 와인드업이 도는 내내 미끄러진다</b>(애니메이션 도중 다음 적에게 접근).
         /// 커브를 든 패턴만 우연히 멀쩡했던 것은 <c>BuildDuelPlan</c>이 <c>DuelCurveStartTime</c>으로

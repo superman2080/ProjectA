@@ -188,6 +188,12 @@ namespace EnemySpace
                  "⚠ 상수여야 한다 — 창의 비율로 만들면 창이 길수록 느려지는 문제가 되돌아온다.")]
         [SerializeField] private float playerArriveSlack = 0.15f;
 
+        [Tooltip("다음 상대에게 가는 이동에 보장하는 최소 시간(초).\n" +
+                 "직전 결정타의 정착이 '도착 마감 − 이 값'보다 늦으면 마무리(트림 꼬리·거리 커브 꼬리)를 자르고 떠난다 —\n" +
+                 "안 그러면 이동이 한 프레임 순간이동으로 접힌다. 단 직전 결정타의 임팩트 + 히트스톱 전에는 자르지 않는다.\n" +
+                 "0이면 예전 동작(정착까지 기다린다).")]
+        [SerializeField] private float minTravelWindow = 0.1f;
+
         [Tooltip("Attacker.Enemy 패턴의 결말에서 뒤로 물러나는 거리(m). 물러난 그 자리에 선다.\n" +
                  "⚠ Attacker.Player 실패는 언제나 제자리 패링이라 이 값을 쓰지 않는다.")]
         [SerializeField] private float failRetreatDistance = 1.5f;
@@ -290,9 +296,16 @@ namespace EnemySpace
             ///
             /// <para><b>예전에 이 값이 폐기된 이유는 사라졌다</b>(<c>docs/FailConverge</c>) — 당시엔 계획 시점에
             /// 플레이어 스윙 시작을 몰라 출발을 늦추면 대시가 자기 스윙 한복판으로 들어갔다. 지금은
-            /// <c>Pattern.PlayerSwingLead</c>가 그 시각을 주므로 도착 마감이 스윙 시작으로 좁혀져 있다.</para>
+            /// <c>CharacterActionPlayer.ResolveFinalStart</c>가 그 시각(정지 예산 포함)을 주므로 도착 마감이 스윙 시작으로 좁혀져 있다.</para>
             /// </summary>
             public readonly float PlayerDepartTime;
+
+            /// <summary>
+            /// 출발의 <b>상한</b> = <c>PlayerArriveTime − minTravelWindow</c>(직전 결정타의 임팩트 + 히트스톱보다는 늦게).
+            /// 정착은 히트스톱이 뒤로 밀 수 있어 받는 쪽이 매 프레임 다시 읽는데, 그 값이 이것보다 늦으면
+            /// <b>마무리를 자르고 여기서 떠난다</b> — 안 그러면 이동 창이 0으로 접혀 한 프레임에 순간이동한다(docs/ArrivalSnap A).
+            /// </summary>
+            public readonly float PlayerLatestDepartTime;
 
             /// <summary>플레이어 → 적 방향의 단위벡터(평면). 거리 커브가 이 축 위에서 플레이어를 민다.</summary>
             public readonly Vector3 Axis;
@@ -304,13 +317,15 @@ namespace EnemySpace
             public readonly Pattern Template;
 
             public DuelPlan(Vector3 player, Vector3 enemy, float arriveTime, float playerArriveTime,
-                            float playerDepartTime, Vector3 axis, float impactTime, Pattern template)
+                            float playerDepartTime, float playerLatestDepartTime, Vector3 axis, float impactTime,
+                            Pattern template)
             {
                 PlayerPosition = player;
                 EnemyPosition = enemy;
                 ArriveTime = arriveTime;
                 PlayerArriveTime = playerArriveTime;
                 PlayerDepartTime = playerDepartTime;
+                PlayerLatestDepartTime = playerLatestDepartTime;
                 Axis = axis;
                 ImpactTime = impactTime;
                 Template = template;
@@ -509,8 +524,64 @@ namespace EnemySpace
             RaiseHealth(EnemyHealthChange.Set);
         }
 
-        private void RaiseHealth(EnemyHealthChange reason) =>
-            OnHealthChanged?.Invoke(new EnemyHealthInfo(owed, healthMax, reason));
+        // 체력 표시 큐(docs/DeferredHealthBar). 논리 체력(owed)은 판정 순간에 깎이지만 바에는 그 박의 동작이 끝날 때 보인다.
+        // 보일 시각은 직전 항목보다 이르지 않다 — Set·Carry가 미룬 Hit을 앞지르지 않는다(FIFO).
+        private readonly Queue<(float showAt, EnemyHealthInfo info)> healthDisplayQueue = new Queue<(float, EnemyHealthInfo)>();
+        private float lastHealthShowAt = float.NegativeInfinity;
+
+        private void RaiseHealth(EnemyHealthChange reason) => RaiseHealth(reason, Time.time);
+
+        private void RaiseHealth(EnemyHealthChange reason, float showAt)
+        {
+            lastHealthShowAt = Mathf.Max(showAt, lastHealthShowAt);
+            healthDisplayQueue.Enqueue((lastHealthShowAt, new EnemyHealthInfo(owed, healthMax, reason)));
+            TickHealthDisplay();
+        }
+
+        /// <summary>때가 된 표시를 낸다. 같은 프레임에 몰린 연속 Hit은 마지막(누적) 하나만 낸다.</summary>
+        private void TickHealthDisplay()
+        {
+            while (healthDisplayQueue.Count > 0 && healthDisplayQueue.Peek().showAt <= Time.time)
+            {
+                var info = healthDisplayQueue.Dequeue().info;
+                if (info.Reason == EnemyHealthChange.Hit && healthDisplayQueue.Count > 0
+                    && healthDisplayQueue.Peek().showAt <= Time.time
+                    && healthDisplayQueue.Peek().info.Reason == EnemyHealthChange.Hit)
+                    continue;
+
+                OnHealthChanged?.Invoke(info);
+            }
+        }
+
+        /// <summary>
+        /// 이 노드의 피해가 바에 보일 시각(Plan D-4) — 합 노드는 플레이어 합 원소의 박 길이 뒤(임팩트 상한),
+        /// 합 원소가 비었거나 마지막 노드면 임팩트.
+        /// </summary>
+        private float HitShowTime(NodeJudgedInfo info)
+        {
+            var head = HeadReservation();
+            float impact = head != null ? head.impactTime : Time.time;
+
+            var clips = info.Template.PlayerExchangeClips;
+            if (info.NodePosition >= info.NodeCount - 1 || clips == null || info.NodePosition >= clips.Count)
+                return impact;
+
+            var clip = clips[info.NodePosition];
+            if (clip == null || !clip.IsUsable) return impact;
+
+            float speed = clip.Speed * BeatClip.PlaySpeed(ClipSequence.AuthoredDuration(clip), clip.Beats, SongBpm);
+            float length = speed > 0f ? clip.ResolvedDuration / speed : 0f;
+            float end = Time.time + length;
+
+            // 결정타가 그보다 먼저 시작하면 합은 끝까지 안 나온다(끊긴다) — 그 박의 끝은 화면에 오지 않으므로
+            // 결정타 임팩트에 합쳐 한 번에 보인다(QA BUG-2, Pattern(7, 4, 1)).
+            float finalStart = head != null && playerActionPlayer != null
+                ? playerActionPlayer.ResolveFinalStart(head.template, head.impactTime, head.firstNodeTime)
+                : float.NaN;
+            if (!float.IsNaN(finalStart) && end > finalStart) return impact;
+
+            return Mathf.Min(end, impact);
+        }
 
         /// <summary>
         /// 지금 교전 중인 상대. 없으면 null.
@@ -1494,7 +1565,7 @@ namespace EnemySpace
         /// <c>EnemyView.EarliestArrival</c>이 막는다(빨리 가서 서고 플레이어를 바라본다).</para>
         /// </summary>
         private DuelPlan BuildDuelPlan(EnemyView opponent, Pattern template, float arriveTime, float playerArriveTime,
-                                       float departTime, float impactTime)
+                                       float departTime, float impactTime, float firstNodeTime)
         {
             Vector3 player = PlayerPosition;
 
@@ -1508,15 +1579,25 @@ namespace EnemySpace
             float distance = DuelDistanceOf(template, baseRelTime);
 
             // 커브가 열리기 전에 도착을 끝낸다. 앞당기는 것은 언제나 안전하다(EarliestArrival과 같은 규율).
+            // ⚠ 커브 키가 실제로 오는 시각은 impact + rel이 아니다 — 정지 예산 F만큼 이르다(결정타 이전 시계의 정의).
             if (template != null && template.HasDuelDistanceCurve)
-                playerArriveTime = Mathf.Min(playerArriveTime, impactTime + baseRelTime);
+            {
+                float curveOpen = playerActionPlayer != null
+                    ? playerActionPlayer.CurveRelToWorld(template, impactTime, firstNodeTime, baseRelTime)
+                    : impactTime + baseRelTime;
+                playerArriveTime = Mathf.Min(playerArriveTime, curveOpen);
+            }
+
+            // 마감이 당겨졌으면 출발 상한도 같이 당긴다 — 먼저 잰 출발로는 창이 음수가 될 수 있다.
+            departTime = Mathf.Min(departTime, ResolveDepart(playerArriveTime));
 
             // 상대가 없으면(디버그 경로) 플레이어는 제자리, 적 자리만 앞에 잡아 준다.
             if (opponent == null)
             {
                 duelAxisOwner = null;
+                float idleArrive = ResolvePlayerArrival(playerArriveTime, 0f, departTime);
                 return new DuelPlan(player, player + Vector3.forward * distance, arriveTime,
-                                    ResolvePlayerArrival(playerArriveTime, 0f, departTime), departTime,
+                                    idleArrive, departTime, LatestDepart(idleArrive),
                                     Vector3.forward, impactTime, template);
             }
 
@@ -1542,10 +1623,33 @@ namespace EnemySpace
             // CharacterActionPlayer(convergeUntil)가 같은 값을 읽으므로 둘이 어긋날 수가 없다.
             float travel = Vector3.ProjectOnPlane(playerTarget - player, Vector3.up).magnitude;
 
+            float arrive = ResolvePlayerArrival(playerArriveTime, travel, departTime);
             return new DuelPlan(playerTarget, playerTarget + dir * distance, arriveTime,
-                                ResolvePlayerArrival(playerArriveTime, travel, departTime), departTime,
+                                arrive, departTime, LatestDepart(arrive),
                                 dir, impactTime, template);
         }
+
+        /// <summary>
+        /// 출발의 상한(<see cref="DuelPlan.PlayerLatestDepartTime"/>). 마감 − <see cref="minTravelWindow"/>이되
+        /// 직전 결정타의 임팩트 + 히트스톱(<c>EarliestCutTime</c>)보다 이르지 않다 — 그 전에 끊으면 칼이 안 지나갔는데
+        /// 몸이 갈라진다. 그 바닥이 마감 가까이 오면 창이 0.1초보다 짧아지는 것을 감수한다.
+        /// </summary>
+        private float LatestDepart(float deadline)
+        {
+            // 한 프레임을 더 뺀다 — 출발은 상한 '다음' 프레임에 일어나므로 안 빼면 창이 한 프레임씩 모자란다(QA BUG-3).
+            float window = Mathf.Max(minTravelWindow, 0f);
+            float latest = deadline - (window > 0f ? window + Time.deltaTime : 0f);
+            if (playerActionPlayer != null) latest = Mathf.Max(latest, playerActionPlayer.EarliestCutTime);
+            return Mathf.Clamp(latest, Time.time, Mathf.Max(deadline, Time.time));
+        }
+
+        /// <summary>
+        /// 디렉터가 계획에 쓰는 출발 시각 = 직전 액션 정착, 단 <see cref="LatestDepart"/>를 넘지 않는다.
+        /// <c>minTravelWindow</c>가 0이면 예전 식(<c>clamp(정착, 지금, 마감)</c>)과 같다.
+        /// </summary>
+        private float ResolveDepart(float deadline) => playerActionPlayer != null
+            ? Mathf.Clamp(playerActionPlayer.ActionSettleTime, Time.time, LatestDepart(deadline))
+            : Time.time;
 
         /// <summary>
         /// 플레이어가 <b>실제로 도착할 수 있는 가장 이른 시각</b>. <c>EnemyView.EarliestArrival</c>의 플레이어 판이다.
@@ -1700,16 +1804,19 @@ namespace EnemySpace
             //
             // 바닥은 firstNodeTime이다 — CharacterActionPlayer.pendingScheduleStart와 같은 바닥이며,
             // 그래야 긴 클립이 '패턴이 시작하기도 전에 도착'이라는 불가능한 마감을 요구하지 않는다.
+            //
+            // ⚠ 결정타 시작은 CharacterActionPlayer가 잰다(정지 예산 F 포함) — 여기서 F를 빼고 재면 결정타가 F만큼
+            // 먼저 시작해 미끄러지며 휘두르다가 도착 순간 튄다(docs/ArrivalSnap B).
             if (r.template != null)
-                arriveTime = Mathf.Min(arriveTime,
-                                       Mathf.Max(r.impactTime - r.template.PlayerSwingLead, r.firstNodeTime));
+            {
+                float finalStart = playerActionPlayer != null
+                    ? playerActionPlayer.ResolveFinalStart(r.template, r.impactTime, r.firstNodeTime)
+                    : Mathf.Max(r.impactTime - r.template.PlayerSwingLead, r.firstNodeTime);
+                if (!float.IsNaN(finalStart)) arriveTime = Mathf.Min(arriveTime, finalStart);
+            }
 
-            // 출발은 직전 애니메이션이 완전히 마무리된 뒤다 — 그 전에 움직이면 휘두르는 채로 미끄러진다.
-            // ⚠ 도착 마감은 못 넘긴다(칼이 맞는 시각이 우선). 여유가 없으면 departTime == arriveTime이 되어
-            // 이동 창이 0이 된다. 그 창은 다음 상대 후보가 기다릴 거리를 정한다(AssignStandby).
-            float departTime = playerActionPlayer != null
-                ? Mathf.Clamp(playerActionPlayer.ActionSettleTime, Time.time, arriveTime)
-                : Time.time;
+            // 출발 시각은 BuildDuelPlan이 최종 도착 마감을 정한 뒤에 잰다(ResolveDepart).
+            float departTime = ResolveDepart(arriveTime);
 
             // 상대가 남아 있다 = 직전 교전이 처치로 끝나지 않았다 = 같은 적에게 다시 다가간다.
             // 이 경로만 거리가 창에 안 맞춰지므로 여기서만 이동 시간을 줄인다.
@@ -1734,14 +1841,14 @@ namespace EnemySpace
 
             var plan = BuildDuelPlan(opponent, r.template, arriveTime,
                                      ResolvePlayerArriveTime(arriveTime, departTime, reapproach),
-                                     departTime, r.impactTime);
+                                     departTime, r.impactTime, r.firstNodeTime);
             lastPlan = plan;
             OnDuelScheduled?.Invoke(plan);
 
             AssignEngageFormation(r, plan);
 
             // 교전이 다 찬 뒤에 고른다 — 먼저 고르면 다수 교전의 나머지 인원으로 뽑혀 나간다.
-            AssignStandby(r, plan, arriveTime - departTime);
+            AssignStandby(r, plan, arriveTime - plan.PlayerDepartTime);
 
             if (r.cue.projectile != null && projectileDirector != null)
             {
@@ -1972,7 +2079,7 @@ namespace EnemySpace
         /// </summary>
         private void HandleMashHit(MashHitInfo info)
         {
-            if (info.Scored) SpendHealth(info.Template);
+            if (info.Scored) SpendHealth(info.Template, Time.time); // 연타는 타격마다 적이 즉시 젖혀진다 — 바도 즉시
 
             if (currentOpponent == null || info.Template == null) return;
 
@@ -1989,14 +2096,15 @@ namespace EnemySpace
         /// <summary>노드 하나가 Good/Perfect면 체력을 1 깎는다. 방어 패턴은 체력과 무관하다.</summary>
         private void HandleNodeJudged(NodeJudgedInfo info)
         {
-            if (info.IsHit) SpendHealth(info.Template);
+            if (info.IsHit && info.Template != null) SpendHealth(info.Template, HitShowTime(info));
         }
 
         /// <summary>
         /// 한 타를 갚는다. 지금 판정 대상 예약의 패턴과 같을 때만 — 다른 패턴의 판정이 새어 들어오면 안 된다
         /// (템플릿은 페이로드에서 온다, §11-1의 부류). 체력은 0에서 멈춘다(초과 타격은 버린다).
+        /// 논리 체력은 지금 줄고, 바에는 <paramref name="showAt"/>에 보인다(docs/DeferredHealthBar).
         /// </summary>
-        private void SpendHealth(Pattern template)
+        private void SpendHealth(Pattern template, float showAt)
         {
             if (!healthTracked || owed <= 0 || template == null) return;
             if (AttackerOf(template) != Attacker.Player) return;
@@ -2005,7 +2113,7 @@ namespace EnemySpace
             if (head == null || head.template != template) return;
 
             owed--;
-            RaiseHealth(EnemyHealthChange.Hit);
+            RaiseHealth(EnemyHealthChange.Hit, showAt);
         }
 
         /// <summary>재생 중인 곡의 템포. 견제의 박 → 배속 환산에 쓴다(합은 신호가 직접 싣는다).</summary>
@@ -2473,6 +2581,10 @@ namespace EnemySpace
             healthTracked = false;
             carrying = false;
             pendingHealthSet = null;
+
+            // 남은 표시가 곡 뒤에 새어 나오면 안 된다 — 버리고 즉시 낸다(Plan D-5).
+            healthDisplayQueue.Clear();
+            lastHealthShowAt = float.NegativeInfinity;
             RaiseHealth(EnemyHealthChange.Cleared);
         }
 
@@ -2558,6 +2670,7 @@ namespace EnemySpace
         void Update()
         {
             TickHealthSet();
+            TickHealthDisplay();
             RecycleDissolved();
             RecycleDebris();
             RecycleCorpses();
