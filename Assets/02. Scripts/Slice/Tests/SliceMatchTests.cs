@@ -93,4 +93,41 @@ public class SliceMatchTests
 
         Assert.AreEqual(0, SliceMatch.Pick(want, candidates, Weight));
     }
+
+    /// <summary>한 장끼리는 기존 점수와 같아야 한다 — 패턴 매칭이 ScoreSet으로 옮겨와도 회귀가 없다는 보장.</summary>
+    [Test]
+    public void SetOfOneEqualsSingleScore()
+    {
+        var a = Plane(new Vector3(0.3f, 1f, 0.1f), -1.1f);
+        var b = Plane(new Vector3(1f, 0.2f, 0f), -0.4f);
+
+        Assert.AreEqual(SliceMatch.Score(a, b, Weight),
+                        SliceMatch.ScoreSet(new[] { a }, new[] { b }, Weight), 1e-4f);
+    }
+
+    [Test]
+    public void SetCountMismatchAddsPenalty()
+    {
+        var p = Plane(Vector3.up, -1f);
+        var q = Plane(Vector3.right, 0f);
+
+        Assert.AreEqual(0f, SliceMatch.ScoreSet(new[] { p, q }, new[] { q, p }, Weight), 1e-4f);
+        Assert.AreEqual(SliceMatch.DefaultCountPenalty,
+                        SliceMatch.ScoreSet(new[] { p }, new[] { p, q }, Weight), 1e-4f);
+    }
+
+    [Test]
+    public void SetIgnoresNormalSign()
+    {
+        var a = Plane(Vector3.up, -1.2f);
+        var b = Plane(Vector3.down, 1.2f);
+
+        Assert.AreEqual(0f, SliceMatch.ScoreSet(new[] { a }, new[] { b }, Weight), 1e-4f);
+    }
+
+    [Test]
+    public void EmptySetScoresMax()
+    {
+        Assert.AreEqual(float.MaxValue, SliceMatch.ScoreSet(new SlicePlane[0], new[] { Plane(Vector3.up, 0f) }, Weight));
+    }
 }

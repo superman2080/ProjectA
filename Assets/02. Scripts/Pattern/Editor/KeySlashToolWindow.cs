@@ -1,0 +1,810 @@
+using System.Collections.Generic;
+using System.Linq;
+using EnemySpace;
+using PatternSpace;
+using SliceSpace;
+using SliceSpace.EditorTools;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// <c>Tools/Key Slash Tool</c> — 키 1~9의 베기를 배정한다(docs/KeySlashTool). 인스펙터를 열지 않는다.
+///
+/// <para>변주 하나 = <b>플레이어 클립 + 그에 대응하는 적 클립</b>. 플레이어 판정 임팩트(마지막 베기)와 적 임팩트(맞는 프레임)가
+/// 같은 순간이다. 앞선 칼질은 <c>+ 임팩트 추가</c>로 찍고, <b>임팩트마다 절단면 하나</b>가 생긴다.</para>
+///
+/// <para>마크 편집은 <c>적용</c> 전까지 에셋을 안 건드린다 — <c>취소</c>하면 아무것도 남지 않는다.</para>
+/// </summary>
+public class KeySlashToolWindow : EditorWindow
+{
+    private const string DefaultSetPath = "Assets/04. Datas/KeySlash/KeySlashSet.asset";
+    private const string DefaultPlayerPath = "Assets/03. Prefabs/Char_School_Katana_FullBody-Magica cloth2.prefab";
+    private const string PlayerRigKey = "KeySlashTool.PlayerRig";
+    private const float PreviewHeight = 300f;
+    private const float ReuseThreshold = 15f;     // Mesh Slice Baker 감사 탭과 같은 기본값
+    private const float PositionWeight = 60f;
+
+    /// <summary>키패드 자리 = 칼이 끝나는 방향(Guide_KeySlashSet.md).</summary>
+    private static readonly string[] Directions =
+    {
+        "우상 → 좌하", "위 → 아래", "좌상 → 우하",
+        "오른쪽 → 왼쪽", "찌르기", "왼쪽 → 오른쪽",
+        "우하 → 좌상", "아래 → 위", "좌하 → 우상",
+    };
+
+    private KeySlashSet set;
+    private GameObject playerRig;
+    private float duelDistance = 1f;
+
+    // 기준 BPM — 라이브러리 탐색(FindAssets)은 한 번에 수십 ms라 OnGUI(프레임당 여러 번)에서 부르면 창이 끊긴다. 열 때 한 번 읽는다.
+    private float referenceBpm = 120f;
+    private bool duelFromScene;
+    private List<EnemyDefinition> definitions = new List<EnemyDefinition>();
+    private readonly HashSet<EnemyDefinition> excluded = new HashSet<EnemyDefinition>();
+    private Vector2 scroll;
+
+    // ── 마크 편집 세션(적용 전까지 에셋과 분리) ──
+    private int editKey = -1;
+    private int editIndex = -1;            // -1 = 새 변주(리스트 끝에 추가)
+    private bool scrubEnemy;               // 스크러버가 적 클립 시간축을 움직이는가
+    private AnimationClip pClip, eClip;
+    private float pStart, pEnd, pImpact, pSpeed = 1f, beats = KeySlashPlayback.DefaultBeats;
+    private float eStart, eEnd, eImpact, eSpeed = 1f;
+    private readonly List<float> extras = new List<float>();
+
+    // 검 경로 분석(docs/SlashPathAnalyzer) — 자동 임팩트 결과 한 줄과, 이 키 라벨이 붙은 후보 클립(FindAssets가 느려 키가 바뀔 때만 다시 찾는다).
+    private string autoImpactMessage;
+    private List<AnimationClip> candidates;
+    private int candidatesKey = -1;
+
+    // 절단 미리보기(유도 결과). 마크가 바뀌면 지운다.
+    private SlicePlane[] previewCanonical;
+    private float[] previewCutTimes;
+    private readonly List<string> cutMessages = new List<string>();
+    private readonly Dictionary<EnemyDefinition, int> pieceCounts = new Dictionary<EnemyDefinition, int>();
+
+    private readonly ClipMarkPreview preview = new ClipMarkPreview();
+    private readonly ClipMarkPreview.Actor[] actors = new ClipMarkPreview.Actor[2];
+
+    [MenuItem("Tools/Key Slash Tool")]
+    private static void Open() => GetWindow<KeySlashToolWindow>("Key Slash Tool");
+
+    private void OnEnable()
+    {
+        if (set == null)
+        {
+            set = AssetDatabase.LoadAssetAtPath<KeySlashSet>(DefaultSetPath);
+            if (set == null)
+            {
+                string guid = AssetDatabase.FindAssets("t:KeySlashSet").FirstOrDefault();
+                if (guid != null) set = AssetDatabase.LoadAssetAtPath<KeySlashSet>(AssetDatabase.GUIDToAssetPath(guid));
+            }
+        }
+
+        string rigPath = EditorPrefs.GetString(PlayerRigKey, DefaultPlayerPath);
+        playerRig = AssetDatabase.LoadAssetAtPath<GameObject>(rigPath);
+
+        definitions = AssetDatabase.FindAssets("t:EnemyDefinition")
+            .Select(g => AssetDatabase.LoadAssetAtPath<EnemyDefinition>(AssetDatabase.GUIDToAssetPath(g)))
+            .Where(d => d != null && d.Prefab != null)
+            .ToList();
+
+        var library = BeatClipAssign.FindLibrary();
+        if (library != null && library.ReferenceBpm > 0f) referenceBpm = library.ReferenceBpm;
+
+        PullDuelDistance();
+        EditorApplication.update += TickPreview;
+    }
+
+    private void OnDisable()
+    {
+        EditorApplication.update -= TickPreview;
+        preview.Dispose();
+    }
+
+    private void PullDuelDistance()
+    {
+        var director = Object.FindObjectOfType<EnemyDirector>();
+        duelFromScene = director != null;
+        if (director != null) duelDistance = director.DuelBaseDistance();
+    }
+
+    private EnemyDefinition PreviewEnemy => definitions.FirstOrDefault(d => !excluded.Contains(d));
+
+    // ─────────────────────────── 그리기 ───────────────────────────
+
+    private void OnGUI()
+    {
+        DrawHeader();
+        if (set == null) return;
+
+        scroll = EditorGUILayout.BeginScrollView(scroll);
+        DrawEditor();
+        DrawKeyList();
+        EditorGUILayout.EndScrollView();
+    }
+
+    private void DrawHeader()
+    {
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            set = (KeySlashSet)EditorGUILayout.ObjectField("Key Slash Set", set, typeof(KeySlashSet), false);
+            if (set == null && GUILayout.Button("새로 만들기", GUILayout.Width(80f))) set = CreateSet();
+        }
+
+        EditorGUI.BeginChangeCheck();
+        playerRig = (GameObject)EditorGUILayout.ObjectField("플레이어 리그", playerRig, typeof(GameObject), false);
+        if (EditorGUI.EndChangeCheck())
+            EditorPrefs.SetString(PlayerRigKey, playerRig != null ? AssetDatabase.GetAssetPath(playerRig) : string.Empty);
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            using (new EditorGUI.DisabledScope(duelFromScene))
+                duelDistance = Mathf.Max(EditorGUILayout.FloatField("결투 거리(m)", duelDistance), 0.1f);
+            if (GUILayout.Button(duelFromScene ? "씬 값" : "씬에서 읽기", GUILayout.Width(80f))) PullDuelDistance();
+        }
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            EditorGUILayout.PrefixLabel("굽을 적 정의");
+            using (new EditorGUILayout.VerticalScope())
+            {
+                if (definitions.Count == 0) EditorGUILayout.LabelField("프리팹이 있는 EnemyDefinition이 없습니다.");
+                foreach (var d in definitions)
+                {
+                    bool on = EditorGUILayout.ToggleLeft(d.name, !excluded.Contains(d));
+                    if (on) excluded.Remove(d); else excluded.Add(d);
+                }
+            }
+        }
+
+        EditorGUILayout.Space();
+    }
+
+    private void DrawKeyList()
+    {
+        EditorGUILayout.LabelField("키 배정", EditorStyles.boldLabel);
+
+        for (int key = 0; key < KeySlashSet.KeyCount; key++)
+        {
+            var variants = set.EditorVariants(key);
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField($"키 {key + 1}", EditorStyles.boldLabel, GUILayout.Width(50f));
+                    EditorGUILayout.LabelField(Directions[key]);
+
+                    if (variants.Count == 0)
+                    {
+                        if (GUILayout.Button("배정", GUILayout.Width(150f))) BeginEdit(key, -1);
+                    }
+                    else if (GUILayout.Button("+ 애니메이션 추가", GUILayout.Width(150f))) BeginEdit(key, -1);
+                }
+
+                for (int i = 0; i < variants.Count; i++)
+                {
+                    var v = variants[i];
+                    bool editing = editKey == key && editIndex == i;
+
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        GUILayout.Space(56f);
+                        EditorGUILayout.LabelField(editing ? $"#{i}  (편집 중)" : $"#{i}  {Summary(v)}");
+
+                        if (GUILayout.Button("편집", GUILayout.Width(60f))) BeginEdit(key, i);
+                        if (GUILayout.Button("해제", GUILayout.Width(60f)))
+                        {
+                            RemoveVariant(key, i);
+                            GUIUtility.ExitGUI();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static string Summary(KeySlashSet.Variant v)
+    {
+        var c = v.clip;
+        string player = c?.Clip != null
+            ? $"{c.Clip.name}  S {c.StartOffset:0.000} I {c.ImpactTime:0.000} E {c.StartOffset + c.ResolvedDuration:0.000} x{c.RawSpeed:0.##} · {(c.Beats > 0f ? c.Beats : KeySlashPlayback.DefaultBeats):0.##}박"
+            : "(클립 없음)";
+        string enemy = v.HasEnemyClip ? v.enemyClip.Clip.name : "적 클립 없음";
+        int extra = c != null ? MeshSliceBakerWindow.CutTimes(c).Count - 1 : 0;
+        string cuts = v.HasBladePlanes
+            ? $"절단 {string.Join("/", (v.definitionCuts ?? new List<KeySlashSet.DefinitionCut>()).Where(d => d?.definition != null).Select(d => $"{d.definition.name} {d.planes?.Length ?? 0}면"))}"
+            : "절단 미굽힘";
+        return $"{player}  ↔  {enemy}   임팩트 1+{Mathf.Max(extra, 0)}   {cuts}";
+    }
+
+    // ─────────────────────────── 마크 편집 ───────────────────────────
+
+    private void BeginEdit(int key, int index)
+    {
+        editKey = key;
+        editIndex = index;
+        scrubEnemy = false;
+        extras.Clear();
+        ClearCutPreview();
+        autoImpactMessage = null;
+
+        var v = index >= 0 ? set.EditorVariants(key)[index] : null;
+        if (v != null && v.clip != null)
+        {
+            var c = v.clip;
+            pClip = c.Clip;
+            pStart = c.StartOffset;
+            pEnd = c.StartOffset + c.ResolvedDuration;
+            pImpact = c.ImpactTime;
+            pSpeed = c.RawSpeed > 0f ? c.RawSpeed : 1f;
+            beats = c.Beats > 0f ? c.Beats : KeySlashPlayback.DefaultBeats;
+            extras.AddRange(c.EditorExtraImpactTimes);
+        }
+        else
+        {
+            pClip = null; pStart = pEnd = pImpact = 0f; pSpeed = 1f; beats = KeySlashPlayback.DefaultBeats;
+        }
+
+        if (v != null && v.enemyClip != null && v.enemyClip.Clip != null)
+        {
+            var e = v.enemyClip;
+            eClip = e.Clip;
+            eStart = e.StartOffset;
+            eEnd = e.StartOffset + e.ResolvedDuration;
+            eImpact = e.ImpactTime;
+            eSpeed = e.RawSpeed > 0f ? e.RawSpeed : 1f;
+        }
+        else
+        {
+            eClip = null; eStart = eEnd = eImpact = 0f; eSpeed = 1f;
+        }
+
+        preview.Scrub = pImpact > 0f ? pImpact : pStart;
+        preview.Playing = false;
+    }
+
+    private void CloseEdit()
+    {
+        editKey = -1;
+        editIndex = -1;
+        ClearCutPreview();
+    }
+
+    private void ClearCutPreview()
+    {
+        previewCanonical = null;
+        previewCutTimes = null;
+        cutMessages.Clear();
+        pieceCounts.Clear();
+    }
+
+    private void DrawEditor()
+    {
+        if (editKey < 0) return;
+
+        using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                string what = editIndex >= 0 ? $"변주 #{editIndex}" : $"변주 #{set.EditorVariants(editKey).Count} (새로 추가)";
+                EditorGUILayout.LabelField($"마크 편집 — 키 {editKey + 1} ({Directions[editKey]}) · {what}", EditorStyles.boldLabel);
+                if (GUILayout.Button("취소", GUILayout.Width(60f))) { CloseEdit(); return; }
+            }
+
+            EditorGUI.BeginChangeCheck();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                var newP = (AnimationClip)EditorGUILayout.ObjectField("플레이어 클립", pClip, typeof(AnimationClip), false);
+                if (newP != pClip) SetPlayerClip(newP);
+            }
+            DrawCandidates();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                var newE = (AnimationClip)EditorGUILayout.ObjectField("적 클립", eClip, typeof(AnimationClip), false);
+                if (newE != eClip) { eClip = newE; FillDefaults(eClip, out eStart, out eEnd, out eImpact, out eSpeed); }
+            }
+            if (EditorGUI.EndChangeCheck()) ClearCutPreview();
+
+            if (pClip == null)
+            {
+                EditorGUILayout.HelpBox("플레이어 클립을 지정하세요.", MessageType.Info);
+                return;
+            }
+
+            DrawPreviewAndScrubber();
+
+            EditorGUI.BeginChangeCheck();
+            if (scrubEnemy) DrawEnemyMarks(); else DrawPlayerMarks();
+            if (EditorGUI.EndChangeCheck()) ClearCutPreview();
+
+            DrawValidation();
+            DrawCutSection();
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(pEnd <= pStart))
+                {
+                    if (GUILayout.Button("적용", GUILayout.Height(26f))) { Apply(bake: false); GUIUtility.ExitGUI(); }
+
+                    using (new EditorGUI.DisabledScope(!CanBake(out _)))
+                        if (GUILayout.Button("적용 + 굽기", GUILayout.Height(26f))) { Apply(bake: true); GUIUtility.ExitGUI(); }
+                }
+
+                if (GUILayout.Button("취소", GUILayout.Width(80f), GUILayout.Height(26f))) CloseEdit();
+            }
+
+            if (!CanBake(out string why)) EditorGUILayout.LabelField($"굽기 불가: {why}", EditorStyles.miniLabel);
+        }
+
+        EditorGUILayout.Space();
+    }
+
+    private void SetPlayerClip(AnimationClip clip)
+    {
+        pClip = clip;
+        FillDefaults(pClip, out pStart, out pEnd, out pImpact, out pSpeed);
+        extras.Clear();
+        autoImpactMessage = null;
+    }
+
+    /// <summary>
+    /// 이 키 방향으로 분석된 클립(라벨 <c>SlashKey{N}</c>) 중에서 고른다 — 클립 칸에 꽂을 뿐 배정·저장은 <c>적용</c>이 한다.
+    /// 라벨은 <c>Tools/Slash Path Tool</c>의 분석이나 여기 <c>자동 임팩트</c>가 단다.
+    /// </summary>
+    private void DrawCandidates()
+    {
+        if (candidates == null || candidatesKey != editKey)
+        {
+            candidates = SlashPathAnalyzer.Candidates(editKey + 1);
+            candidatesKey = editKey;
+        }
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            if (candidates.Count == 0)
+                EditorGUILayout.LabelField($"후보 (키 {editKey + 1})", "없음 — Tools/Slash Path Tool로 폴더를 분석하세요.", EditorStyles.miniLabel);
+            else
+            {
+                var names = new string[candidates.Count + 1];
+                names[0] = $"고르기… ({candidates.Count}개)";
+                for (int i = 0; i < candidates.Count; i++)
+                    names[i + 1] = candidates[i].name + (SlashPathAnalyzer.IsMultiLabeled(candidates[i]) ? " (다단)" : string.Empty);
+
+                int pick = EditorGUILayout.Popup($"후보 (키 {editKey + 1})", 0, names);
+                if (pick > 0 && candidates[pick - 1] != pClip)
+                {
+                    SetPlayerClip(candidates[pick - 1]);
+                    ClearCutPreview();
+                }
+            }
+
+            if (GUILayout.Button("새로고침", GUILayout.Width(70f))) candidates = null;
+        }
+    }
+
+    /// <summary>지금 플레이어 클립을 분석해 편집 중 값(판정 임팩트 · 추가 임팩트)만 채운다. 저장은 기존 <c>적용</c>.</summary>
+    private void AutoImpact()
+    {
+        var report = SlashPathAnalyzer.AnalyzeOne(pClip);
+        autoImpactMessage = SlashPathAnalyzer.Summary(report, editKey + 1);
+        candidates = null; // 라벨이 바뀌었을 수 있다.
+
+        if (report == null || !report.Ok || !report.Result.HasSwing) return;
+        pImpact = report.Result.Impact;
+        extras.Clear();
+        extras.AddRange(report.Result.Extras);
+        preview.Playing = false;
+        preview.Scrub = pImpact;
+        ClearCutPreview();
+    }
+
+    private static void FillDefaults(AnimationClip clip, out float start, out float end, out float impact, out float speed)
+    {
+        start = 0f;
+        end = clip != null ? clip.length : 0f;
+        impact = 0f;
+        speed = 1f;
+    }
+
+    private float EnemyTime(float playerTime) =>
+        ImpactOr(eImpact, eStart) + (playerTime - ImpactOr(pImpact, pStart)) * (eSpeed / Mathf.Max(pSpeed, 0.01f));
+
+    private float PlayerTime(float enemyTime) =>
+        ImpactOr(pImpact, pStart) + (enemyTime - ImpactOr(eImpact, eStart)) * (pSpeed / Mathf.Max(eSpeed, 0.01f));
+
+    private static float ImpactOr(float impact, float start) => impact > 0f ? impact : start;
+
+    private void DrawPreviewAndScrubber()
+    {
+        var enemyDef = PreviewEnemy;
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            EditorGUILayout.LabelField("시간축", GUILayout.Width(60f));
+            bool toEnemy = GUILayout.Toggle(scrubEnemy, scrubEnemy ? "적 클립 (적 마크 편집)" : "플레이어 클립 (플레이어 마크 편집)", "Button");
+            if (toEnemy != scrubEnemy && (!toEnemy || eClip != null))
+            {
+                // 같은 순간을 유지한 채 축만 바꾼다.
+                preview.Scrub = toEnemy ? EnemyTime(preview.Scrub) : PlayerTime(preview.Scrub);
+                scrubEnemy = toEnemy;
+                preview.Playing = false;
+            }
+        }
+
+        float playerTime = scrubEnemy ? PlayerTime(preview.Scrub) : preview.Scrub;
+        float enemyTime = scrubEnemy ? preview.Scrub : EnemyTime(preview.Scrub);
+
+        actors[0] = new ClipMarkPreview.Actor
+        {
+            Prefab = playerRig, Clip = pClip, Time = playerTime,
+            Position = Vector3.zero, Rotation = Quaternion.identity
+        };
+        actors[1] = new ClipMarkPreview.Actor
+        {
+            Prefab = enemyDef != null ? enemyDef.Prefab : null, Clip = eClip, Time = enemyTime,
+            Position = Vector3.forward * duelDistance, Rotation = Quaternion.Euler(0f, 180f, 0f)
+        };
+
+        if (preview.DrawView(PreviewHeight, actors, "플레이어 리그를 지정하면 포즈가 보입니다.")) Repaint();
+        DrawPlaneOverlay();
+
+        if (scrubEnemy && eClip != null) preview.DrawScrubber(eClip, eStart, eImpact, eEnd);
+        else preview.DrawScrubber(pClip, pStart, pImpact, pEnd, extras);
+    }
+
+    private void DrawPlayerMarks()
+    {
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            if (GUILayout.Button("Mark Start")) pStart = preview.Scrub;
+            if (GUILayout.Button("Mark Impact (판정·마지막 베기)")) pImpact = preview.Scrub;
+            if (GUILayout.Button("Mark End")) pEnd = preview.Scrub;
+            if (GUILayout.Button("+ 임팩트 추가")) { extras.Add(preview.Scrub); extras.Sort(); }
+            if (GUILayout.Button("자동 임팩트")) { AutoImpact(); GUIUtility.ExitGUI(); }
+        }
+        if (!string.IsNullOrEmpty(autoImpactMessage)) EditorGUILayout.HelpBox(autoImpactMessage, MessageType.None);
+
+        pStart = Mathf.Clamp(EditorGUILayout.FloatField("Start (clip s)", pStart), 0f, pClip.length);
+        pImpact = Mathf.Max(EditorGUILayout.FloatField("판정 임팩트 (clip s)", pImpact), 0f);
+        pEnd = Mathf.Clamp(EditorGUILayout.FloatField("End (clip s)", pEnd), 0f, pClip.length);
+        pSpeed = Mathf.Max(EditorGUILayout.FloatField("저작 배속", pSpeed), 0.01f);
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            beats = Mathf.Max(Mathf.Round(EditorGUILayout.FloatField("박 수", beats) * 4f) / 4f, 0.25f);
+
+            float bpm = referenceBpm;
+            float seconds = Mathf.Max(pEnd - pStart, 0f);
+            float window = beats * 60f / bpm;
+            float speed = Mathf.Max(pSpeed, seconds / Mathf.Max(window, 0.0001f));
+            EditorGUILayout.LabelField($"{bpm:0} BPM에서 배속 x{speed:0.00} (다음 노트가 더 가까우면 더 빨라진다)", EditorStyles.miniLabel);
+        }
+
+        EditorGUILayout.LabelField("추가 임팩트 (앞선 칼질 — 판정 임팩트보다 앞이어야 한다)");
+        for (int i = 0; i < extras.Count; i++)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                extras[i] = Mathf.Clamp(EditorGUILayout.FloatField($"  [{i}]", extras[i]), 0f, pClip.length);
+                if (GUILayout.Button("이동", GUILayout.Width(44f))) { preview.Playing = false; preview.Scrub = extras[i]; }
+                if (GUILayout.Button("x", GUILayout.Width(24f))) { extras.RemoveAt(i); GUIUtility.ExitGUI(); }
+            }
+        }
+        if (extras.Count == 0) EditorGUILayout.LabelField("  (없음)", EditorStyles.miniLabel);
+    }
+
+    private void DrawEnemyMarks()
+    {
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            if (GUILayout.Button("Mark 적 Start")) eStart = preview.Scrub;
+            if (GUILayout.Button("Mark 적 임팩트 (맞는 프레임)")) eImpact = preview.Scrub;
+            if (GUILayout.Button("Mark 적 End")) eEnd = preview.Scrub;
+        }
+
+        eStart = Mathf.Clamp(EditorGUILayout.FloatField("적 Start (clip s)", eStart), 0f, eClip.length);
+        eImpact = Mathf.Max(EditorGUILayout.FloatField("적 임팩트 (clip s)", eImpact), 0f);
+        eEnd = Mathf.Clamp(EditorGUILayout.FloatField("적 End (clip s)", eEnd), 0f, eClip.length);
+        eSpeed = Mathf.Max(EditorGUILayout.FloatField("적 저작 배속", eSpeed), 0.01f);
+    }
+
+    private void DrawValidation()
+    {
+        if (pEnd <= pStart) EditorGUILayout.HelpBox("End가 Start보다 뒤여야 합니다.", MessageType.Warning);
+        if (pImpact > 0f && (pImpact < pStart || pImpact > pEnd))
+            EditorGUILayout.HelpBox("판정 임팩트가 Start~End 밖입니다 — 트림 끝으로 폴백합니다.", MessageType.Warning);
+        if (pImpact > 0f && extras.Any(t => t >= pImpact || t <= pStart))
+            EditorGUILayout.HelpBox("판정 임팩트 뒤(또는 Start 앞)의 추가 임팩트는 절단에서 빠집니다 — 판정 임팩트가 마지막 베기입니다.", MessageType.Warning);
+
+        if (eClip == null)
+            EditorGUILayout.HelpBox("적 클립이 없으면 적은 패턴의 EnemyHit / EnemyDeath로 반응하고 절단을 굽을 수 없습니다.", MessageType.Info);
+        else if (eImpact <= 0f)
+            EditorGUILayout.HelpBox("적 임팩트(맞는 프레임)가 없습니다 — 트림 시작이 맞는 순간으로 쓰입니다. 시간축을 '적 클립'으로 바꿔 찍으세요.", MessageType.Warning);
+        else if (eEnd <= eStart)
+            EditorGUILayout.HelpBox("적 End가 적 Start보다 뒤여야 합니다.", MessageType.Warning);
+    }
+
+    // ─────────────────────────── 절단 ───────────────────────────
+
+    private bool CanBake(out string reason)
+    {
+        reason = null;
+        if (eClip == null) reason = "적 클립이 없습니다.";
+        else if (pImpact <= 0f) reason = "판정 임팩트가 없습니다.";
+        else if (playerRig == null) reason = "플레이어 리그가 없습니다.";
+        else if (PreviewEnemy == null) reason = "굽을 적 정의가 없습니다.";
+        return reason == null;
+    }
+
+    private void DrawCutSection()
+    {
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("절단 (임팩트마다 한 면)", EditorStyles.boldLabel);
+
+        using (new EditorGUI.DisabledScope(!CanBake(out _)))
+            if (GUILayout.Button("절단 미리보기 (면 유도 + 조각 수)")) RunCutPreview();
+
+        if (previewCanonical != null)
+        {
+            EditorGUILayout.LabelField($"면 {previewCanonical.Length}개 — 임팩트 {string.Join(", ", previewCutTimes.Select(t => t.ToString("0.000")))}s");
+
+            for (int i = 1; i < previewCanonical.Length; i++)
+            {
+                SliceMatch.Compare(previewCanonical[i - 1], previewCanonical[i], out float angle, out float offset);
+                string warn = angle < 10f && offset < 0.05f ? "  ← 거의 겹침(얇은 조각)" : "";
+                EditorGUILayout.LabelField($"  면 {i - 1} ↔ {i}: {angle:0}° · {offset * 100f:0}cm{warn}", EditorStyles.miniLabel);
+            }
+
+            foreach (var pair in pieceCounts)
+                EditorGUILayout.LabelField($"  {pair.Key.name}: 예상 조각 {(pair.Value >= 0 ? pair.Value.ToString() : "?")}개", EditorStyles.miniLabel);
+        }
+
+        foreach (var m in cutMessages) EditorGUILayout.HelpBox(m, MessageType.Warning);
+    }
+
+    private ClipAlignment DraftPlayer()
+    {
+        var a = new ClipAlignment();
+        a.EditorAssign(pClip, pStart, Mathf.Max(pEnd - pStart, 0f), pImpact, pSpeed, beats);
+        a.EditorSetExtraImpacts(extras.ToArray());
+        return a;
+    }
+
+    private ClipAlignment DraftEnemy()
+    {
+        if (eClip == null) return new ClipAlignment();
+        var a = new ClipAlignment();
+        a.EditorAssign(eClip, eStart, Mathf.Max(eEnd - eStart, 0f), eImpact, eSpeed);
+        return a;
+    }
+
+    private void RunCutPreview()
+    {
+        ClearCutPreview();
+
+        var player = DraftPlayer();
+        var enemy = DraftEnemy();
+
+        foreach (var def in definitions.Where(d => !excluded.Contains(d)))
+        {
+            var messages = new List<string>();
+            bool ok = MeshSliceBakerWindow.TryDeriveImpactPlanes(playerRig, def.Prefab, player, enemy, duelDistance,
+                out var meshLocal, out var canonical, out var times, messages);
+
+            foreach (var m in messages) cutMessages.Add($"{def.name}: {m}");
+            if (!ok) { pieceCounts[def] = -1; continue; }
+
+            // 프리뷰 오버레이·면 사이 각도는 첫 정의(프리뷰 적) 기준이다.
+            if (previewCanonical == null)
+            {
+                previewCanonical = canonical;
+                previewCutTimes = times;
+            }
+
+            pieceCounts[def] = MeshSliceBakerWindow.CountPieces(def, meshLocal, enemy);
+        }
+    }
+
+    /// <summary>유도된 면을 프리뷰의 적 루트 기준으로 그린다(canonical = 적 루트 로컬, 프리뷰 배치가 표준 결투 배치와 같다).</summary>
+    private void DrawPlaneOverlay()
+    {
+        if (previewCanonical == null || Event.current.type != EventType.Repaint) return;
+
+        var enemy = preview.Instance(1);
+        if (enemy == null) return;
+
+        var root = enemy.transform;
+        Vector3 bodyCenter = root.position + Vector3.up;
+
+        Handles.BeginGUI();
+        for (int i = 0; i < previewCanonical.Length; i++)
+        {
+            var p = previewCanonical[i];
+            Vector3 normal = root.TransformDirection(p.normal).normalized;
+            Vector3 point = root.TransformPoint(p.PointOnPlane);
+            var world = SlicePlane.FromPointNormal(point, normal);
+
+            world.GetTangentBasis(out Vector3 tangent, out Vector3 bitangent);
+            Vector3 center = bodyCenter - normal * world.SignedDistance(bodyCenter);
+            const float extent = 0.8f;
+
+            var pts = new Vector3[5];
+            bool visible = true;
+            Vector3[] corners =
+            {
+                center + (tangent + bitangent) * extent, center + (tangent - bitangent) * extent,
+                center + (-tangent - bitangent) * extent, center + (-tangent + bitangent) * extent,
+            };
+            for (int c = 0; c < 4 && visible; c++)
+            {
+                visible = preview.WorldToGui(corners[c], out Vector2 g);
+                pts[c] = g;
+            }
+            if (!visible) continue;
+            pts[4] = pts[0];
+
+            bool last = i == previewCanonical.Length - 1;
+            Handles.color = last ? new Color(0.3f, 0.9f, 1f, 0.95f) : new Color(1f, 0.85f, 0.2f, 0.95f);
+            Handles.DrawAAPolyLine(last ? 3f : 2f, pts);
+        }
+        Handles.EndGUI();
+    }
+
+    // ─────────────────────────── 저장 ───────────────────────────
+
+    private void Apply(bool bake)
+    {
+        var variants = set.EditorVariants(editKey);
+
+        Undo.RecordObject(set, bake ? "Key Slash Assign + Bake" : "Key Slash Assign");
+
+        KeySlashSet.Variant variant;
+        if (editIndex >= 0 && editIndex < variants.Count) variant = variants[editIndex];
+        else
+        {
+            variant = new KeySlashSet.Variant();
+            variants.Add(variant);
+            editIndex = variants.Count - 1;
+        }
+
+        // 절단면을 정하는 값이 바뀌었으면 예전 면은 낡았다 — 굽기 없이 적용해도 남기지 않는다(QA BUG-3).
+        bool cutsStale = !bake && variant.HasBladePlanes && CutInputsChanged(variant);
+
+        variant.clip ??= new ClipAlignment();
+        variant.clip.EditorAssign(pClip, pStart, Mathf.Max(pEnd - pStart, 0f), pImpact, pSpeed, beats);
+        variant.clip.EditorSetExtraImpacts(extras.ToArray());
+
+        variant.enemyClip ??= new ClipAlignment();
+        if (eClip != null) variant.enemyClip.EditorAssign(eClip, eStart, Mathf.Max(eEnd - eStart, 0f), eImpact, eSpeed);
+        else variant.enemyClip = new ClipAlignment();
+
+        if (bake) BakeVariant(variant, editKey, editIndex);
+        else if (cutsStale)
+        {
+            variant.ClearCuts();
+            Debug.LogWarning($"[KeySlashTool] 키 {editKey + 1} 변주 #{editIndex}: 클립·임팩트가 바뀌어 예전 절단면을 지웠습니다. " +
+                             "'적용 + 굽기'로 다시 구우세요(그 전까지는 패턴의 절단으로 폴백합니다).", set);
+        }
+
+        EditorUtility.SetDirty(set);
+        AssetDatabase.SaveAssetIfDirty(set);
+
+        Debug.Log($"[KeySlashTool] 키 {editKey + 1} 변주 #{editIndex} 저장 — {pClip.name} ↔ {(eClip != null ? eClip.name : "적 클립 없음")}" +
+                  (bake ? $", 절단 {variant.bladePlanes?.Length ?? 0}면" : ""), set);
+
+        CloseEdit();
+    }
+
+    /// <summary>
+    /// 정의마다 면을 유도하고(리그마다 골반·렌더러가 달라 면이 다르다) 세트를 굽는다. 같은 면들로 이미 구운 세트가 있으면 재사용한다(D13).
+    /// 변주에는 첫 정의의 canonical 면을 남긴다 — 런타임은 정의마다 가장 가까운 세트를 고른다.
+    /// </summary>
+    private void BakeVariant(KeySlashSet.Variant variant, int key, int index)
+    {
+        var player = variant.clip;
+        var enemy = variant.enemyClip;
+        SlicePlane[] stored = null;
+        var cuts = new List<KeySlashSet.DefinitionCut>();
+        int baked = 0, reused = 0;
+
+        var targets = definitions.Where(d => !excluded.Contains(d)).ToList();
+
+        try
+        {
+            for (int i = 0; i < targets.Count; i++)
+            {
+                var def = targets[i];
+                EditorUtility.DisplayProgressBar("Key Slash Tool", $"{def.name} 절단 굽기", (float)i / targets.Count);
+
+                var messages = new List<string>();
+                if (!MeshSliceBakerWindow.TryDeriveImpactPlanes(playerRig, def.Prefab, player, enemy, duelDistance,
+                        out var meshLocal, out var canonical, out _, messages))
+                {
+                    Debug.LogWarning($"[KeySlashTool] {def.name}: 면을 유도하지 못했습니다 — {string.Join(" / ", messages)}", def);
+                    continue;
+                }
+
+                stored ??= canonical;
+                cuts.Add(new KeySlashSet.DefinitionCut { definition = def, planes = canonical });
+
+                var existing = def.DeathSliceSets?.FirstOrDefault(s =>
+                    s != null && s.HasBakedBladePlane && SliceMatch.ScoreSet(canonical, s.MatchPlanes, PositionWeight) <= ReuseThreshold);
+                if (existing != null)
+                {
+                    reused++;
+                    Debug.Log($"[KeySlashTool] {def.name}: 같은 면으로 구운 '{existing.name}'을 재사용합니다.", existing);
+                    continue;
+                }
+
+                string setName = $"{def.name}_Key{key + 1}_{index}".Replace(" ", "");
+                var sliceSet = MeshSliceBakerWindow.BakeForPlanes(def, meshLocal, canonical, enemy, setName, out string error);
+                if (sliceSet == null) Debug.LogError($"[KeySlashTool] {def.name}: 굽기 실패 — {error}", def);
+                else baked++;
+            }
+        }
+        finally
+        {
+            EditorUtility.ClearProgressBar();
+        }
+
+        // 정의마다 면을 따로 남긴다 — 리그가 다르면 같은 칼질도 면 수부터 다르다(QA BUG-1).
+        // 유도가 전부 실패하면 예전 면도 지운다(낡은 면이 남으면 엉뚱한 세트가 뽑힌다, BUG-3).
+        variant.ClearCuts();
+        if (stored != null)
+        {
+            variant.bladePlanes = stored;
+            variant.definitionCuts.AddRange(cuts);
+        }
+        Debug.Log($"[KeySlashTool] 키 {key + 1} 변주 #{index} 절단 — 굽기 {baked} · 재사용 {reused} / 정의 {targets.Count}", set);
+    }
+
+    /// <summary>저장된 변주와 편집 중인 값에서 절단면을 정하는 것(클립·임팩트들·배속)이 다른가.</summary>
+    private bool CutInputsChanged(KeySlashSet.Variant v)
+    {
+        var c = v.clip;
+        var e = v.enemyClip;
+        if (c == null || e == null) return true;
+
+        var stored = MeshSliceBakerWindow.CutTimes(c);
+        var draft = MeshSliceBakerWindow.CutTimes(DraftPlayer());
+        if (stored.Count != draft.Count) return true;
+        for (int i = 0; i < stored.Count; i++)
+            if (!Mathf.Approximately(stored[i], draft[i])) return true;
+
+        return c.Clip != pClip || !Mathf.Approximately(c.RawSpeed, pSpeed)
+            || e.Clip != eClip || !Mathf.Approximately(e.ImpactTime, eImpact) || !Mathf.Approximately(e.RawSpeed, eSpeed)
+            || !Mathf.Approximately(e.StartOffset, eStart);
+    }
+
+    private void RemoveVariant(int key, int index)
+    {
+        Undo.RecordObject(set, "Key Slash Remove");
+        set.EditorVariants(key).RemoveAt(index);
+        EditorUtility.SetDirty(set);
+        AssetDatabase.SaveAssetIfDirty(set);
+
+        if (editKey == key) CloseEdit();
+    }
+
+    private static KeySlashSet CreateSet()
+    {
+        var asset = CreateInstance<KeySlashSet>();
+        string folder = System.IO.Path.GetDirectoryName(DefaultSetPath).Replace('\\', '/');
+        if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/04. Datas", "KeySlash");
+        AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(DefaultSetPath));
+        AssetDatabase.SaveAssets();
+        return asset;
+    }
+
+    private void TickPreview()
+    {
+        if (editKey < 0 || pClip == null) return;
+
+        bool repaint = scrubEnemy && eClip != null
+            ? preview.Tick(eSpeed, eStart, eEnd > eStart ? eEnd : eClip.length)
+            : preview.Tick(pSpeed, pStart, pEnd > pStart ? pEnd : pClip.length);
+        if (repaint) Repaint();
+    }
+}

@@ -32,6 +32,10 @@ public class PauseDirector : MonoBehaviour
     [Tooltip("일시정지 중 띄우는 패널. 비우면 화면 표시 없이 정지만 걸린다.")]
     [SerializeField] private GameObject pausePanel;
 
+    [Tooltip("포커스 링 키 번호 표시 토글(설정, docs/KeySlashCombat Step 2-7). 설정 화면이 생기기 전까지 일시정지 패널이 그 자리다.\n" +
+             "값은 GameProgress.ShowRingKeyLabel 하나가 든다. 비우면 없음.")]
+    [SerializeField] private UnityEngine.UI.Toggle ringKeyLabelToggle;
+
     [Tooltip("일시정지 토글 키.")]
     [SerializeField] private Key toggleKey = Key.Escape;
 
@@ -44,6 +48,12 @@ public class PauseDirector : MonoBehaviour
     public bool IsPaused { get; private set; }
 
     private float restoreTimeScale = 1f;
+
+    void Awake()
+    {
+        if (ringKeyLabelToggle != null)
+            ringKeyLabelToggle.onValueChanged.AddListener(on => GameProgress.ShowRingKeyLabel = on);
+    }
 
     void OnDisable()
     {
@@ -85,6 +95,7 @@ public class PauseDirector : MonoBehaviour
         Time.timeScale = 0f;
         chartPlayer.SongSource?.Pause();
 
+        if (ringKeyLabelToggle != null) ringKeyLabelToggle.SetIsOnWithoutNotify(GameProgress.ShowRingKeyLabel);
         if (pausePanel != null) pausePanel.SetActive(true);
         OnPauseChanged?.Invoke(true);
     }

@@ -6,8 +6,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 입력해야 할 Point 자리에서 <b>줄어드는 링</b>. 링 크기가 노브(Point의 Visual)와 정확히 같아지는 순간이 입력 타이밍이다.
-/// 위치는 고정이고 크기만 변한다 — 예전 낙하 노드처럼 화면 위에서 떨어지지 않으므로 행마다 속도가 갈리는 계산이 필요 없다.
+/// 교전 적 둘레의 키 자리에서 <b>줄어드는 링</b>. 링이 고정 고리(<see cref="targetRing"/>, 크기 = <see cref="endSize"/>)에
+/// 포개지는 순간이 입력 타이밍이다(docs/KeySlashCombat D14 — 예전엔 화면 중앙 노브가 그 기준이었다).
+/// 위치는 <c>PatternHandler</c>가 매 프레임 적을 따라 옮기고(<see cref="SetAnchoredPosition"/>) 이 클래스는 크기만 줄인다 —
+/// 타이밍 단서는 위치가 아니라 크기라 위치가 흔들려도 판정이 안 깨진다.
 /// </summary>
 [RequireComponent(typeof(RectTransform))]
 public class FocusRingView : MonoBehaviour, IPoolable
@@ -15,8 +17,11 @@ public class FocusRingView : MonoBehaviour, IPoolable
     [SerializeField] private Image background;
     [SerializeField] private TMP_Text indexLabel;
 
-    [Tooltip("수축이 끝났을 때의 크기. 노브(Point/Visual)와 같은 값이어야 '딱 맞았다'가 읽힌다.")]
+    [Tooltip("수축이 끝났을 때의 크기. 고정 고리(targetRing)와 같은 크기가 되는 순간이 입력 타이밍이다.")]
     [SerializeField] private Vector2 endSize = new Vector2(60f, 60f);
+
+    [Tooltip("수축 목표를 보여 주는 고정 고리(자식). 비우면 없음. 크기는 endSize로 맞춰진다.")]
+    [SerializeField] private RectTransform targetRing;
 
     public int PointIndex { get; private set; }
     public NodeType Type { get; private set; }
@@ -44,8 +49,16 @@ public class FocusRingView : MonoBehaviour, IPoolable
 
         if (background != null)
             background.color = color;
-        if (indexLabel != null)
-            indexLabel.text = displayIndex.ToString();
+        // 키 번호는 설정이 켜져 있을 때만 쓴다(연타는 PatternHandler가 곧바로 남은 타수로 덮는다).
+        ShowKeyNumber(GameProgress.ShowRingKeyLabel);
+
+        if (targetRing != null)
+        {
+            // ⚠ 고정 고리는 링 크기를 따라가면 안 된다 — 부모(링)의 sizeDelta가 줄어도 같은 크기로 남게 앵커를 가운데 한 점으로 둔다.
+            targetRing.anchorMin = targetRing.anchorMax = new Vector2(0.5f, 0.5f);
+            targetRing.sizeDelta = endSize;
+            targetRing.anchoredPosition = Vector2.zero;
+        }
 
         pendingTarget = targetLocalPos;
         pendingStartScale = startScale;
@@ -53,12 +66,7 @@ public class FocusRingView : MonoBehaviour, IPoolable
     }
 
     /// <summary>
-    /// 링 가운데 글자. <b>연타 게이지 전용</b>이다 — 남은 타수를 쓴다.
-    ///
-    /// <para>⚠ 일반 패턴에서는 이 라벨을 쓰지 않는다. 같은 Point에 링이 둘 겹칠 수 있어
-    /// (이전 패턴의 마지막 노드 = 다음 패턴의 첫 노드) 숫자가 완전히 포개져 두꺼워 보이기 때문이다.
-    /// <b>연타는 링이 하나뿐이라 그 근거가 성립하지 않는다.</b></para>
-    ///
+    /// 링 가운데 글자 — 일반 링은 키 번호(설정 <c>GameProgress.ShowRingKeyLabel</c>), 연타 게이지는 남은 타수.
     /// <para><c>null</c>을 주면 다시 감춘다 — 풀에서 재사용되므로 반납 시 반드시 꺼야 한다.</para>
     /// </summary>
     public void SetLabel(string text)
@@ -66,8 +74,35 @@ public class FocusRingView : MonoBehaviour, IPoolable
         if (indexLabel == null) return;
 
         bool show = !string.IsNullOrEmpty(text);
+        showsKeyNumber = false;
         indexLabel.gameObject.SetActive(show);
         if (show) indexLabel.text = text;
+    }
+
+    /// <summary>링 자리를 옮긴다(부모 로컬). 적을 따라가므로 <c>PatternHandler.LateUpdate</c>가 매 프레임 부른다.</summary>
+    public void SetAnchoredPosition(Vector2 position)
+    {
+        pendingTarget = position;
+        if (rectTransform != null) rectTransform.anchoredPosition = position;
+    }
+
+    // 설정이 바뀌면 살아 있는 링에도 즉시 반영한다. 연타 게이지(키 번호가 아니라 타수)는 건드리지 않는다.
+    private bool showsKeyNumber;
+
+    void OnEnable() => GameProgress.OnSettingsChanged += HandleSettingsChanged;
+    void OnDisable() => GameProgress.OnSettingsChanged -= HandleSettingsChanged;
+
+    private void HandleSettingsChanged()
+    {
+        // 다른 글자(연타 타수)를 달고 있으면 건드리지 않는다.
+        if (indexLabel == null || (indexLabel.gameObject.activeSelf && !showsKeyNumber)) return;
+        ShowKeyNumber(GameProgress.ShowRingKeyLabel);
+    }
+
+    private void ShowKeyNumber(bool show)
+    {
+        SetLabel(show ? (PointIndex + 1).ToString() : null);
+        showsKeyNumber = show;
     }
 
     public void OnSpawn()
@@ -93,7 +128,7 @@ public class FocusRingView : MonoBehaviour, IPoolable
     /// </summary>
     private IEnumerator ShrinkRoutine(Vector2 targetLocalPos, float startScale, float duration)
     {
-        rectTransform.anchoredPosition = targetLocalPos;
+        rectTransform.anchoredPosition = targetLocalPos;   // 이후 위치는 SetAnchoredPosition이 민다
 
         Vector2 startSize = endSize * startScale;
         rectTransform.sizeDelta = startSize;

@@ -53,6 +53,35 @@ namespace SliceSpace
             offset = Mathf.Abs(a.distance - (flipped ? -b.distance : b.distance));
         }
 
+        /// <summary>장수가 다를 때 한 장당 더하는 점수(도 단위와 같은 축). <see cref="ScoreSet"/>의 기본값.</summary>
+        public const float DefaultCountPenalty = 30f;
+
+        /// <summary>
+        /// 절단면 <b>여러 장</b>끼리의 거리(docs/KeySlashTool D16). 작을수록 비슷하다.
+        ///
+        /// <para>점수 = <paramref name="want"/>의 각 면이 <paramref name="have"/>에서 가장 가까운 면과 낸
+        /// <see cref="Score"/>의 평균 + 장수 차 × <paramref name="countPenalty"/>.
+        /// 둘 다 한 장이면 <see cref="Score"/>와 같은 값이다 — 패턴 한 장 매칭이 이 함수로 옮겨와도 회귀가 없다.</para>
+        ///
+        /// <para>어느 쪽이든 비면 <see cref="float.MaxValue"/>(비교할 것이 없다).</para>
+        /// </summary>
+        public static float ScoreSet(IReadOnlyList<SlicePlane> want, IReadOnlyList<SlicePlane> have,
+                                     float positionWeight, float countPenalty = DefaultCountPenalty)
+        {
+            if (want == null || have == null || want.Count == 0 || have.Count == 0) return float.MaxValue;
+
+            float sum = 0f;
+            for (int i = 0; i < want.Count; i++)
+            {
+                float best = float.MaxValue;
+                for (int j = 0; j < have.Count; j++)
+                    best = Mathf.Min(best, Score(want[i], have[j], positionWeight));
+                sum += best;
+            }
+
+            return sum / want.Count + Mathf.Abs(want.Count - have.Count) * Mathf.Max(0f, countPenalty);
+        }
+
         /// <summary>
         /// <paramref name="want"/>에 가장 가까운 후보의 인덱스. 후보가 없으면 <see cref="None"/>.
         /// <b>동점이면 앞선 인덱스</b>가 이긴다 — 배열 순서가 곧 저작 의도다.

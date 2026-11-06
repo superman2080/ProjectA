@@ -169,6 +169,24 @@ namespace EnemySpace
 
         public EnemyDefinition Definition { get; private set; }
 
+        private Transform bodyAnchor;
+
+        /// <summary>
+        /// 몸 중심 — 휴머노이드면 골반 본, 아니면 루트(카메라 프레이밍 <c>frameAtHips</c>와 같은 점).
+        /// 포커스 링 묶음이 이 점을 둘러싼다(docs/KeySlashCombat D11). 처음 물을 때 한 번 찾는다.
+        /// </summary>
+        public Transform BodyAnchor
+        {
+            get
+            {
+                if (bodyAnchor != null) return bodyAnchor;
+
+                var hips = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
+                bodyAnchor = hips != null ? hips : transform;
+                return bodyAnchor;
+            }
+        }
+
         // 이동 스케줄 — 시작/도착 시각과 양 끝점만 들고 매 프레임 보간한다(적분 누적 없음).
         private Vector3 moveFrom;
         private Vector3 moveTo;
@@ -177,6 +195,12 @@ namespace EnemySpace
         private bool moving;
         private bool wantsLocomotion;  // 이번 이동이 걸어갈 만한 거리인가
         private float reactionUntil;   // 이 시각까지는 리액션이 애니메이터를 점유한다
+
+        // 늦춰 시작할 키 베기 반응(docs/KeySlashStartPlayback D4). 하나만 든다 — 새 예약이 덮는다.
+        private ClipAlignment pendingKeyReaction;
+        private float pendingKeyReactionSpeed;
+        private float pendingKeyReactionAt;
+        private float reactionUntilBeforePending;   // 대기를 걸기 전의 잠금 — 취소하면 이것으로 되돌린다(앞선 재생의 잠금을 살린다)
 
         // 현재 구간 뒤에 이어 붙는 구간(하나). 후퇴가 끝난 뒤 접근을 잇는 데 쓴다.
         private bool hasQueuedMove;
@@ -1014,6 +1038,64 @@ namespace EnemySpace
             reactionUntil = Time.time + Mathf.Max(realLength, reactionHoldDuration);
         }
 
+        /// <summary>
+        /// 키 베기에 맞는 동작(docs/KeySlashTool D18) — <see cref="PlayExchange"/>와 같은 규율이다: 예약하지 않고,
+        /// <see cref="Current"/>(Phase)를 안 건드리고, <see cref="reactionUntil"/>로 로코모션·상체 마스크를 막는다.
+        /// 적의 결정타가 이미 시작했으면 버리고, 아직 시작 안 한 견제 예약만 지운다.
+        /// </summary>
+        /// <param name="skipClip">트림 시작에서 건너뛸 클립 초 — 임팩트가 플레이어 칼과 같은 순간에 오도록 디렉터가 정한다.</param>
+        /// <param name="delay">지금부터 몇 초 뒤에 시작할지(docs/KeySlashStartPlayback D3). 0보다 크면 그때까지 들고 있다가
+        /// <c>Update</c>가 재생한다 — 기다리는 동안 <see cref="reactionUntil"/>이 로코모션을 막는다.</param>
+        public void PlayKeyReaction(ClipAlignment clip, float speed, float skipClip, float delay = 0f)
+        {
+            CancelPendingKeyReaction();
+            if (Current == Phase.Dying || clip == null || !clip.IsUsable) return;
+
+            if (delay > 0f)
+            {
+                reactionUntilBeforePending = reactionUntil;
+                pendingKeyReaction = clip;
+                pendingKeyReactionSpeed = speed;
+                pendingKeyReactionAt = Time.time + delay;
+                reactionUntil = Mathf.Max(reactionUntil, pendingKeyReactionAt + clip.ResolvedDuration / Mathf.Max(speed, 0.01f));
+                return;
+            }
+
+            StartKeyReaction(clip, speed, skipClip);
+        }
+
+        /// <summary>시작 전인 키 베기 반응을 지운다 — 다음 입력이 플레이어 베기를 끊으면 그 칼은 안 닿는다(D5).</summary>
+        public void CancelPendingKeyReaction()
+        {
+            if (pendingKeyReaction == null) return;
+            pendingKeyReaction = null;
+            // ⚠ 0으로 지우면 앞서 재생 중이던 반응의 잠금도 사라져 TickMove의 복귀(reactionUntil > 0)가 영영 안 불린다(QA BUG-1).
+            reactionUntil = reactionUntilBeforePending;
+        }
+
+        private void TickPendingKeyReaction()
+        {
+            if (pendingKeyReaction == null || Time.time < pendingKeyReactionAt) return;
+
+            var clip = pendingKeyReaction;
+            pendingKeyReaction = null;
+            StartKeyReaction(clip, pendingKeyReactionSpeed, 0f);
+        }
+
+        private void StartKeyReaction(ClipAlignment clip, float speed, float skipClip)
+        {
+            if (Current == Phase.Dying) return;
+            if (hasPendingAttack && attackStarted && !pendingIsFeint) return;
+
+            if (hasPendingAttack && pendingIsFeint && !attackStarted) hasPendingAttack = false;
+
+            float remaining = clip.ResolvedDuration - skipClip;
+            if (remaining <= 0.0001f) return;
+
+            PlayAttack(clip, speed, mashReactionCrossFade, skipClip);
+            reactionUntil = Time.time + Mathf.Max(remaining / Mathf.Max(speed, 0.01f), reactionHoldDuration);
+        }
+
         public void PlayMashReaction(ClipAlignment reaction)
         {
             if (Current == Phase.Dying) return;
@@ -1048,6 +1130,7 @@ namespace EnemySpace
             // Deadline 시점에 클립이 아직 대기 중일 수 있고, 그때 예약을 지우면 적이 안 휘두른 채
             // 플레이어만 맞는다 — keepAttackClip이면 예약을 그대로 살려 둔다.
             bool attackStillPending = hasPendingAttack && !attackStarted;
+            pendingKeyReaction = null;   // 성패가 정해졌다 — 앞선 키 베기의 늦은 반응이 결말 클립을 덮으면 안 된다
 
             hasPendingAttack = keepAttackClip && attackStillPending;
             hasPendingReaction = false;
@@ -1152,6 +1235,7 @@ namespace EnemySpace
         /// </summary>
         public void AbortPendingAction()
         {
+            pendingKeyReaction = null;
             hasPendingAttack = false;
             hasPendingReaction = false;
 
@@ -1164,6 +1248,7 @@ namespace EnemySpace
             StopWander();
             Current = Phase.Dying;
             hasPendingAttack = false;
+            pendingKeyReaction = null;
             hasPendingReaction = false;
             moving = false;
         }
@@ -1357,6 +1442,7 @@ namespace EnemySpace
             // ⚠ 소멸과 달리 return하지 않는다 — 늘어난 채 자리까지 이동해야 한다.
             if (warping) TickSpawnWarp();
 
+            TickPendingKeyReaction();
             TickMove();
             TickWander();    // 진짜 이동이 없을 때만 실제로 움직인다(CanWander가 moving을 거른다)
             TickUpperBody(); // ⚠ TickWander 안이 아니다 — 배회가 끝나도 웨이트는 계속 내려가야 한다
@@ -1818,6 +1904,7 @@ namespace EnemySpace
             moving = false;
             wantsLocomotion = false;
             reactionUntil = 0f;   // 안 지우면 다음 대여에서 로코모션이 잠긴 채로 나온다
+            pendingKeyReaction = null;   // 안 지우면 다음 대여가 앞선 적의 맞는 동작을 한다
             dissolving = false;
             warping = false;   // 안 끄면 다음 대여가 늘어난 채 나온다
             hasPendingAttack = false;

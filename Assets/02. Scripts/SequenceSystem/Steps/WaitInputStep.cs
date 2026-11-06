@@ -7,9 +7,8 @@ namespace SequenceSpace
     /// 지정한 입력이 실제로 들어올 때까지 기다린다. 튜토리얼의 <i>"눌러 봐"</i> 한 번이다.
     ///
     /// <para><b>⚠ 노드 입력은 <see cref="PatternHandler.OnNodeConnected"/>로 듣는다(<c>InputHandler</c>가 아니라).</b>
-    /// 그 이벤트가 나는 <c>AppendPointToLine</c>은 <b>키보드와 마우스가 모두 지나가는 유일한 지점</b>이다 —
-    /// 키보드도 <c>ForceDown</c> → <c>OnPointPressed</c>를 탄다. <c>InputHandler.OnKeyPressed</c>는 키보드 전용이라
-    /// 그것만 들으면 <i>"마우스로도 됩니다"</i>라고 안내해 놓고 <b>마우스로는 영영 안 넘어간다.</b></para>
+    /// 그 이벤트는 <c>PatternHandler</c>의 가드(승계 직후·같은 키 채터링)를 통과한 키 입력마다 한 번 난다 —
+    /// 판정이 실제로 받아들인 입력과 같은 집합이다(docs/KeySlashCombat — 마우스 입력은 제거됐다).</para>
     ///
     /// <para>회피·이동·상호작용은 여전히 <see cref="InputHandler"/>가 유일한 출처다 — 키 바인딩은
     /// <c>IngameInputs.inputactions</c> 한 곳이 소유하므로 여기는 <c>UnityEngine.InputSystem</c>을 모른다.</para>

@@ -46,11 +46,14 @@ namespace ScoreSpace
         /// <para><b>⚠ 전부 Perfect면 정확히 <c>1f</c></b>여야 한다(같은 값끼리의 나눗셈이라 오차가 없다) —
         /// 그래야 만점이 딱 떨어진다.</para>
         /// </summary>
-        public static float NoteAchievement(int perfectCount, int goodCount, int totalNotes, float goodWeight)
+        /// <para><paramref name="offKeyCount"/>는 변칙타(다른 키로 친 노트, docs/KeySlashCombat) — 타이밍과 무관하게
+        /// <paramref name="offKeyWeight"/>배다. Perfect/Good 개수에는 들어가지 않는다.</para>
+        public static float NoteAchievement(int perfectCount, int goodCount, int totalNotes, float goodWeight,
+                                            int offKeyCount = 0, float offKeyWeight = 0f)
         {
             if (totalNotes <= 0) return 0f;   // 빈 곡·중단은 예외가 아니라 0점이다
 
-            float earned = perfectCount + goodCount * Mathf.Clamp01(goodWeight);
+            float earned = perfectCount + goodCount * Mathf.Clamp01(goodWeight) + offKeyCount * Mathf.Clamp01(offKeyWeight);
             return Mathf.Clamp01(earned / totalNotes);
         }
 

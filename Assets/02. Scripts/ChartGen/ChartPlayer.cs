@@ -253,7 +253,9 @@ namespace ChartGen
             // ⚠ deferEntrance: 카운트다운에는 <b>교전에 필요한 최소</b>만 세우고 나머지는 곡 시작 후 순차로 낸다.
             //   이 3초는 카메라 인트로가 도는 구간이라(§7-2) 여기서 전부 나오면 등장을 아무도 못 본다.
             //   ⚠ 프리웜은 그대로 여기서 끝난다 — 미루는 것은 스폰뿐이라 곡 도중 Instantiate는 안 난다(§5).
-            enemyDirector?.PrepareStage(CountKills(ActiveChart), MaxEngagedOf(ActiveChart), deferEntrance: true);
+            // ⚠ 정예(docs/KeySlashCombat Step 4-1)는 일반 총원과 따로 센다 — 정예 사슬의 처치는 정예가 받는다.
+            enemyDirector?.PrepareStage(CountKills(ActiveChart, elite: false), MaxEngagedOf(ActiveChart), deferEntrance: true,
+                                        eliteCount: CountKills(ActiveChart, elite: true));
 
             if (countdownDuration > 0f)
             {
@@ -291,6 +293,9 @@ namespace ChartGen
             int head = 0;
             int health = 0;
 
+            // 체력 단위는 대미지다 — 정타 한 타가 MatchDamage라, 전부 정타면 사슬 끝에서 정확히 0이 된다(docs/KeySlashCombat).
+            int damage = enemyDirector != null ? enemyDirector.MatchDamage : 1;
+
             for (int i = 0; i < sorted.Count; i++)
             {
                 var entry = sorted[i];
@@ -299,19 +304,31 @@ namespace ChartGen
                 if (entry.enemyCue == null) entry.enemyCue = new EnemySpace.EnemyCue();
                 entry.enemyCue.chainHealth = 0;
                 entry.enemyCue.isResidual = false;
+                entry.enemyCue.eliteChain = false;
+                entry.enemyCue.finisher = false;
 
                 health += NotesOf(entry.template);
 
                 bool chainEnds = entry.enemyCue.killOnSuccess;
                 if (!chainEnds) continue;
 
-                sorted[head].enemyCue.chainHealth = health;
+                sorted[head].enemyCue.chainHealth = health * damage;
+
+                // 정예는 처치 엔트리가 정하고 사슬 전체가 그 적과 싸운다.
+                bool elite = entry.enemyCue.elite;
+                for (int c = head; c <= i; c++) sorted[c].enemyCue.eliteChain = elite;
+
+                // 특별 처치 후보 — 공격(연타 아님) 처치 엔트리이면서 다수 교전이거나 정예 사슬(Step 4).
+                var t = entry.template;
+                entry.enemyCue.finisher = t != null && t.Attacker == EnemySpace.Attacker.Player && !t.IsMash
+                                          && (t.EngagedCount > 1 || elite);
+
                 head = i + 1;
                 health = 0;
             }
 
             // 처치로 끝나지 않은 꼬리 사슬(저장 검사가 막지만 디버그 채보는 있을 수 있다)
-            if (head < sorted.Count) sorted[head].enemyCue.chainHealth = health;
+            if (head < sorted.Count) sorted[head].enemyCue.chainHealth = health * damage;
 
             pending = new List<EntryCursor>(ordered);
         }
@@ -394,7 +411,8 @@ namespace ChartGen
             enemyDirector?.EnqueueCue(entry.enemyCue);
             patternHandler.SetPattern(entry.template, relativeInputTimes, relativeSpawnTimes,
                 null, entry.enemyCue != null && !entry.enemyCue.killOnSuccess,
-                cursor.experienced || (entry.enemyCue != null && entry.enemyCue.isResidual));
+                cursor.experienced || (entry.enemyCue != null && entry.enemyCue.isResidual),
+                entry.enemyCue != null && entry.enemyCue.finisher);
 
             pending.RemoveAt(0);
             inAir.Add(cursor);
@@ -432,8 +450,9 @@ namespace ChartGen
             var template = done.entry.template;
             if (cue == null || !cue.killOnSuccess || template == null || template.Attacker != EnemySpace.Attacker.Player) return;
 
+            // 남은 체력(대미지 단위)을 노트 수로 바꾼다 — 끼운 노트도 편성대로(정타) 치면 정확히 갚아진다(D3).
             int owed = enemyDirector.OwedHits;
-            if (owed > 0) InsertResidual(done, owed);
+            if (owed > 0) InsertResidual(done, Mathf.CeilToInt(owed / (float)enemyDirector.MatchDamage));
         }
 
         /// <summary>
@@ -453,12 +472,21 @@ namespace ChartGen
         {
             var killTemplate = done.entry.template;
             var bySize = ResidualCandidates(killTemplate.EngagedCount);
+
+            // 같은 교전 인원의 후보가 하나도 없으면(다수 교전 템플릿이 상호 공격뿐인 채보 등) 방금 친 처치 템플릿으로 갚는다 —
+            // 특별 처치를 실패할 때마다 이 경로를 타므로 후보 0이 흔하다(QA BUG-2). 노트가 남아도 체력은 0에서 멈춘다.
+            if (bySize.Count == 0 && !killTemplate.IsMash && killTemplate.AllData.Count >= Pattern.MinNodeCount)
+                bySize[killTemplate.AllData.Count] = new List<Pattern> { killTemplate };
+
             var parts = EnemySpace.ResidualSplit.Split(owed, bySize.Keys);
 
             if (parts.Count == 0)
             {
-                WarnResidualOnce($"[ChartPlayer] 잔여 체력 {owed}을 갚을 패턴이 없습니다(공격·비연타·교전 {killTemplate.EngagedCount}명). " +
-                                 "다음 처치 엔트리까지 체력이 남습니다.");
+                WarnResidualOnce($"[ChartPlayer] 잔여 노트 {owed}개를 갚을 패턴이 없습니다(공격·비연타·교전 {killTemplate.EngagedCount}명). " +
+                                 "남은 체력을 접습니다.");
+
+                // ⚠ 접지 않으면 이월 상태가 영영 안 풀려 다음 사슬의 체력이 잡히지 않는다(남은 체력이 다음 사슬을 대신한다).
+                enemyDirector.DropCarriedHealth();
                 return;
             }
 
@@ -528,7 +556,7 @@ namespace ChartGen
             // 큐에 이미 올라간 다음 엔트리(언제나 최대 1개)는 다음 Update에서 회수한다 — 디스패치 안에서 부를 수 없다.
             cancelRequested = true;
 
-            Debug.Log($"[ChartPlayer] 잔여 체력 {owed} → {string.Join(" + ", names)} 삽입 (시계 +{length:0.00}s)", this);
+            Debug.Log($"[ChartPlayer] 잔여 노트 {owed}개 → {string.Join(" + ", names)} 삽입 (시계 +{length:0.00}s)", this);
         }
 
         /// <summary>노드 수 → 끼울 수 있는 템플릿들. 그 채보에 실제로 쓰인 템플릿에서만 고른다(곡과 어울림·프리웜 보장).</summary>
@@ -666,17 +694,21 @@ namespace ChartGen
         ///
         /// <para><b>⚠ 엔트리 수가 아니라 합이다</b> — 처치 엔트리 하나가 그 패턴의 교전 인원만큼 죽인다.</para>
         /// </summary>
-        private static int CountKills(SongChart chart)
+        private static int CountKills(SongChart chart, bool elite)
         {
             if (chart == null || chart.entries == null) return 0;
 
             int total = 0;
             foreach (var entry in chart.entries)
             {
-                if (!entry.enemyCue.killOnSuccess) continue;
+                if (entry == null || entry.enemyCue == null || !entry.enemyCue.killOnSuccess) continue;
 
                 // 처치는 전원 또는 아무도다(killOnSuccess가 bool로 남은 이유) — 그래서 한 항이면 충분하다.
-                total += entry.template != null ? entry.template.EngagedCount : 1;
+                int engaged = entry.template != null ? entry.template.EngagedCount : 1;
+
+                // 정예 사슬은 정예 한 명 + 나머지 교전 인원은 일반 적이다.
+                if (entry.enemyCue.elite) total += elite ? 1 : engaged - 1;
+                else if (!elite) total += engaged;
             }
 
             return total;

@@ -24,14 +24,19 @@ namespace PatternSpace
         /// <summary>눌린 Point 인덱스(0~8).</summary>
         public readonly int PointIndex;
 
-        /// <summary>판정 결과. 오답 인덱스는 이 이벤트를 내지 않는다(<c>OnJudged</c>와 같다).</summary>
+        /// <summary>타이밍 판정 결과. 변칙타(다른 키)도 창 안이면 이 이벤트를 낸다 — 키 일치는 <see cref="KeyMatched"/>가 따로 든다.</summary>
         public readonly JudgementResult Result;
 
         /// <summary>재생 중인 패턴이 재시도본(또는 삽입본)인가.</summary>
         public readonly bool IsRetry;
 
-        public NodeJudgedInfo(Pattern template, int nodePosition, int nodeCount, int pointIndex, JudgementResult result, bool isRetry)
+        /// <summary>링이 가리키는 키로 쳤는가(정타). false면 변칙타 — 대미지는 들어가지만 콤보가 끊긴다(docs/KeySlashCombat).</summary>
+        public readonly bool KeyMatched;
+
+        public NodeJudgedInfo(Pattern template, int nodePosition, int nodeCount, int pointIndex, JudgementResult result, bool isRetry,
+                              bool keyMatched = true)
         {
+            KeyMatched = keyMatched;
             Template = template;
             NodePosition = nodePosition;
             NodeCount = nodeCount;

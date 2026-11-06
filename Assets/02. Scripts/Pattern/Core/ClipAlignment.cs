@@ -217,6 +217,13 @@ namespace PatternSpace
             beats = Mathf.Max(newBeats, 0f);
         }
 
+        /// <summary>추가 칼질 마크 원본(클립 절대 초, 정렬·필터 전). 툴 표시용.</summary>
+        public float[] EditorExtraImpactTimes => extraImpactTimes ?? System.Array.Empty<float>();
+
+        /// <summary>추가 칼질 마크를 통째로 바꾼다(Key Slash Tool). 비우려면 빈 배열이나 null.</summary>
+        public void EditorSetExtraImpacts(float[] times) =>
+            extraImpactTimes = times != null && times.Length > 0 ? (float[])times.Clone() : null;
+
         /// <summary>지정 박만 바꾼다(툴의 클램프·빈 칸 채우기).</summary>
         public void EditorSetBeats(float newBeats) => beats = Mathf.Max(newBeats, 0f);
 

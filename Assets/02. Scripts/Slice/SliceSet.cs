@@ -34,6 +34,10 @@ namespace SliceSpace
 
         [SerializeField, HideInInspector] private bool hasBakedBladePlane;
 
+        [Tooltip("여러 장으로 구운 세트의 canonical 평면들(키 베기의 임팩트마다 한 장, docs/KeySlashTool).\n" +
+                 "비면 위 한 장(bakedBladePlane)이 곧 매칭 평면이다.")]
+        [SerializeField] private SlicePlane[] bakedBladePlanes;
+
         [Tooltip("어떤 프리셋에서 출발했는지 나타내는 라벨. 런타임 조회에는 쓰지 않는다.")]
         [SerializeField] private SliceShape shape = SliceShape.Custom;
 
@@ -73,6 +77,15 @@ namespace SliceSpace
 
         /// <summary>매칭 후보로 쓸 수 있는가. 획만 그어 구운 세트는 false다.</summary>
         public bool HasBakedBladePlane => hasBakedBladePlane;
+
+        /// <summary>
+        /// 매칭에 쓸 canonical 평면들(<see cref="SliceMatch.ScoreSet"/>). 여러 장으로 구웠으면 그것,
+        /// 아니면 <see cref="BakedBladePlane"/> 한 장. 평면이 없으면 빈 배열.
+        /// </summary>
+        public SlicePlane[] MatchPlanes =>
+            bakedBladePlanes != null && bakedBladePlanes.Length > 0 ? bakedBladePlanes
+            : hasBakedBladePlane ? new[] { bakedBladePlane }
+            : System.Array.Empty<SlicePlane>();
         public SliceShape Shape => shape;
         public int InitialPoolSize => Mathf.Max(0, initialPoolSize);
         public int MaxPoolSize => Mathf.Max(1, maxPoolSize);
@@ -124,7 +137,7 @@ namespace SliceSpace
         public void EditorAssignSkinned(
             GameObject sourcePrefab, GameObject corpse, int rootPiece,
             SlicePlane[] planes, AnimationClip poseClip, float poseTime,
-            SlicePlane? bladePlane = null)
+            SlicePlane? bladePlane = null, SlicePlane[] bladePlanes = null)
         {
             originalPrefab = sourcePrefab;
             corpsePrefab = corpse;
@@ -137,9 +150,16 @@ namespace SliceSpace
 
             // 유도 없이 획만 그어 구우면 매칭 후보가 아니다 — 기존 값을 지우지 않고 그대로 둔다
             // (평면만 다시 기입하는 경로가 조각을 재굽지 않고 이 필드만 채운다).
-            if (bladePlane.HasValue)
+            if (bladePlanes != null && bladePlanes.Length > 0)
+            {
+                bakedBladePlanes = bladePlanes;
+                bakedBladePlane = bladePlanes[0];
+                hasBakedBladePlane = true;
+            }
+            else if (bladePlane.HasValue)
             {
                 bakedBladePlane = bladePlane.Value;
+                bakedBladePlanes = null;
                 hasBakedBladePlane = true;
             }
 
@@ -156,6 +176,7 @@ namespace SliceSpace
         public void EditorAssignBladePlane(SlicePlane plane)
         {
             bakedBladePlane = plane;
+            bakedBladePlanes = null;
             hasBakedBladePlane = true;
         }
 #endif

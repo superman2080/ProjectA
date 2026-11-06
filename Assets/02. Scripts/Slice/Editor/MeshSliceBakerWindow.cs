@@ -24,7 +24,7 @@ namespace SliceSpace.EditorTools
     /// <para>같은 이름으로 다시 구우면 에셋을 <b>제자리 수정</b>해 GUID를 유지한다.
     /// 패턴 → SliceSet 직접 참조가 유일한 배선이므로, GUID를 잃으면 배선이 통째로 끊긴다.</para>
     /// </summary>
-    public class MeshSliceBakerWindow : EditorWindow
+    public partial class MeshSliceBakerWindow : EditorWindow
     {
         private const string PieceMeshPrefix = "Piece_";
         private const float PreviewHeight = 320f;
@@ -853,7 +853,7 @@ namespace SliceSpace.EditorTools
             if (renderers.Length == 0) return null;
 
             int index = Mathf.Clamp(enemyRendererIndex, 0, renderers.Length - 1);
-            var death = targetPattern != null ? targetPattern.EnemyDeath : null;
+            var death = PoseSource;
             var clip = death?.Clip;
             float time = BakePoseTime(death);
 
@@ -1456,12 +1456,12 @@ namespace SliceSpace.EditorTools
             var corpsePrefab = BuildCorpsePrefab(savedMeshes, pieceMaterials, rootPiece, $"{folder}/{setName}_Corpse.prefab");
             if (corpsePrefab == null) return;
 
-            var death = targetPattern != null ? targetPattern.EnemyDeath : null;
+            var death = PoseSource;
 
             var set = SaveSetPreservingGuid(SetAssetPath());
             // canonical 평면은 유도했을 때만 넘긴다 — 획만 그어 구운 세트는 매칭 후보가 아니다.
             set.EditorAssignSkinned(enemyPrefab, corpsePrefab, rootPiece, planes.ToArray(), death?.Clip, BakePoseTime(death),
-                                    hasBladePlane ? canonicalBladePlane : (SlicePlane?)null);
+                                    hasBladePlane ? canonicalBladePlane : (SlicePlane?)null, canonicalBladePlanes);
 
             // 굽는 순간 패턴에도 같은 값을 남긴다 — 저작자가 두 곳을 맞출 일이 없어진다.
             if (hasBladePlane && targetPattern != null)

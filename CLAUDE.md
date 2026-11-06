@@ -1,9 +1,9 @@
 # ProjectA - 리듬액션게임
 
 ## 게임 개요
-리듬액션게임. 핸드폰 잠금 패턴처럼 생긴 **패턴인풋**(3x3 = 9개 노드 배치) 위에 노드가 떨어지고, 플레이어가 핸드폰 잠금 패턴처럼 노드를 이어 그어서 처리하는 방식.
+리듬액션게임. 교전 중인 적의 몸 둘레에 **키패드 배치(3x3)로 포커스 링**이 뜨고, 플레이어가 그 자리의 **숫자키(1~9)**를 타이밍에 맞춰 눌러 벤다. 키마다 칼이 끝나는 방향이 정해진 베기가 나간다(§1-1). (예전의 "잠금 패턴 이어 긋기"는 폐기됐다 — docs/KeySlashCombat.)
 
-전체 흐름: **곡 선택 → 채보(SongChart) 재생 → 패턴이 순차적으로 투입되며 노드 낙하 → 플레이어가 타이밍에 맞춰 이어 긋기 → 판정(Perfect/Good/Miss) → 이펙트·캐릭터 액션 연출.**
+전체 흐름: **곡 선택 → 채보(SongChart) 재생 → 패턴이 순차적으로 투입되며 포커스 링 수축 → 플레이어가 타이밍에 맞춰 키 입력(정타/변칙타) → 판정(Perfect/Good/Miss) → 키 베기·적 체력·이펙트 연출.**
 
 데이터 흐름 한 눈에:
 ```
@@ -37,13 +37,13 @@ Assets/
 │   │   ├── ExchangeMissSet.cs       # SO - 밀림 짝 목록(놓친 노드에서 재생할 클립 쌍)
 │   │   ├── BeatClipLibrary.cs       # SO - 박 클립 라이브러리(+ BeatClipRole · BeatClipEntry)
 │   │   ├── Editor/                  # Beat Clip Tool · BeatClipAssign(배정) · BeatClipSync(라이브러리 → 패턴 동기화)
-│   │   └── Handler/
-│   │       └── Point.cs             # 개별 노드(포인트) - 입력 이벤트 발행 전용
+│   │   ├── KeySlashSet.cs           # SO - 키 1~9의 베기 클립(키마다 변주 리스트: 플레이어·적 클립 + 절단면들, §1-1)
+│   │   ├── KeySlashInfo.cs          # 키 입력 페이로드(정타/변칙타/헛손질/연타 + BPM·다음 노트 시각)
+│   │   └── KeySlashPlayback.cs      # 키 베기 구간·배속(박/다음 노트) — 플레이어와 적 반응이 같이 부른다
 │   ├── UI/
 │   │   ├── PatternHandler.cs        # 패턴인풋 전체 관리(판정·큐·노드 스폰의 중심 허브)
 │   │   ├── PauseDirector.cs         # 일시정지 · 포기의 유일 관리 지점(§16)
-│   │   ├── PatternLineRenderer.cs   # 입력 라인 / 가이드 캡슐 렌더러
-│   │   ├── FocusRingView.cs         # 포커스 링 뷰 — Point 자리에서 줄어든다(IPoolable)
+│   │   ├── FocusRingView.cs         # 포커스 링 뷰 — 적 둘레 키 자리에서 줄어든다(IPoolable)
 │   │   ├── DodgePointView.cs        # 기습 회피 입력 지점 — 화면 우하단 고정(§11-8)
 │   │   ├── ScoreHudView.cs          # 점수·콤보 HUD(순수 표시, §12)
 │   │   ├── ComboPostFxView.cs       # 콤보 단계 포스트FX 볼륨 웨이트(§12)
@@ -72,7 +72,7 @@ Assets/
 │   │   ├── PlayerCombatMover.cs     # 결투 이동·회전(OnDuelScheduled 구독)
 │   │   ├── PlayerExploreMover.cs    # 무대 밖 3인칭 이동(§11-2 · §15)
 │   │   ├── PlayerModeDirector.cs    # 플레이어 모드 유일 관리 지점 — 위치의 주인이 하나임을 보장
-│   │   └── Editor/                  # PatternActionEditorWindow(짝 저작 툴)
+│   │   └── Editor/                  # PatternActionEditorWindow(짝 저작 툴) · WeaponBoneBaker · SlashPathWindow(검 경로 분석)
 │   ├── Slice/                       # 베이는 표적(연출 전용)
 │   │   ├── SliceSet.cs              # ScriptableObject - 굽기 산출물(원본+조각 프리팹 N개+절단 평면)
 │   │   ├── SliceTargetDirector.cs   # 표적 유일 관리 지점(예약·확정·풀링)
@@ -129,56 +129,46 @@ Assets/
 
 ## 핵심 시스템
 
-### 1. 패턴인풋
-- 3x3 격자로 배치된 9개의 Point (Point_1 ~ Point_9)
-- 포인트 간 중심 간격: **700px**
-- 배치 좌표 (AnchoredPosition, 중심 기준):
-  - Point_1: (-700, -700) / Point_2: (0, -700) / Point_3: (700, -700)
-  - Point_4: (-700, 0)    / Point_5: (0, 0)     / Point_6: (700, 0)
-  - Point_7: (-700, 700)  / Point_8: (0, 700)   / Point_9: (700, 700)
-- **입력 영역과 플레이어 시점을 분리하지 않는다(몰입감).** 예전에는 `Canvas/TileArea`(우측 1280px 반투명 검정 스트립)가 입력 영역을 화면 오른쪽에 따로 떼어 놓았지만, 이 컨테이너와 `Boarder`는 제거됐다. 지금은 `PointBackground`가 **Canvas 직속**(형제 인덱스 1 — `AmbientEffectLayer` 위, `EffectOverlayLayer` 아래)이며 앵커·anchoredPosition 모두 화면 중앙(0.5, 0.5)/(0,0)이라 **Point_5가 화면 정중앙**에 온다(Canvas 3840x2160 기준 world (1920,1080)).
-- `PointBackground`는 좌표계 기준점 + `PatternHandler`/`InputHandler`의 부착 지점일 뿐 **더 이상 배경 판이 아니다**(`Image`/`CanvasRenderer` 제거). 캐릭터 위에 반투명 판이 덮이지 않는다.
-- 인덱스는 0~8 (Point_1 = index 0). 인덱스는 `PatternHandler.Initialize(i, this)`로 `patternPoints` **배열 순서에서 주입**된다(게임오브젝트 이름을 파싱하지 않는다).
+### 1. 패턴인풋 — 키 1~9 + 적 둘레의 포커스 링
+- **입력은 키보드 1~9 하나다**(`InputHandler.OnKeyPressed` → `PatternHandler.HandleKey`). 인덱스는 0~8(키 1 = 0). **획 긋기 시스템은 통째로 제거됐다** — 마우스 입력·드래그·입력 라인(`PatternLine`)·가이드 캡슐(`PatternGuideLine`)·통과 노드 자동 인식·판정 영역 축소·화면 중앙 노브(`Point_1~9`, `Point.cs`, `PatternLineRenderer.cs`). 상세: `docs/KeySlashCombat/`
+- **한 패턴에 같은 키가 다시 나올 수 있다**(`Pattern(1, 5, 1)`). 선으로 잇지 않으니 "한 점은 한 번만"의 근거가 없어 `Pattern.OnValidate`의 중복 검사를 지웠다. 링은 `(owner, position)`으로 회수하므로 같은 자리 링이 둘이어도 맞는 것만 사라진다. 노출보다 촘촘한 반복은 굽기 툴이 **경고**한다.
+- **포커스 링은 교전 중인 적의 몸 둘레에 뜬다** — 기준점 = 적 골반(`EnemyView.BodyAnchor`, 카메라 `frameAtHips`와 같은 점)의 화면 투영 + **키패드 방향 화면 기준 고정 오프셋**(`PatternHandler.ringKeyOffset`, 5 = 몸 중앙). 카메라가 돌아도 7은 언제나 좌상이다. 위치는 `LateUpdate`에서 매 프레임 추종하고 **스무딩을 걸지 않는다**(타이밍 단서는 위치가 아니라 크기라 흔들려도 판정이 안 깨진다). 화면 밖이면 여백(`ringScreenMargin`)만큼 안쪽으로 붙잡고, 카메라 뒤면 직전 위치를 유지한다.
+  - **⚠ `PatternHandler`는 적을 모른다** — `RingAnchorProvider`(큐 순번 → 월드 앵커)를 `EnemyDirector`가 등록한다. 비면 화면 중앙(튜토리얼 드릴·디버그).
+  - **⚠ 링은 상대가 정해지기 전에 뜬다**(노출 0.5초 > 상대 배정 시점, §11-1). 그래서 큐 시점에 **예측**(앞 엔트리가 처치면 다음 상대 후보, 아니면 같은 상대)하고 배정(`BindReservation`) 때 실제 상대로 **교체**한다(`Reservation.ringTarget`). 틀린 예측은 대개 잔여 삽입의 큐 취소가 링째 회수한다.
+  - 다수 교전은 **플레이어에게 가장 가까운 교전 적 하나**를 배정 순간에 골라 그 패턴 동안 고정한다(매 프레임 고르면 묶음이 튄다). 연타 링은 몸 중앙 하나.
+- **"딱 맞았다" 단서는 링 프리팹의 고정 고리**(`FocusRingView.targetRing`, 크기 = `endSize`)다 — 노브가 사라져 목표 크기를 보여 줄 것이 필요했다. 판정 색은 기존 `EffectManager` 판정 이펙트가 링이 있던 자리에 낸다.
+- **링에 키 번호(1~9)를 쓴다** — 설정 `GameProgress.ShowRingKeyLabel`(기본 켜짐, 일시정지 패널의 `Toggle`이 바꾼다). 연타 링은 설정과 무관하게 남은 타수.
+- `PatternHandler`가 붙은 오브젝트(구 `PointBackground`)는 이제 빈 컨테이너다(`FocusRingParent`의 부모).
 
-#### 판정 영역과 시각 표현의 분리
-- **Point 본체**(150x150): Image가 투명(알파 0) + `raycastTarget = true` → **판정(레이캐스트) 영역 전용**
-- **자식 `Visual`**(90x90): Knob 스프라이트, `raycastTarget = false` → **시각 표현 전용**. `Point.image` 필드가 이것을 가리키며 판정 색상(Perfect/Good/Miss)이 여기에 표시된다.
-- 판정 영역용 본체 Image는 `Point.hitGraphic` 필드가 따로 참조한다. **`image`와 `hitGraphic`은 서로 다른 Image이므로 혼동하지 말 것.**
+### 1-1. 키 베기 (KeySlashCombat)
+- **키를 누를 때마다 그 키의 베기가 나간다**(`CharacterActionPlayer.HandleKeySlash`, `PatternHandler.OnKeySlash`) — 판정과 무관하게. 키패드 자리가 칼이 **끝나는 방향**이다(1 = 우상→좌하, 9 = 좌하→우상, 5 = 찌르기). 클립은 `KeySlashSet` 하나가 들고 **같은 키를 연속으로 누르면 다음 변주**(0 → 1 → … → 0)이고 **사이에 다른 키가 끼면 0번**으로 돌아간다. 고르는 함수는 `KeySlashSet.Resolve(key, pressCount)` 하나이고 `pressCount`(같은 키 연속 횟수)는 `PatternHandler`가 세어 페이로드에 싣는다 — **애니메이션과 절단 각도가 같은 수로 같은 변주를 고른다**(각자 커서를 들면 언젠가 어긋난다). 곡 시작(`BeginSong`)에 리셋.
+- **입력은 셋으로 갈린다**(`KeySlashKind`):
 
-#### 패턴 가이드라인
-- 진행 중인 패턴이 지나갈 Point들을 순서대로 잇는 **반투명 캡슐 경로**를 표시해, 노드가 낙하하는 동안 패턴 모양을 미리 볼 수 있게 한다.
-- 구현: `PatternLineRenderer`의 `capsuleMode` 옵션 (별도 클래스 없음). 씬 오브젝트는 `PointBackground/PatternGuideLine`.
-- 인스펙터 조정 항목: `lineWidth`(캡슐 두께=원 지름), `normalColor`(채움), `outlineWidth`, `outlineColor`, `capSegments`.
-- 표시/소멸: `PatternHandler.SetPattern()`에서 생성(노드 스폰보다 먼저), 패턴 완료 시 페이드아웃.
-- **렌더 순서 규칙**: 가이드는 `PointBackground`의 **첫 자식**(Point/노드/입력 라인 아래), 실제 입력 라인 `PatternLine`은 **마지막 자식**(맨 위).
-- 상세: `docs/PatternGuideLine/`
+  | 입력 | 이름 | 적 대미지 | 점수 · 콤보 | 패턴 |
+  |---|---|---|---|---|
+  | 창 안 + 링이 가리키는 키 | 정타 | `matchDamage`(2) | Perfect/Good, 콤보 +1 | 진행 |
+  | 창 안 + 다른 키 | 변칙타 | `offKeyDamage`(1) | `offKeyWeight`배, **콤보 끊김** | 진행(`AllCorrect = false`) |
+  | 창 밖 | 헛손질 | 0 | **콤보 끊김**(판정 대상이 있을 때만) | 진행 안 함 |
 
-#### 동적 판정 영역 축소 (조작감)
-- 진행 중인 패턴에 **포함되지 않은** Point는 판정 영역이 축소된다 (`PatternHandler.inactiveHitAreaRatio`, 기본 0.5 → 150x150이 실질 75x75). 비율 기반이라 Point 크기를 바꿔도 따라온다(`SetHitAreaRatio`가 RectTransform의 현재 rect에서 패딩을 계산).
-- 구현: `Point.SetHitAreaRatio(ratio)`가 `hitGraphic.raycastPadding`을 조정 (RectTransform과 자식 Visual은 불변).
-- 적용/복구 시점: `SetPattern()`에서 축소, 패턴 종료 및 패턴 없는 대기 구간에서 9개 모두 복구.
-- `raycastPadding`은 마우스/터치 경로에만 영향을 준다. 키보드 입력(`ForceDown`)과 통과 노드 자동 인식은 레이캐스트를 거치지 않아 영향받지 않는다.
-- 상세: `docs/PointHitArea/`
-
-#### 노브 표시/숨김 (⚠ 판정 영역 축소와 기준이 다르다)
-- 지금 쓰이는 Point의 **노브(자식 `Visual`)만 보이고 나머지는 감춰진다**. `PatternHandler.knobFadeDuration`(기본 0.12초)로 빠르게 페이드.
-- **표시 기준은 살아 있는 모든 패턴(`activePatterns`)이 쓰는 Point의 합집합**이다(`ApplyKnobVisibility`). 판정 대상 하나만 보면 안 된다 — 링은 **큐에 얹히기만 한 패턴에도 스폰**되므로, 그렇게 하면 아직 감춰진 노브 위에서 다음 패턴의 링이 약 0.2초간 수축해 타이밍 단서가 깨진다. 합집합이라 "이전 패턴의 마지막 노드 = 다음 패턴의 첫 노드"인 인수인계 구간에서도 깜빡임이 없다.
-- 반면 **판정 영역 축소(`ApplyHitAreas`)는 `JudgeTarget` 기준을 유지한다.** 목적이 다르다 — 축소는 입력 오인 방지, 노브 표시는 시선 유도.
-- 페이드는 `Visual`의 **`CanvasGroup`** 알파로 한다. `Point.image`의 알파를 쓰면 안 된다 — `SetJudgementColor`/`ResetColor`가 알파 포함 색을 통째로 대입해 페이드를 덮어쓴다.
-- `CanvasGroup`은 `Visual` 서브트리에만 걸리므로 **부모 본체의 레이캐스트(`hitGraphic`)에는 영향이 없다. 노브를 감춰도 판정 영역은 살아 있다**(영역 제어는 위의 `inactiveHitAreaRatio`가 담당).
-- 상세: `docs/FocusRing/`
-
-#### 통과 노드 자동 인식
-- 3x3 격자에서 a→b로 직선을 그을 때 정확히 가운데를 지나는 노드가 있으면(예: 1→3은 2를 통과) 자동으로 입력 처리한다.
-- 구현: `PatternHandler.GetPassThroughIndex(a, b)` → 통과 노드에 `ForceDown()`. 상세: `docs/PatternPassThrough/`
-- **⚠ 같은 점은 자기 자신의 통과 노드가 아니다**(`a == b`면 -1). 중점 식은 그 경우 자기를 그대로 돌려주는데, `ForceDown`이 `OnPointPressed`를 다시 부르므로 **무한 재귀(StackOverflow)**가 된다. 예전에는 중복 입력 가드가 그 재진입을 막아 드러나지 않았지만 그 가드는 '지금 기다리는 노드'를 예외로 두므로, **재귀를 끊는 책임은 이 함수에 있다**(가드에 기대면 안 된다).
+- **⚠ 창이 닫힌 노드는 저절로 넘어간다**(`PatternHandler.SkipMissedNodes`, 마지막 노드 제외 — 그것은 만료가 처리한다). 예전엔 늦게라도 정답 키를 누르면 Miss로 진행했는데, 지금은 창 밖이 헛손질이라 넘겨 주는 주체가 없으면 **한 노드를 놓치는 순간 나머지가 전부 헛손질**이 된다.
+- **적 HP = 사슬의 공격 노트 수 × `matchDamage`** — 그래서 **편성대로(전부 정타) 치면 정확히 0 → 원콤 처치**, 변칙타가 섞이면 남고 잔여 삽입(§11-12)이 갚는다(끼울 노트 = `ceil(남은 HP / matchDamage)`).
+- **방어는 새 코드가 0줄이다** — 변칙타가 `MarkIncorrect`를 부르므로 기존 "실패 → 임팩트에 피격"이 그대로 "편성된 키가 아니면 맞는다"다.
+- **결정타(`Pattern.PlayerAttack`)는 특별 처치 전용이다** — 처치 엔트리가 다수 교전이거나 **정예 사슬**(`EnemyCue.elite`, 외형이 다른 `EnemyDirector.eliteDefinition`)이고 **사슬 전체가 정타**일 때만 예약된다(`EnemyCue.finisher` · `EnemyDirector.ChainAllMatched`). 그때 적은 견제·합 없이 가드로 서서 임팩트에 죽는다(플레이어 단독 연출). 첫 변칙타·놓친 노드에서 예약을 거둔다. **연타는 예외**(그 결정타는 마무리 일격이고 입력 마감이 거기 묶여 있다, §2-1). 방어(`PlayerParry`)는 예전 그대로.
+- 그 외 처치는 **마지막 노드의 키 베기가 마무리 일격**이고, 그 임팩트 프레임을 임팩트 앵커(`Deadline + ImpactOffset`)에 맞춘다(시작 지점 역산). 절단 각도도 그 변주의 평면(`KeySlashSet.Variant.bladePlane`)으로 고른다(§11-3).
+- **입력이 없으면 플레이어는 Idle이다** — 플레이어는 합(`OnExchangeCue`)을 듣지 않는다(대체 재생 포함). 적 쪽 합은 그대로다.
+- **같은 키 채터링**도 `handoverIgnoreDuration` 안이면 버린다(키별 마지막 입력 시각) — 한 패턴에 같은 키가 연달아 나올 수 있어서다. 연타는 제외.
+- 디버그: F4(`debugOffKeyKey`) = 다음 노드에 다른 키를 정시 입력(변칙타). 오토플레이로는 이 경로를 못 만든다. Miss 강제(F3)는 아무것도 누르지 않는다(무입력이 곧 Miss).
+- **변주 = 플레이어 클립 + 적 클립**(`Variant.enemyClip`). 적 임팩트(맞는 프레임)가 플레이어 판정 임팩트와 같은 순간이다. 적중(정타·변칙타)마다 교전 상대가 적 클립(**비면 세트의 `defaultEnemyClip` = Block_Break**, `KeySlashSet.HitClipOf` — 맞는 동작에만, 사망은 패턴 `EnemyDeath`로 폴백)을 재생하고(`EnemyView.PlayKeyReaction`, 그 노드의 적 합·`EnemyHit`보다 우선, 방어·특별 처치·연타 제외), 그 베기로 처치되면 그것이 사망 클립이다.
+- **배속은 박이 정한다** — 재생 구간이 `min(박 길이, 다음 노트까지)` 안에 끝나도록 올린다(**상한 없음**, 저작 배속이 하한 — 단 마지막 노드는 절단 순간 정렬이 이겨서 더 느려질 수 있다). 계산은 `KeySlashPlayback` 하나이고 플레이어와 적 반응이 같은 값을 쓴다(그래야 두 임팩트가 맞는다). 박 수는 `ClipAlignment.beats`(0이면 1박), 다음 노트는 `KeySlashInfo.NextNoteTime`. **일반 노드는 저작한 Start부터 재생한다**(docs/KeySlashStartPlayback) — 준비 동작이 보이고 칼은 입력보다 `(Impact − Start) / 배속` 뒤에 닿는다(판정·판정 이펙트·판정음은 입력 순간 그대로). ⚠ **적 맞는 클립은 Start→Impact가 짧아 즉시 틀면 칼보다 먼저 젖혀진다** — `ResolveEnemy`가 `delay`를 돌려주고 `EnemyView`가 그만큼 늦춰 시작한다(대기는 하나, `Resolve`·`MarkDying`·`ResetState`에서 지운다). 다음 키 입력은 시작 전인 적 반응을 지운다(그 입력이 플레이어 베기를 끊어 칼이 안 닿는다). 마지막 노드는 절단 순간에서 역산하는 예전 경로 그대로다(Start보다 앞으로는 안 간다). 예전의 `KeySlashSet.preRoll`(임팩트 직전 0.05초부터)은 연타 경로를 물려받은 것이라 삭제됐다 — 연타는 자기 `mashPreRoll`을 쓴다.
+- **임팩트마다 절단면 하나**다 — 판정 임팩트(마지막 베기) + 그 앞의 추가 임팩트(`extraImpactTimes`). 앞선 칼질의 면은 그 순간 적 골반 로컬로 옮겼다가 굽기 포즈(적 임팩트)의 골반에서 꺼낸다(시체는 한 번 굽히므로). 면은 무한 평면이라 몸 전체를 끝까지 가른다.
+- 저작: `Tools/Key Slash Tool`(배정·변주 추가·해제·두 배우 프리뷰·절단 미리보기·굽기). 가이드: `docs/!Guides/Guide_KeySlashSet.md` · 상세: `docs/KeySlashTool/`
+- **콤보 패턴**(docs/ComboPattern): `Pattern.comboVariants`(노드별 `KeySlashSet.Variant`)가 있으면 그 노드를 **정타**로 칠 때 키 베기 대신 그 클립 구간이 나간다(변칙타·헛손질은 키의 일반 베기 — 편성된 키가 아니면 막힌다). ⚠ **변주를 고르는 곳은 `KeySlashSet.Resolve(KeySlashInfo)` 하나다** — 플레이어 베기 · 적 맞는 동작 · 사망 클립 · 절단 각도가 전부 이것을 부르고, `EnemyDirector`는 마지막 적중의 키가 아니라 **고른 변주 자체**(`Reservation.lastVariant`)를 든다(완료 시점엔 패턴·노드를 몰라 다시 고르면 콤보를 놓친다). 생성은 Slash Path Tool `콤보` 탭(연속 클립 묶음 + 다단 클립, `Templates/Combos/`, `.meta` 원본 표식으로 중복 금지). ⚠ 콤보 조각 클립은 끝에 제자리 복귀 꼬리가 있어 **다음 조각은 앞 클립의 칼질 직후와 이어진다** — 노드 End가 그 지점이다. 가이드: `docs/!Guides/Guide_ComboPattern.md`
+- **검 경로 분석**: `Tools/Slash Path Tool`이 칼끝 궤적으로 클립의 방향(키 1~9)과 임팩트를 추정하고(무기 본 커브가 없으면 먼저 굽는다), 결과를 **에셋 라벨**(`SlashKey1~9`·`SlashMulti`·`SlashNone`)로 남긴다 — Key Slash Tool의 `후보 (키 N)`이 그것을 읽는다. Key Slash Tool·Beat Clip Tool 마크 편집에 `자동 임팩트`(값만 채움). 계산은 `Pattern/Core/SlashPath`(테스트됨) 하나. ⚠ **키 자동 배정은 안 한다**. ⚠ 클립 이름의 방향 표기·기존 마크는 정답이 아니다 — 검증은 썸네일·프리뷰를 눈으로 본다. ⚠ 실측 칼끝은 60~130 m/s라 순간이동은 절대 속도가 아니라 이웃 대비 배수로 거른다. FBX 클립 복제(원본 표식으로 중복 방지)와 **제자리 재생 맞추기**(외부 팩 클립의 XZ Bake Into Pose → 참조 클립 값, 판정은 골반 실측 이동)도 여기 있다. ⚠ 공용 프리뷰 `ClipMarkPreview`는 `SampleAnimation`이 아니라 Animator + PlayableGraph(Apply Root Motion 꺼짐)로 샘플링한다 — `SampleAnimation`은 루트 모션을 분리한 휴머노이드 클립도 골격째 보내 게임과 다르게 보인다. 가이드: `docs/!Guides/Guide_SlashPathTool.md` · 상세: `docs/SlashPathAnalyzer/`
 
 ### 2. 판정 시스템
 - `PatternHandler`가 판정을 담당한다. 윈도우(초): `perfectWindow`=0.05, `goodWindow`=0.10.
   **⚠ 이 둘은 씬별 직렬화 값이다** — 난이도의 손잡이가 코드가 아니라 씬에 있다. `Tutorial` 씬은 0.10 / 0.25를 쓴다(연습이라 넓다). 값을 바꾸면 `Deadline`(= 마지막 노드 + `goodWindow`)도 같이 움직이고, 그것이 임팩트 앵커라 **절단·사망 클립·카메라·히트스톱이 전부 그만큼 뒤로 따라온다** — 어긋나는 게 아니라 같이 움직이므로 안전하다.
-- `AddPattern(int index)`가 입력을 판정한다:
-  - **오답 인덱스**: `AllCorrect`만 취소하고 Miss 색 표시, 진행하지 않음(패턴 정체).
-  - **정답 인덱스**: `delta = |Time.time - ExpectedTime|` → `Judge(delta)`로 Perfect/Good/Miss 결정. 정답 노드 위 "타이밍 Miss"는 진행(`Advance`)된다.
+- `JudgeInput`이 키 입력을 판정한다(§1-1의 세 갈래): `|Time.time − ExpectedTime| ≤ goodWindow`면 정타(링의 키)·변칙타(다른 키) — 둘 다 타이밍은 Perfect/Good로 나오고 진행한다. 창 밖은 헛손질(상태 불변). 창이 닫힌 노드는 `SkipMissedNodes`가 Miss로 넘긴다. **⚠ 예전의 "오답 인덱스 = 정체"는 폐기됐다.**
 - 판정 결과 `JudgementResult`(Perfect/Good/Miss)는 색상·이펙트·캐릭터 액션의 분기 키로 쓰인다.
 - **⚠ 패턴 실패의 뜻이 `StageMode.Loop`에서 달라졌다**(§16). 판정 자체는 한 줄도 안 바뀌었지만, 공격 패턴을 실패하면 **그 엔트리가 소비되지 않고 다시 나온다** — `PatternHandler`는 여전히 그것을 모르고 `ChartPlayer`가 `OnPatternComplete`를 듣고 정한다.
 - **⚠ 지각 허용치가 노드마다 다르다 — 마지막 노드만 구조적으로 좁다.** 중간 노드는 아무리 늦어도 `Deadline` 전이면 입력이 먹고 진행되지만(늦은 만큼 Miss), 마지막 노드의 지각 허용치는 `goodWindow`(0.1초) 그 자체다 — 그 뒤엔 패턴이 이미 회수돼 **색도 소리도 없이 삼켜진다**. `PatternHandler.judgeGraceDuration`(기본 0 = 예전 동작)이 **회수만** 그만큼 미뤄 그 창을 넓힌다. **`Deadline` 자체는 안 민다** — 그것은 임팩트 앵커(§6·§11)라 밀면 절단·사망·카메라 정렬이 통째로 밀린다. 판정 결과도 안 바꾼다(늦으면 여전히 Miss). **뒤에 대기 패턴이 있으면 유예가 없고**(승계가 밀려 입력이 끝난 패턴으로 샌다) **연타도 제외**한다(입력 마감을 `MashInputDeadline`이 따로 든다). 곡 재생 중에는 대기 패턴이 거의 항상 있어 **사실상 튜토리얼용 손잡이**다.
@@ -206,6 +196,7 @@ Assets/
 **`Pattern`** (ScriptableObject, `PatternSpace`) — 패턴의 **'모양 원본'**. 진행 상태를 갖지 않는다.
 - **교전 배치는 패턴이 든다**(`engageOffsets : List<Vector2>`, 임팩트 시점 플레이어 기준 결투 축 로컬 평면 m — `y`=앞, `x`=오른쪽). **⚠ 리스트 길이가 곧 교전 인원이다**(`EngagedCount`) — 인원을 따로 두면 "인원 3인데 오프셋 2개"가 표현 가능해진다. **비우면 마주보고 한 명**(예전 경로)이라 기존 템플릿 회귀 0. 자리 계산은 `Pattern/Core/EngageSlots`(asmdef·테스트됨)이고 **런타임과 짝 에디터가 같은 함수를 부른다**. ⚠ 저작 지점은 **짝 에디터의 배치 패드 하나**다(인스펙터는 읽기 전용 요약). ⚠ **연타와 다수는 같이 못 쓴다**(`OnValidate`가 막는다 — `PlayMashReaction`이 상대 하나만 젖힌다). 상세: `docs/PatternMultiTarget/`
 - `PatternData[]`(각 `index` 0~8의 나열), `GetNodeType(position)`(0=Start, 마지막=End, 그 외=Progress), 그리고 **클립 슬롯들**(`PlayerAttack`·`PlayerParry`·`EnemyAttack`·`EnemyFeint`·`EnemyHit`·`EnemyParry`·`EnemyDeath` — 전부 `ClipAlignment`). 클립은 '모양에 종속된 정적 데이터'라 에셋에 두어도 원칙과 충돌하지 않는다.
+- **노드별 콤보 변주**(`comboVariants`, docs/ComboPattern) — 비면 예전 동작. 정타에서만 쓰이고 고르는 곳은 `KeySlashSet.Resolve(KeySlashInfo)` 하나다(§1-1).
 - 진행 상태를 에셋에 두면 같은 템플릿을 쓰는 두 패턴이 동시에 살아 있을 때 서로의 상태를 덮어쓴다 → 그래서 상태는 `ActivePattern`으로 분리.
 
 **`ActivePattern`** (일반 C# 클래스) — 재생 중인 패턴 하나의 **런타임 상태**.
@@ -221,12 +212,11 @@ Assets/
 - 상세: `docs/PatternOverlap/`
 
 #### 입력 계층 규칙 (중요)
-- **중복 입력 방지의 진실의 원천은 `PatternHandler.connectedIndices` 하나다.** 이미 입력된 Point는 `OnPointPressed`의 가드에서 걸러진다. 이 기록은 **패턴이 끝날 때마다 클리어**되어 다음 패턴에서 같은 Point를 다시 쓸 수 있다. (예전 `Point.isBusy`는 스트로크가 끝나야 풀려 패턴 경계에서 입력을 삼켜 제거됨.)
-- **⚠ 그 가드에서 '지금 기다리는 노드'는 빠진다.** 이 기록에는 **오답 입력도 함께 쌓인다**(`AppendPointToLine`이 판정과 무관하게 부른다) — 그래서 예외가 없으면 **뒤에 나올 노드를 순서 전에 한 번 스친 순간 그 노드가 그 패턴에서 영영 막힌다.** 제때 눌러도 색도 소리도 없이 삼켜지므로 화면상 "마지막 노트만 입력이 안 되는" 것으로 보인다(`Pattern(6, 7, 3, 4)`처럼 손이 되돌아오는 배열에서 잘 난다). 판정 대상은 `Advance`로 즉시 다음 노드로 넘어가고 한 패턴에 같은 인덱스가 두 번 올 수 없으므로(`Pattern.OnValidate`), 이 예외가 중복 판정을 만들지는 않는다.
-- **`IsDragging`과 `IsMouseDragging`을 구분한다.** `IsDragging`은 키보드 스트로크 중에도 true다. `Point.OnPointerEnter`(지나가며 입력)는 반드시 **`IsMouseDragging`**을 봐야 한다(안 그러면 키보드 입력 중 마우스 호버만으로 입력됨).
-- 키보드 스트로크는 패턴 완료/만료 시 종료된다. **마우스 드래그는 패턴 경계에서 끊지 않는다**(다음 패턴으로 이어 그을 수 있어야 함).
-- **⚠ 승계 직후에는 입력을 잠깐 안 받는다**(`PatternHandler.handoverIgnoreDuration`, 기본 0.08초). 완료(마지막 노드 판정)와 다음 패턴의 승계가 **같은 프레임**이라(`CompletePattern`), 마지막 타의 여운 — 더블탭·키 채터링·같은 Point 위에서 다시 튀는 `OnPointerEnter` — 이 **그대로 다음 패턴 첫 노드의 입력이 되어 큰 음수 delta로 Miss를 먹인다.** 화면에서는 *"마지막 노트 근처만 판정이 이상하다"*로 보인다. §4가 말하듯 **이전 패턴의 마지막 노드와 다음 패턴의 첫 노드가 같은 Point인 쌍이 채보당 7~28개**라 흔하다. ⚠ **정상 입력은 못 먹는다** — 엔트리 최소 간격이 0.4초라 다음 패턴의 첫 노드는 완료로부터 최소 0.2초 뒤에야 자기 창에 들어온다. ⚠ **연타는 제외**한다(창이 열린 순간부터 타수를 세므로 앞머리를 버리면 손해이고, 초과 타격 누수는 §2-1의 완료 규칙이 이미 막는다). 이 위험을 연타는 처음부터 알고 막아 뒀고, 일반 패턴은 완료를 미룰 수 없어(다음 패턴이 곧바로 판정 대상이어야 한다) **입력 쪽에서** 막는다.
-- 상세: `docs/KeyboardInputStuck/`
+- 입력 경로는 `InputHandler.OnKeyPressed → PatternHandler.HandleKey` 하나다. 키 하나 = 공격 하나이고 **같은 키 두 번 = 두 번 공격**이다(예전 `connectedIndices` 중복 가드·`IsDragging`/`IsMouseDragging`·스트로크 개념은 획 긋기와 함께 삭제됐다).
+- 키 입력마다 `OnKeySlash`가 **정확히 한 번** 나간다(가드 통과 후). `OnNodeConnected(index, 위치)`도 키 입력마다 난다(그 키 링 자리) — 이펙트·`WaitInputStep`·`TutorialDirector`가 듣는다.
+- **⚠ `OnKeySlash`는 판정 이벤트(`OnNodeJudged`)와 완료보다 먼저 나간다** — `EnemyDirector`가 마지막 적중 키를 같은 프레임의 완료 디스패치 전에 알아야 절단 각도를 고른다.
+- **⚠ 승계 직후에는 입력을 잠깐 안 받는다**(`PatternHandler.handoverIgnoreDuration`, 기본 0.08초). 완료(마지막 노드 판정)와 다음 패턴의 승계가 **같은 프레임**이라(`CompletePattern`), 마지막 타의 여운(더블탭·키 채터링)이 **그대로 다음 패턴 첫 노드의 입력**이 된다. ⚠ **정상 입력은 못 먹는다** — 엔트리 최소 간격이 0.4초라 다음 패턴의 첫 노드는 완료로부터 최소 0.2초 뒤에야 자기 창에 들어온다. ⚠ **연타는 제외**한다. 같은 노브가 같은 키의 연속 입력도 막는다(§1-1).
+- 상세: `docs/KeyboardInputStuck/` · `docs/KeySlashCombat/`
 
 ### 4. 포커스 링 시스템
 - `FocusRingView`(IPoolable): `Pool`(PoolKey.FocusRing)로 재사용. **입력해야 할 Point 자리에 고정된 채 크기만 줄어든다** — 링이 노브와 정확히 같은 크기가 되는 순간이 입력 타이밍이고, 그때 `OnArrived`를 발행한다.
@@ -270,6 +260,7 @@ Assets/
   - 일괄 도구: `killOnSuccess` 전부 켜기/끄기 / 매 N번째만. `killOnSuccess` 기본값은 **켜짐**.
 
 ### 6. 캐릭터 액션 (CharacterActionPlayer)
+- **⚠ (docs/KeySlashCombat) 공격 패턴의 결정타는 특별 처치일 때만 예약된다** — 그 외에는 마지막 키 베기가 마무리 일격이다(§1-1). 아래 결정타 정렬 규칙은 특별 처치·방어(`PlayerParry`)·연타 마무리에 그대로 적용된다.
 - **⚠ 구독하는 것은 `OnJudgeTargetBegan`이다**(`OnPatternComplete`가 아니다 — 그 이벤트는 이 클래스에 배선돼 있지 않다). 판정 대상이 되는 순간 **패턴별 베기 클립(`Pattern.PlayerAttack`, 적이 공격자면 `PlayerParry`)을 예약**하고, 임팩트에서 와인드업만큼 역산한 시각에 시작한다. 슬롯이 비면 무연출이다 — 구 `SuccessAnimationClip` + 트림 4필드 폴백은 제거됐다(전 템플릿이 `ClipAlignment`로 이관 완료).
 - **⚠ 실패해도 칼은 나간다 — 취소는 '맞는 패턴'에서만 한다.** 예약 시작이 **대개 마지막 노드보다 이르므로**(와인드업 실측 p50 0.26초 > `goodWindow` 0.1초), 첫 미스에서 예약을 버리면 **미스가 이를수록 클립이 통째로 사라지고 늦으면 나오는 비대칭**이 난다. 화면에 남아야 하는 사실은 "안 휘둘렀다"가 아니라 **"휘둘렀는데 막혔다"**다. **⚠ 그 경로에서 `RaiseSwingEnded`를 부르면 안 된다** — `swingActive`가 내려가 히트스톱 가드가 풀리고 칼날 트레일이 스윙 도중에 꺼진다.
 - **⚠ 정렬은 실패 경로에서도 그대로 성립한다** — 미스는 `Deadline`을 움직이지 않으므로(오답은 패턴을 정체시키고 만료로 끝나며, 정답 노드 위의 타이밍 Miss는 진행만 한다) `impact = Deadline + ImpactOffset`이 불변이다.
@@ -282,9 +273,10 @@ Assets/
 - **겹침 방지 배속**: 다음 패턴까지의 여유(`NextLastNodeTime`)보다 클립이 길면 `AttackSpeed`로 압축하되 `maxAttackSpeed`(기본 2.5) 상한. 상한으로도 안 담기면 다음 액션 CrossFade가 현재 액션을 끊는다(의도된 동작). 상세: `docs/CharacterAction/`
 - **공격 종료 후 복귀**: (⚠ 다음 교전 출발이 상한에 걸리면 `CutForDeparture`가 트림 끝을 지금으로 당긴다 — §11-2 · docs/ArrivalSnap) 트림 끝(`actionEndTime`)은 재생 끝이 아니라 **복귀 시작점**이다(클립은 계속 재생되며 마무리 동작이 이어진다). 여기서 `AttackSpeed`를 1로 되돌리고, `recoveryHoldDuration` 동안 마무리 동작을 노출한 뒤(공통) **세 경로**로 갈린다 — ① 다음 공격이 `comboLinkWindow`(1.0초) 안이면서 `minRunExposure`(0.35초)보다 촘촘히 붙으면 **웨이트 1을 유지**한 채 바로 잇고(Run·Release 생략, 깜빡임 방지), ② `comboLinkWindow` 안이되 간격에 여유가 있으면 웨이트를 0으로 내려 **그 사이 Sprint(`Sprint_HS`)를 노출**한 뒤 다음 공격에서 다시 올리며(Release 생략, 실측상 주 경로 ≈95%), ③ `comboLinkWindow` 밖(곡 공백)이면 **Release를 압축 완주**시킨 뒤 Run으로 페이드한다. **Release 진입은 코드가 유일하게 통제한다** — 애니메이터의 Attack→Release ExitTime 전이는 제거했다(과거 이 전이가 연계 중에도 Release를 새어나오게 한 버그의 원인). **base 로코모션 클립은 경로에 따라 갈린다** — 경로 ②는 Sprint, 경로 ③은 Run으로 코드가 base `Running Layer`를 CrossFade(`SwitchBaseState`). ⚠ **경로 ②의 Sprint는 '수렴 중일 때만' 참이다** — `SwitchBaseStateUnlessConverging`는 수렴 중에는 물러나므로, 이미 도착해 서 있으면(사슬처럼 이동이 0인 구간) Idle로 떨어진다. 안 그러면 제자리에서 다리만 젓는다. 상세: `docs/ReleaseRecovery/`
 - **확장 포인트**: `OnSwingBegan` / `OnSwingEnded` — 스윙(베기) 트림 구간의 시작·끝. **성공 베기에서만** 발행되고(피격 클립은 제외), 트림 끝뿐 아니라 **인터럽트(연계·미스)에서도 종료가 나온다**. '칼을 휘두르는 동안'에만 붙는 연출은 이 이벤트만 구독한다.
-- **칼날 트레일은 애니메이션 클립 이벤트가 켜고 끈다** — 코드가 관여하지 않는다. 이벤트를 구독해 제어하던 `WeaponTrailController`는 그 방식으로 갈아탄 뒤 어디에도 배선돼 있지 않아 삭제했다. ⚠ 그래서 지금 `OnSwingBegan`/`OnSwingEnded`는 **구독자가 없는 확장 포인트**다(발행은 계속된다 — `swingActive` 플래그가 히트스톱 가드로 쓰이므로 발행 경로 자체를 지우면 안 된다). 옛 설계: `docs/WeaponTrail/`
+- **칼날 트레일은 애니메이션 클립 이벤트가 켜고 끈다** — 코드가 관여하지 않는다. ⚠ **키 베기(§1-1)만 예외**다 — 이벤트가 없는 클립(MediumAttk1·2)이 있고 Start보다 뒤에 찍힌 이벤트는 준비 동작 동안 트레일을 안 켜므로, `HandleKeySlash`가 같은 메시지를 Animator 오브젝트에 보내 켜고 그 스윙의 `RaiseSwingEnded`(트림 끝·인터럽트)에서 끈다. 이벤트를 구독해 제어하던 `WeaponTrailController`는 그 방식으로 갈아탄 뒤 어디에도 배선돼 있지 않아 삭제했다. ⚠ 그래서 지금 `OnSwingBegan`/`OnSwingEnded`는 **구독자가 없는 확장 포인트**다(발행은 계속된다 — `swingActive` 플래그가 히트스톱 가드로 쓰이므로 발행 경로 자체를 지우면 안 된다). 옛 설계: `docs/WeaponTrail/`
 
 ### 6-1. 합 — 노드마다 재생되는 클립 (DuelStandoff)
+- **⚠ (docs/KeySlashCombat) 플레이어 쪽 합은 꺼졌다** — 입력이면 키 베기(§1-1)가, 무입력이면 Idle이 대신한다(`CharacterActionPlayer`가 `OnExchangeCue`를 구독하지 않는다). 아래는 **적 쪽 합**과 신호 규칙으로만 유효하다. 특별 처치 예약 중에는 적도 합을 받지 않는다.
 - **노드 i마다 두 배우가 짧은 공방(합)을 한 번 주고받는다.** 데이터는 `Pattern.playerExchangeClips` / `enemyExchangeClips`(원소 i = 노드 i, 0 … 노드 수 − 2). **마지막 노드에는 합이 없다** — 그 자리는 결정타(`PlayerAttack`/`PlayerParry`, 적은 `EnemyAttack`)가 든다. 결정타 정렬(§6)은 한 줄도 안 바뀌었다. ⚠ 예전의 리드인(마지막 클립 앞에 이어 붙여 비율 하나로 압축)은 **삭제됐다**(필드는 `FormerlySerializedAs`로 이관 — 쓰던 템플릿이 0개였다).
 - **시작은 둘 중 먼저 오는 쪽이고 노드마다 정확히 한 번이다**(`PatternHandler.OnExchangeCue`, `ExchangeCueInfo`) — ① **입력**: 노드 i가 Good/Perfect인 순간 — 예정 시각보다 일찍 쳤으면 처음부터, **늦게 쳤으면 Impact까지 배속을 올려 따라잡아** 예정 시각에 시작했을 때와 같은 순간에 칼이 닿게 하고(Impact 뒤는 원래 박 배속), 못 따라잡으면(이미 지났거나 상한 초과) 늦은 만큼 시작선을 자른다(`ExchangePlayback`, 테스트됨) ② **대체 재생**: 그 노드의 Good 창이 닫힐 때(`NodeTime + goodWindow`)까지 입력이 없으면, **지난 시간만큼 앞으로 감아** 예정 시각에 시작한 것과 같은 프레임에서. **Miss 입력은 '입력 없음'으로 친다** — 그래서 어느 노드든 합은 반드시 나오고 박이 안 끊긴다(§6 "실패해도 칼은 나간다"의 연장).
   - **⚠ 타이머는 `PatternHandler` 하나다**(`ActivePattern.NextCueNode` 커서). `Update`에서 `ExpireOverduePatterns`보다 **먼저** 돌아 정체된 패턴도 만료 전에 남은 합을 다 낸다. 입력으로 노드 i를 내면 커서는 i + 1로 간다.
@@ -695,6 +687,7 @@ Assets/
 - 상세: `docs/PatternChain/`
 
 ### 11-12. 적 체력 — 처치는 체력 0, 남으면 잔여 패턴 (EnemyHealth)
+- **⚠ (docs/KeySlashCombat) 체력 단위는 대미지다** — 사슬 HP = 공격 노트 수 × `matchDamage`(2), 정타 −2 · 변칙타 −1(`offKeyDamage`). 끼울 잔여 노트 = `ceil(남은 HP / matchDamage)`. 아래의 "한 타 = 1"은 이 단위로 읽는다. 값은 `EnemyDirector.MatchDamage` 하나에서 읽는다(`ChartPlayer`가 복제하지 않는다).
 - **체력 = 사슬의 공격 노트 합**(연타 = 목표 타수, 방어 = 0). `ChartPlayer.BuildCursors`가 사슬 첫머리 엔트리에 찍고(`EnemyCue.chainHealth`, `[NonSerialized]`) `EnemyDirector.BindReservation`이 그 엔트리를 배정할 때 **통째로 잡는다** — 엔트리마다 더하면 바가 사슬 도중에 다시 차오른다. 처치 시점 값은 "처치 엔트리 노트 + 앞선 비처치 공격 엔트리 노트 − 맞힌 수"다.
 - **Good/Perfect 한 타마다 1 감소**(`OnNodeJudged` · 연타는 `OnMashHit.Scored`). 지금 판정 대상 예약의 템플릿과 같을 때만, 0에서 멈춘다(초과 타격은 버린다). **Miss는 안 깎는다.**
 - **처치 엔트리에서 체력 0이면 처치**다 — ⚠ `AllCorrect`를 안 본다(오답 인덱스를 스쳐도 노트는 다 맞혔을 수 있다). 방어 처치 엔트리는 체력 0 && 성공. **체력을 안 잡은 교전**(튜토리얼 드릴·디버그 — 채보를 안 거침)은 예전 처치식(성공 여부)이다.
@@ -706,6 +699,7 @@ Assets/
 - 상세: `docs/EnemyHealth/` · 결정 기록: `docs/DuelStandoff/Decisions_DuelStandoff.md`
 
 ### 11-3. 적 사망 클립과 절단 시점
+- **⚠ (docs/KeySlashCombat · docs/KeySlashTool) 절단은 마지막으로 적중한 키 베기의 면들이 우선이다** — `KeySlashSet.Resolve(key, pressCount).bladePlanes`(여러 장)가 있으면 그것으로, 없으면 아래의 `Pattern.BladePlane`(한 장). 매칭은 `SliceMatch.ScoreSet`(각 면의 최근접 점수 평균 + 장수 차 벌점) 하나이고 한 장끼리는 예전 `Score`와 같은 값이다. 세트 쪽은 `SliceSet.MatchPlanes`(`bakedBladePlanes`, 비면 한 장). 그 키 베기의 처치는 사망 클립도 변주의 적 클립이다. 특별 처치는 결정타(패턴의 평면·`EnemyDeath`) 그대로.
 - **⚠ 어느 각도로 갈라지는가는 패턴의 스윙이 정한다.** `EnemyDefinition.deathSliceSets[]`가 각도별 세트를 들고, 패턴은 자기 `playerAttack` 임팩트 프레임에서 유도된 평면(`Pattern.BladePlane`) 하나만 든다 — `ResolveDeathSet`이 `SliceMatch`로 **가장 비슷한 각도로 구워진 세트**를 고른다.
   - **세트를 키가 아니라 기하로 고른다.** 인덱스·enum으로 고르면 패턴마다 키를 정해야 하고 새 각도마다 enum이 늘지만, 평면으로 고르면 **저작 필드가 0개**고 근처 각도가 이미 구워져 있으면 **굽기 0회로 재사용**된다. 굽는 횟수가 패턴 수(계속 증가)가 아니라 **서로 다른 각도 수**(포화)를 따라간다.
   - **⚠ 좌표계가 둘이고 섞으면 안 된다.** `SliceSet.BakedPlanes`는 **메쉬 로컬**(실제로 메쉬를 자르는 값), `Pattern.BladePlane`·`SliceSet.BakedBladePlane`은 **적 루트 로컬**(canonical — 비교 전용). 메쉬 로컬은 리그 구조에 종속이라 적 종류를 넘나들며 비교하면 조용히 헛것을 비교한다. 적 루트는 발바닥이라 휴머노이드끼리 의미가 같다.
@@ -735,6 +729,7 @@ Assets/
 ---
 
 ### 12. 점수 · 콤보 (ScoreCombo)
+- **⚠ (docs/KeySlashCombat) `ScoreDirector`는 `OnNodeJudged`(키 일치 여부) + `OnMashHit`(Scored) + `OnKeySlash`(헛손질)를 듣는다** — `OnJudged`는 더 안 듣는다. 변칙타는 `offKeyWeight`(0.4)배이고 **콤보는 정타만 잇는다**(변칙타·헛손질·놓친 노트가 끊는다, 헛손질은 판정 대상이 있을 때만). SSS에 `offKey == 0`이 붙었다. 아래의 "오답 인덱스는 이벤트를 안 낸다"는 이제 "창 밖 입력"으로 읽는다.
 - **`ScoreDirector`**: 채점의 유일 관리 지점. `PatternHandler`·`ChartPlayer`의 기존 이벤트만 구독하는 순수 소비자 — **`PatternHandler`는 채점을 위해 한 줄도 고치지 않는다**(§7의 관심사 분리와 같은 규율). 순수 계산은 `Score/Core/ScoreMath`(asmdef·테스트됨)에 있고, `JudgementResult`를 **모른다**(그 타입은 Assembly-CSharp라 asmdef가 참조할 수 없고, 들어오는 것은 이미 세어진 개수뿐이다).
 - **⚠ 놓친 노트는 이벤트로 오지 않는다.** `OnJudged`는 **친 노트**에서만 나고 — 오답 인덱스는 발행조차 안 하며(`AddPattern`의 조기 return) 무입력은 아예 판정되지 않는다. 그래서 셈법은 **패턴이 끝날 때의 뺄셈** 하나다: `Template.AllData.Count − 그 패턴에서 난 OnJudged 수`(`ScoreMath.MissedNotes`).
 - **⚠ `OnFocusRingMissedArrival`을 채점에 쓰면 안 된다.** 이름은 "놓쳤다"지만 아니다 — 링의 수축 완료는 **`ExpectedTime` 정각**에 발행되는데 판정 창은 거기서 `goodWindow`만큼 더 열려 있다. **늦은 쪽 Perfect/Good이 전부 이 이벤트를 먼저 발행**하므로, 이걸로 콤보를 끊으면 정확히 친 노트의 절반이 콤보를 끊는다.

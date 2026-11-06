@@ -713,7 +713,37 @@ namespace ChartGen
             WarnEngagedCapacity();
             WarnLoopLength();
             WarnNegativeSpawn();
+            WarnSameKeyRingOverlap();
             return true;
+        }
+
+        /// <summary>
+        /// 한 엔트리 안에 같은 키가 노출 시간보다 촘촘히 다시 나오면 링 둘이 한 자리에 겹친다(docs/KeySlashCombat Step 2-2).
+        /// 패턴 경계의 겹침(§4)과 같은 현상이라 막지 않고 알리기만 한다.
+        /// </summary>
+        private void WarnSameKeyRingOverlap()
+        {
+            for (int i = 0; i < drafts.Count; i++)
+            {
+                var d = drafts[i];
+                if (d.template == null || d.template.IsMash || d.onsetTimes == null) continue;
+
+                var data = d.template.AllData;
+                int count = Mathf.Min(data.Count, d.onsetTimes.Length);
+                for (int a = 0; a < count; a++)
+                for (int b = a + 1; b < count; b++)
+                {
+                    if (data[a].index != data[b].index) continue;
+
+                    float exposure = d.exposureDurations != null && b < d.exposureDurations.Length ? d.exposureDurations[b] : 0.5f;
+                    float gap = d.onsetTimes[b] - d.onsetTimes[a];
+                    if (gap >= exposure) continue;
+
+                    Debug.LogWarning(
+                        $"[PatternChartWindow] {i}번 엔트리('{d.template.name}')에서 키 {data[a].index + 1}이(가) {gap:0.00}s 만에 다시 나옵니다 - " +
+                        $"노출({exposure:0.00}s)보다 짧아 링 둘이 한 자리에 겹칩니다.");
+                }
+            }
         }
 
         /// <summary>

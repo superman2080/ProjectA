@@ -74,6 +74,13 @@ public class ScoreMathTests
     }
 
     [Test]
+    public void OffKeyNotesEarnOnlyOffKeyWeight()
+    {
+        Assert.AreEqual(0.4f, ScoreMath.NoteAchievement(0, 0, 50, 0.6f, 50, 0.4f), 1e-6f);
+        Assert.AreEqual(0.7f, ScoreMath.NoteAchievement(25, 0, 50, 0.6f, 25, 0.4f), 1e-6f);
+    }
+
+    [Test]
     public void MissedNotesOnlyCountsTheGap()
     {
         Assert.AreEqual(3, ScoreMath.MissedNotes(nodeCount: 5, judgedCount: 2));

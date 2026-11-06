@@ -54,7 +54,8 @@ namespace ChartGen
             return new EnemySpace.EnemyCue
             {
                 killOnSuccess = source.killOnSuccess,
-                projectile = source.projectile
+                projectile = source.projectile,
+                elite = source.elite
             };
         }
 
@@ -1200,6 +1201,16 @@ namespace ChartGen
             draft.enemyCue.killOnSuccess = EditorGUILayout.Toggle(
                 new GUIContent("성공 시 처치", "이 공격을 성공하면 현재 상대를 처치하고 다음 적으로 넘어간다. 실패하면 교전이 이어진다."),
                 draft.enemyCue.killOnSuccess);
+            // 정예는 사슬의 처치 엔트리가 정한다(docs/KeySlashCombat Step 4-1) — 사슬 중간 엔트리에서는 의미가 없다.
+            using (new EditorGUI.DisabledScope(!draft.enemyCue.killOnSuccess))
+            {
+                draft.enemyCue.elite = EditorGUILayout.Toggle(
+                    new GUIContent("정예 사슬", "이 사슬 전체가 외형이 다른 정예 적(EnemyDirector.eliteDefinition)과 싸운다.\n" +
+                                   "사슬 전체를 정타로 끝내면 특별 처치(Pattern.PlayerAttack)가 나간다."),
+                    draft.enemyCue.elite && draft.enemyCue.killOnSuccess);
+            }
+            if (!draft.enemyCue.killOnSuccess) draft.enemyCue.elite = false;
+
             draft.enemyCue.projectile = (SliceSpace.SliceSet)EditorGUILayout.ObjectField(
                 new GUIContent("원거리 오브젝트", "일반 메쉬 모드로 구운 세트만 쓸 수 있다. 비우면 없음."),
                 draft.enemyCue.projectile, typeof(SliceSpace.SliceSet), false);

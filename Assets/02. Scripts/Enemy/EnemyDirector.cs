@@ -161,6 +161,20 @@ namespace EnemySpace
         [Tooltip("등장시킬 적 종류. 여러 종을 넣으면 같은 모델 반복이 티 나지 않는다.")]
         [SerializeField] private EnemyDefinition[] rosterPool;
 
+        [Tooltip("정예 적(외형이 다른 적, docs/KeySlashCombat Step 4-1). 채보의 처치 엔트리에 elite가 켜진 사슬이 이 적과 싸운다.\n" +
+                 "비우면 정예 사슬도 일반 적과 싸운다(경고 1회).")]
+        [SerializeField] private EnemyDefinition eliteDefinition;
+
+        [Header("Key Slash (docs/KeySlashCombat)")]
+        [Tooltip("정타(링이 가리키는 키) 한 타의 대미지. 사슬 HP = 공격 노트 수 × 이 값이라, 전부 정타면 정확히 0이 된다(원콤 처치).")]
+        [Min(1)][SerializeField] private int matchDamage = 2;
+        [Tooltip("변칙타(다른 키) 한 타의 대미지.")]
+        [Min(0)][SerializeField] private int offKeyDamage = 1;
+        [Tooltip("키 베기 클립 세트 — CharacterActionPlayer와 같은 에셋. 마지막으로 적중한 키의 절단 평면을 여기서 읽는다.")]
+        [SerializeField] private KeySlashSet keySlashSet;
+        [Tooltip("링 묶음 기준점 = 적 골반(휴머노이드). 골반을 못 찾으면 루트에서 이 높이(m).")]
+        [SerializeField] private float ringAnchorFallbackHeight = 1.0f;
+
         [Tooltip("절단 세트 매칭에서 절단면 '높이' 차이에 매기는 가중치(도/m). 점수 = 각도차(도) + 이 값 × 거리차(m).\n" +
                  "기본 60이면 1cm ≈ 0.6도 — 목이냐 허리냐가 각도만큼 중요하다고 보는 값이다.\n" +
                  "올리면 높이를 더 따지고, 0이면 각도만 본다.")]
@@ -417,6 +431,27 @@ namespace EnemySpace
             /// 플레이어는 <b>그 전에</b> 적 앞에 도착해 있어야 한다(§연타).
             /// </summary>
             public float firstNodeTime;
+
+            /// <summary>
+            /// 포커스 링 묶음이 둘러쌀 적(docs/KeySlashCombat D12). 큐 시점에 예측하고 배정 시점에 실제 상대로 바꾼다 —
+            /// 링은 판정 대상이 되기 0.5초 전에 뜨는데 상대는 앞 패턴이 끝나야 정해지기 때문이다.
+            /// </summary>
+            public EnemyView ringTarget;
+
+            /// <summary>
+            /// 마지막으로 적중한 키 베기가 쓴 변주(<c>KeySlashSet.Resolve(KeySlashInfo)</c>로 그 입력에서 고른 것). 절단 각도 = 그 변주의 평면,
+            /// 마지막 노드면 그 적 클립이 맞는·사망 동작. null이면 없음. 키·입력 횟수가 아니라 변주를 드는 이유: 콤보 변주는 패턴·노드로 정해진다(docs/ComboPattern).
+            /// </summary>
+            public KeySlashSet.Variant lastVariant;
+
+            /// <summary>마지막 노드를 키 베기가 적중했다 — 그 변주의 적 클립이 맞는 동작·사망 동작이 된다(docs/KeySlashTool D17·D18).</summary>
+            public bool lastNodeLanded;
+
+            /// <summary>키 반응을 재생한 노드(같은 노드의 적 합은 건너뛴다, D18). −1이면 없음.</summary>
+            public int keyReactionNode = -1;
+
+            /// <summary>배정 시점에 특별 처치(플레이어 단독 연출)로 잡혔다 — 적은 견제·합 없이 가드로 선다.</summary>
+            public bool finisherSolo;
         }
 
         private sealed class Debris
@@ -493,6 +528,16 @@ namespace EnemySpace
         /// <summary>체력을 잡은 교전인가(채보를 거친 경로). 아니면 처치·마무리 판정이 예전처럼 성공 여부를 본다.</summary>
         public bool HealthTracked => healthTracked;
 
+        /// <summary>정타 한 타의 대미지. 사슬 HP(<c>ChartPlayer</c>)와 잔여 노트 수가 이 값으로 환산된다 — 복제하지 않는다.</summary>
+        public int MatchDamage => Mathf.Max(matchDamage, 1);
+
+        // 지금 사슬이 처음부터 정타만 쳤는가(docs/KeySlashCombat Step 4). 사슬 첫머리 배정에서 true로,
+        // 변칙타·놓친 노드(OnJudgeTargetFirstMiss)에서 false로. 패턴 단위 AllCorrect로는 사슬 앞 엔트리의 흠을 못 본다.
+        private bool chainAllMatched = true;
+
+        /// <summary>지금 사슬이 처음부터 전부 정타인가 — 특별 처치(결정타)의 조건이다.</summary>
+        public bool ChainAllMatched => chainAllMatched;
+
         /// <summary>남은 체력(갚아야 할 타수). 체력을 안 잡은 교전이면 0.</summary>
         public int OwedHits => healthTracked ? owed : 0;
 
@@ -506,6 +551,28 @@ namespace EnemySpace
         /// Linear는 곡 길이로 끝나 뒤로 밀 시간이 없어 사슬 끝에서 리셋한다.
         /// </summary>
         public void SetCarryResidual(bool carry) => carryResidual = carry;
+
+        /// <summary>
+        /// 들고 가던 남은 체력을 버린다 — 갚을 잔여 패턴을 끼울 수 없을 때(<c>ChartPlayer.InsertResidual</c>).
+        /// 안 버리면 이월이 풀리지 않아 다음 사슬의 체력 설정(<see cref="TickHealthSet"/>)이 영영 기다린다.
+        /// </summary>
+        /// <para>⚠ <c>ChartPlayer</c>와 이 클래스가 같은 완료 이벤트를 들어 순서가 보장되지 않는다 — 아직 이월로
+        /// 넘어가기 전이면 표식만 세우고 <see cref="ResolveReservation"/>가 이월 대신 접는다.</para>
+        public void DropCarriedHealth()
+        {
+            if (!carrying)
+            {
+                dropCarryPending = true;
+                return;
+            }
+
+            owed = 0;
+            carrying = false;
+            healthTracked = false;
+            RaiseHealth(EnemyHealthChange.Cleared);
+        }
+
+        private bool dropCarryPending;
 
         /// <summary>
         /// 미뤄 둔 사슬 체력을 잡는다(배정 다음 프레임). 이월 중이면 기다린다 — 그 예약은 잔여 삽입의 큐 회수로
@@ -883,6 +950,8 @@ namespace EnemySpace
             handler.OnNodeJudged += HandleNodeJudged;
             handler.OnJudgeTargetFirstMiss += HandleFirstMiss;
             handler.OnAllPatternsCleared += HandleAllCleared;
+            handler.OnKeySlash += HandleKeySlash;
+            handler.RingAnchorProvider = RingAnchorAt;
         }
 
         void OnDisable()
@@ -895,6 +964,8 @@ namespace EnemySpace
             handler.OnNodeJudged -= HandleNodeJudged;
             handler.OnJudgeTargetFirstMiss -= HandleFirstMiss;
             handler.OnAllPatternsCleared -= HandleAllCleared;
+            handler.OnKeySlash -= HandleKeySlash;
+            handler.RingAnchorProvider = null;
         }
 
         // ── 프리웜 / 로스터 ──────────────────────────────────────────────────────
@@ -942,9 +1013,10 @@ namespace EnemySpace
         /// 디렉터는 받기만 한다. 두 곳이 정의하면 어긋난 조합이 조용히 만들어진다.
         /// 지금은 전 패턴이 하나만 상대하므로 호출부가 1을 넘긴다.</para>
         /// </param>
-        public void PrepareStage(int count = 0, int maxEngaged = 1, bool deferEntrance = false)
+        public void PrepareStage(int count = 0, int maxEngaged = 1, bool deferEntrance = false, int eliteCount = 0)
         {
             Prewarm();
+            chainAllMatched = true;
 
             stageRosterCount = count > 0 ? count : DebugRosterCount;
             spawnedTotal = 0;
@@ -954,6 +1026,11 @@ namespace EnemySpace
 
             effectiveMaxAlive = ResolveMaxAlive(Mathf.Max(maxEngaged, 1));
             WarnPoolCapacity();
+
+            // 정예는 곡 시작 전에 전부 세운다(채보의 정예 사슬 수). 동시 인원 상한은 그만큼 넓힌다 — 일반 적 자리를 뺏지 않게.
+            int elites = eliteDefinition != null && eliteDefinition.IsUsable ? Mathf.Max(eliteCount, 0) : 0;
+            effectiveMaxAlive += elites;
+            for (int i = 0; i < elites; i++) SpawnElite(i * Mathf.Max(spawnStagger, 0f), warpOnPrepareStage);
 
             // 자리는 무대 원 전체에 흩어진다(곧 TickWander가 고른 자리로 다시 나눈다).
             // 등장은 한 명씩 시차를 둔다(동시에 나타나면 팝인이 티 난다).
@@ -1062,7 +1139,10 @@ namespace EnemySpace
                     spawnWarpMaterial.shader, new UnityEngine.Experimental.Rendering.ShaderWarmupSetup());
             }
 
-            foreach (var definition in rosterPool)
+            var definitions = new List<EnemyDefinition>(rosterPool);
+            if (eliteDefinition != null && !definitions.Contains(eliteDefinition)) definitions.Add(eliteDefinition);
+
+            foreach (var definition in definitions)
             {
                 if (definition == null || !definition.IsUsable) continue;
 
@@ -1137,7 +1217,7 @@ namespace EnemySpace
             // 예산이 떨어지면 더 태우지 않는다(음수 = 무제한). 호출부는 이미 null을 다룰 줄 안다.
             if (spawnBudget == 0) return null;
 
-            var definition = PickDefinition();
+            var definition = spawnDefinitionOverride != null ? spawnDefinitionOverride : PickDefinition();
             if (definition == null) return null;
 
             // ⚠ 균열 경로에서는 절두체 판정을 쓰지 않는다. 화면 밖 스폰은 팝인을 숨기는 장치였고,
@@ -1342,7 +1422,8 @@ namespace EnemySpace
         /// (<see cref="TakeNearestTarget"/>의 후보 필터와 같은 술어).
         /// </summary>
         private bool IsStandbyCandidate(EnemyView view) =>
-            view != null && ring.Contains(view) && !IsEngaged(view) && !view.HasPendingAction && !view.SpawnWarping;
+            view != null && ring.Contains(view) && !IsEngaged(view) && !view.HasPendingAction && !view.SpawnWarping
+            && !IsElite(view);   // 후보는 일반 적 — 정예는 정예 사슬이 배정될 때 따로 고른다
 
         /// <summary>
         /// 이번 패턴의 계획으로 <b>다음 상대 후보</b>를 정한다 — 이 패턴이 끝날 플레이어 자리에 가장 가까운 적.
@@ -1451,6 +1532,104 @@ namespace EnemySpace
             engagedOpponents.Clear();
         }
 
+        // ── 포커스 링 기준점(docs/KeySlashCombat Step 2-3) ──
+
+        /// <summary>
+        /// 큐에 오르는 순간의 링 기준 적 <b>예측</b>(D12). 앞 엔트리가 처치 엔트리면 다음 상대 후보, 아니면 같은 상대가 이어진다.
+        /// 틀리면 배정(<see cref="BindReservation"/>)이 실제 상대로 바꾼다.
+        /// </summary>
+        private EnemyView PredictRingTarget()
+        {
+            Reservation previous = null;
+            for (int i = reservations.Count - 1; i >= 0; i--)
+            {
+                if (reservations[i].resolved) continue;
+                previous = reservations[i];
+                break;
+            }
+
+            if (previous == null) return currentOpponent != null ? currentOpponent : standbyOpponent;
+
+            bool previousKills = previous.cue != null && previous.cue.killOnSuccess;
+            if (previousKills && standbyOpponent != null) return standbyOpponent;
+
+            return previous.ringTarget != null ? previous.ringTarget : currentOpponent;
+        }
+
+        /// <summary>교전 중인 적 중 플레이어에게 가장 가까운 하나(D13). 없으면 대표.</summary>
+        private EnemyView NearestEngaged()
+        {
+            EnemyView best = currentOpponent;
+            float bestSqr = best != null ? (best.transform.position - PlayerPosition).sqrMagnitude : float.MaxValue;
+
+            foreach (var view in engagedOpponents)
+            {
+                if (view == null) continue;
+                float sqr = (view.transform.position - PlayerPosition).sqrMagnitude;
+                if (sqr >= bestSqr) continue;
+
+                bestSqr = sqr;
+                best = view;
+            }
+
+            return best;
+        }
+
+        /// <summary>
+        /// <c>PatternHandler.RingAnchorProvider</c> — 큐 순번(0 = 판정 대상)의 링 묶음 기준점(월드).
+        /// 미확정 예약의 순서가 곧 핸들러 큐의 순서다(둘 다 FIFO, 취소도 FIFO). 기준 적이 없으면 null(화면 중앙).
+        /// </summary>
+        private Vector3? RingAnchorAt(int queueIndex)
+        {
+            int index = 0;
+            EnemyView target = null;
+
+            foreach (var r in reservations)
+            {
+                if (r.resolved) continue;
+                if (index++ != queueIndex) continue;
+
+                target = r.ringTarget;
+                break;
+            }
+
+            if (target == null) target = currentOpponent;
+            if (target == null) return null;
+
+            Transform anchor = target.BodyAnchor;
+            return anchor == target.transform
+                ? anchor.position + Vector3.up * ringAnchorFallbackHeight
+                : anchor.position;
+        }
+
+        // ── 정예 적(docs/KeySlashCombat Step 4-1) ──
+
+        // TakeNearestTarget가 정예를 고를지. 배정 한 번 동안만 켠다(BindReservation).
+        private bool wantElite;
+        private bool warnedEliteMissing;
+
+        // 스폰이 쓸 정의를 덮는다(정예 세우기). 평소엔 null — PickDefinition이 고른다.
+        private EnemyDefinition spawnDefinitionOverride;
+
+        private bool IsElite(EnemyView view) =>
+            view != null && eliteDefinition != null && view.Definition == eliteDefinition;
+
+        /// <summary>
+        /// 정예를 하나 세운다. <b>총원(<see cref="stageRosterCount"/>)에 세지 않는다</b> — 그 수는 일반 적의 처치 수다.
+        /// 정의는 프리웜돼 있어 곡 도중 불려도 <c>Instantiate</c>가 안 난다(§5).
+        /// </summary>
+        private EnemyView SpawnElite(float delay = 0f, bool allowWarp = true)
+        {
+            if (eliteDefinition == null || !eliteDefinition.IsUsable) return null;
+
+            spawnDefinitionOverride = eliteDefinition;
+            var view = SpawnIntoStage(delay, allowWarp);
+            spawnDefinitionOverride = null;
+
+            if (view != null) spawnedTotal--;
+            return view;
+        }
+
         /// <summary>
         /// <b>다음 표적은 가장 가까운 적이다</b> — 미리 와서 기다린 후보(<see cref="standbyOpponent"/>)가 있으면 그것.
         /// 플레이어가 패턴 사이에 움직이는 거리를 최소로 둔다(docs/SpreadAndStandby).
@@ -1470,10 +1649,23 @@ namespace EnemySpace
                 SpawnIntoStage();
             }
 
+            // 정예 사슬인데 무대에 정예가 없다 — 정의가 있으면 하나 세운다(프리웜돼 있다), 없으면 일반 적으로 폴백.
+            if (wantElite)
+            {
+                bool hasElite = false;
+                foreach (var e in ring) hasElite |= IsElite(e);
+
+                if (!hasElite && SpawnElite() == null && !warnedEliteMissing)
+                {
+                    warnedEliteMissing = true;
+                    Debug.LogWarning("[EnemyDirector] 정예 사슬인데 eliteDefinition이 비었거나 세울 수 없습니다 - 일반 적과 싸웁니다.", this);
+                }
+            }
+
             if (ring.Count == 0) return null;
 
-            // 미리 와 있는 후보가 곧 정답이다 — 그러려고 보내 둔 것이다.
-            if (standbyOpponent != null && IsStandbyCandidate(standbyOpponent))
+            // 미리 와 있는 후보가 곧 정답이다 — 그러려고 보내 둔 것이다. (후보는 언제나 일반 적이다.)
+            if (!wantElite && standbyOpponent != null && IsStandbyCandidate(standbyOpponent))
             {
                 var waiting = standbyOpponent;
                 standbyOpponent = null;
@@ -1501,8 +1693,22 @@ namespace EnemySpace
                 // 배회·기습·이격은 BusyReasonBy가 같은 사실로 이미 거른다.
                 if (e.SpawnWarping) continue;
 
+                // 정예 사슬은 정예만, 일반 사슬은 정예를 빼고 고른다.
+                if (eliteDefinition != null && IsElite(e) != wantElite) continue;
+
                 candidateScratch.Add(e);
                 positionScratch.Add(e.transform.position);
+            }
+
+            // 정예가 아직 균열에서 나오는 중이면 그 정예를 그대로 쓴다 — 일반 적으로 새는 것보다 낫다.
+            if (candidateScratch.Count == 0 && wantElite)
+            {
+                foreach (var e in ring)
+                {
+                    if (!IsElite(e)) continue;
+                    candidateScratch.Add(e);
+                    positionScratch.Add(e.transform.position);
+                }
             }
 
             // 전원이 필터에 걸렸다(전부 기습 예약·등장 중) — 그때만 필터를 통째로 푼다.
@@ -1749,6 +1955,7 @@ namespace EnemySpace
                     ? info.Template.EnemyAttack
                     : null
             };
+            reservation.ringTarget = PredictRingTarget();
             reservations.Add(reservation);
 
             // 선두 예약(앞에 미확정 예약이 없다)은 지금이 곧 판정 대상이 되는 순간이다 — 즉시 배정한다.
@@ -1827,14 +2034,22 @@ namespace EnemySpace
             if (currentOpponent == null)
             {
                 var previous = currentOpponent;
+                wantElite = r.cue != null && r.cue.eliteChain;
                 currentOpponent = TakeNearestTarget();
+                wantElite = false;
                 if (currentOpponent != previous) OnOpponentChanged?.Invoke(previous, currentOpponent);
             }
 
             // 사슬 첫머리면 체력을 잡는다 — 사슬 전체를 한 번에 잡아야 바가 가득 찬 채로 시작해 줄어들기만 한다.
             // 잔여 삽입본은 잡지 않는다(갚는 패턴이라 잡으면 이중으로 센다).
             if (r.cue != null && !r.cue.isResidual && r.cue.chainHealth > 0)
+            {
                 pendingHealthSet = r;
+                chainAllMatched = true;   // 사슬 정타 추적도 사슬 첫머리에서 새로 연다
+            }
+
+            // 특별 처치(플레이어 단독 연출) — 적은 견제·합 없이 가드로 선다(docs/KeySlashCombat Step 4).
+            r.finisherSolo = r.cue != null && r.cue.finisher && chainAllMatched;
 
             var opponent = currentOpponent;
             r.opponent = opponent;
@@ -1846,6 +2061,9 @@ namespace EnemySpace
             OnDuelScheduled?.Invoke(plan);
 
             AssignEngageFormation(r, plan);
+
+            // 링 묶음의 기준 적을 실제 상대로 바꾼다 — 다수면 플레이어에게 가장 가까운 하나(D13), 이 패턴 동안 고정.
+            r.ringTarget = NearestEngaged();
 
             // 교전이 다 찬 뒤에 고른다 — 먼저 고르면 다수 교전의 나머지 인원으로 뽑혀 나간다.
             AssignStandby(r, plan, arriveTime - plan.PlayerDepartTime);
@@ -1986,7 +2204,7 @@ namespace EnemySpace
                 return;
             }
 
-            var feint = AttackerOf(r.template) == Attacker.Player ? r.template?.EnemyFeint : null;
+            var feint = AttackerOf(r.template) == Attacker.Player && !r.finisherSolo ? r.template?.EnemyFeint : null;
 
             // 합이 있으면 견제는 첫 노드를 묻는다 — 끝이 첫 노드에 붙고, 그 뒤 구간은 막기(합)가 쓴다(Plan 3 D-2).
             // 합이 없으면 예전 그대로 임팩트에 붙는다(견제 템플릿 회귀 0).
@@ -2079,7 +2297,7 @@ namespace EnemySpace
         /// </summary>
         private void HandleMashHit(MashHitInfo info)
         {
-            if (info.Scored) SpendHealth(info.Template, Time.time); // 연타는 타격마다 적이 즉시 젖혀진다 — 바도 즉시
+            if (info.Scored) SpendHealth(info.Template, MatchDamage, Time.time); // 연타는 타격마다 적이 즉시 젖혀진다 — 바도 즉시
 
             if (currentOpponent == null || info.Template == null) return;
 
@@ -2096,7 +2314,82 @@ namespace EnemySpace
         /// <summary>노드 하나가 Good/Perfect면 체력을 1 깎는다. 방어 패턴은 체력과 무관하다.</summary>
         private void HandleNodeJudged(NodeJudgedInfo info)
         {
-            if (info.IsHit && info.Template != null) SpendHealth(info.Template, HitShowTime(info));
+            // 정타 matchDamage, 변칙타 offKeyDamage(docs/KeySlashCombat D4).
+            if (info.IsHit && info.Template != null)
+                SpendHealth(info.Template, info.KeyMatched ? MatchDamage : Mathf.Max(offKeyDamage, 0), HitShowTime(info));
+        }
+
+        /// <summary>
+        /// 적중한 키를 판정 대상 예약에 적어 둔다 — 처치 엔트리의 절단 각도가 마지막 키의 평면이다(docs/KeySlashCombat Step 6).
+        /// <c>PatternHandler</c>가 이 이벤트를 판정·완료보다 먼저 내므로 완료 디스패치에서 이미 적혀 있다.
+        /// </summary>
+        private void HandleKeySlash(KeySlashInfo info)
+        {
+            // 새 입력이 플레이어 베기를 끊는다 — 앞선 베기의 아직 시작 안 한 적 반응은 그 칼이 안 닿으므로 지운다
+            // (docs/KeySlashStartPlayback D5). 이번 입력이 적중이면 아래 PlayKeyReaction이 새로 건다.
+            CancelPendingKeyReactions();
+
+            if (!info.Lands) return;
+
+            var head = HeadReservation();
+            if (head == null || head.template != info.Template) return;
+
+            // 고른 변주 자체를 든다 — 완료 시점에 키로 다시 고르면 페이로드(패턴·노드)가 없어 콤보 변주를 못 찾는다(docs/ComboPattern).
+            head.lastVariant = keySlashSet != null ? keySlashSet.Resolve(info) : null;
+            if (info.IsLastNode) head.lastNodeLanded = true;
+            else PlayKeyReaction(info, head);
+        }
+
+        /// <summary>
+        /// 처치가 아닌 키 베기 적중 — 교전 상대 전원이 그 변주의 적 클립(맞는 동작)을 <b>지금</b> 재생한다(docs/KeySlashTool D18).
+        /// 적 임팩트가 플레이어 칼이 닿는 순간에 오고 같은 배수로 빨라진다 — 구간·배속은 플레이어와 같은 함수가 정한다.
+        ///
+        /// <para>마지막 노드는 여기서 안 한다 — 처치/비처치가 완료에서 정해지므로 <see cref="ResolveReservation"/>이
+        /// 사망 클립 또는 리액션으로 그 클립을 쓴다.</para>
+        /// </summary>
+        private void PlayKeyReaction(KeySlashInfo info, Reservation head)
+        {
+            if (currentOpponent == null || keySlashSet == null || info.Template == null) return;
+            if (info.Kind == KeySlashKind.Mash || info.Template.IsMash) return;
+            if (AttackerOf(info.Template) != Attacker.Player) return;   // 방어 — 적이 휘두르는 중이다
+            if (head.finisherSolo && chainAllMatched) return;            // 특별 처치 — 적은 가드로 선다
+
+            var variant = head.lastVariant;
+            var hitClip = keySlashSet.HitClipOf(variant);
+            if (hitClip == null || variant?.clip == null || !variant.clip.IsUsable) return;
+
+            float now = Time.time;
+            var play = KeySlashPlayback.Resolve(variant.clip, info, now, Time.deltaTime);
+            KeySlashPlayback.ResolveEnemy(hitClip, play, now, out float speed, out float skip, out float delay);
+
+            currentOpponent.PlayKeyReaction(hitClip, speed, skip, delay);
+            foreach (var extra in engagedOpponents)
+                if (extra != null && extra != currentOpponent) extra.PlayKeyReaction(hitClip, speed, skip, delay);
+
+            head.keyReactionNode = info.NodePosition;
+        }
+
+        private void CancelPendingKeyReactions()
+        {
+            if (currentOpponent != null) currentOpponent.CancelPendingKeyReaction();
+            foreach (var extra in engagedOpponents)
+                if (extra != null && extra != currentOpponent) extra.CancelPendingKeyReaction();
+        }
+
+        /// <summary>마지막 노드를 친 키 베기의 변주(적 클립이 있을 때만). 특별 처치면 null — 그쪽은 패턴 클립 그대로다.</summary>
+        private KeySlashSet.Variant LastNodeVariant(Reservation r)
+        {
+            if (keySlashSet == null || r.finisherSolo || !r.lastNodeLanded || r.lastVariant == null) return null;
+
+            var variant = r.lastVariant;
+            return variant.HasEnemyClip ? variant : null;
+        }
+
+        /// <summary>마지막 노드를 친 키 베기에서 적이 맞는 동작 — 변주에 적 클립이 없으면 세트의 기본 클립. 특별 처치면 null.</summary>
+        private ClipAlignment LastNodeHitClip(Reservation r)
+        {
+            if (keySlashSet == null || r.finisherSolo || !r.lastNodeLanded || r.lastVariant == null) return null;
+            return keySlashSet.HitClipOf(r.lastVariant);
         }
 
         /// <summary>
@@ -2104,15 +2397,15 @@ namespace EnemySpace
         /// (템플릿은 페이로드에서 온다, §11-1의 부류). 체력은 0에서 멈춘다(초과 타격은 버린다).
         /// 논리 체력은 지금 줄고, 바에는 <paramref name="showAt"/>에 보인다(docs/DeferredHealthBar).
         /// </summary>
-        private void SpendHealth(Pattern template, float showAt)
+        private void SpendHealth(Pattern template, int amount, float showAt)
         {
-            if (!healthTracked || owed <= 0 || template == null) return;
+            if (!healthTracked || owed <= 0 || template == null || amount <= 0) return;
             if (AttackerOf(template) != Attacker.Player) return;
 
             var head = HeadReservation();
             if (head == null || head.template != template) return;
 
-            owed--;
+            owed = Mathf.Max(owed - amount, 0);
             RaiseHealth(EnemyHealthChange.Hit, showAt);
         }
 
@@ -2132,6 +2425,12 @@ namespace EnemySpace
 
             var head = HeadReservation();
             if (head == null || head.template != info.Template) return;
+
+            // 특별 처치 중이면 적은 합을 받지 않는다 — 플레이어 혼자 연출한다. 정타가 깨지면 예전처럼 받는다.
+            if (head.finisherSolo && chainAllMatched) return;
+
+            // 그 노드에 키 반응(맞는 동작)이 이미 나갔다 — 반응이 이긴다(docs/KeySlashTool D18).
+            if (info.NodePosition == head.keyReactionNode) return;
 
             var clip = info.ResolveClip(info.Template.EnemyExchangeClips, player: false);
             if (clip == null) return;
@@ -2157,6 +2456,8 @@ namespace EnemySpace
         /// <summary>첫 미스 순간 — 아직 확정되지 않은 가장 오래된 토큰이 곧 현재 판정 대상이다.</summary>
         private void HandleFirstMiss()
         {
+            chainAllMatched = false;   // 변칙타·놓친 노드 — 이 사슬은 특별 처치를 못 한다
+
             if (pendingTokens.Count == 0) return;
 
             var reservation = Find(pendingTokens.Peek());
@@ -2192,9 +2493,14 @@ namespace EnemySpace
                     if (!engagedScratch.Contains(opponent)) engagedScratch.Add(opponent);
 
                     var set = ResolveDeathSet(r);
+
+                    // 마지막 키 베기가 마무리면 그 변주의 적 클립으로 죽는다 — 굽은 포즈와 갈라지는 순간의 포즈가 같다(D17).
+                    var keyVariant = LastNodeVariant(r);
+                    var death = keyVariant != null ? keyVariant.enemyClip : r.template?.EnemyDeath;
+
                     foreach (var view in engagedScratch)
                     {
-                        if (view != null) KillOpponent(view, set, r.impactTime, r.template?.EnemyDeath);
+                        if (view != null) KillOpponent(view, set, r.impactTime, death);
                     }
                 }
                 else
@@ -2213,6 +2519,10 @@ namespace EnemySpace
                     ClipAlignment reactionClip = playerSucceeded
                         ? r.template?.EnemyHit
                         : (retreat <= 0f && !counterLanding ? r.template?.EnemyParry : null);
+
+                    // 마지막 노드를 키 베기가 적중했으면 적은 맞았다 — 성패(사슬 정타 여부)와 무관하게 그 변주의 맞는 동작(D18).
+                    var lastHit = AttackerOf(r.template) == Attacker.Player && !counterLanding ? LastNodeHitClip(r) : null;
+                    if (lastHit != null) reactionClip = lastHit;
 
                     opponent.Resolve(playerSucceeded, AttackerOf(r.template), retreat, retreatDuration, retreatTarget,
                                      reactionClip, r.impactTime, counterLanding);
@@ -2245,7 +2555,10 @@ namespace EnemySpace
                     //   구독 순서와 무관하다 — 여기서 바꾸는 것은 이월이 꺼졌을 때(읽는 쪽이 없을 때)뿐이다.
                     if (r.cue.killOnSuccess && healthTracked)
                     {
-                        if (carryResidual && owed > 0 && AttackerOf(r.template) == Attacker.Player)
+                        bool drop = dropCarryPending;
+                        dropCarryPending = false;
+
+                        if (!drop && carryResidual && owed > 0 && AttackerOf(r.template) == Attacker.Player)
                         {
                             carrying = true;
                             RaiseHealth(EnemyHealthChange.Carry);
@@ -2369,7 +2682,13 @@ namespace EnemySpace
             if (r.opponent == null || r.opponent.Definition == null) return null;
 
             var definition = r.opponent.Definition;
-            var set = MatchDeathSet(definition, r.template);
+
+            // 마지막 키 베기가 마무리였으면 그 변주의 평면으로 고른다. 특별 처치는 결정타(패턴의 평면) 그대로다.
+            var keyVariant = !r.finisherSolo ? r.lastVariant : null;
+            var keyPlanes = keyVariant?.PlanesFor(definition);
+            var set = keyPlanes != null
+                ? MatchDeathSet(definition, keyPlanes)
+                : MatchDeathSet(definition, r.template);
 
             return set != null ? set : definition.DeathSliceSet;
         }
@@ -2383,7 +2702,15 @@ namespace EnemySpace
         private SliceSet MatchDeathSet(EnemyDefinition definition, Pattern template)
         {
             if (template == null || !template.HasBladePlane) return null;
+            return MatchDeathSet(definition, new[] { template.BladePlane });
+        }
 
+        /// <summary>
+        /// 절단면 여러 장끼리 비교한다(<see cref="SliceMatch.ScoreSet"/>, docs/KeySlashTool D16) —
+        /// 패턴의 한 장은 길이 1 배열이라 예전 점수와 같다.
+        /// </summary>
+        private SliceSet MatchDeathSet(EnemyDefinition definition, SlicePlane[] bladePlanes)
+        {
             var sets = definition.DeathSliceSets;
             if (sets == null || sets.Count == 0) return null;
 
@@ -2395,7 +2722,7 @@ namespace EnemySpace
                 // 평면이 없는 세트는 비교할 값이 없다 — 획만 그어 구운 것들이다.
                 if (candidate == null || !candidate.IsUsable || !candidate.HasBakedBladePlane) continue;
 
-                float score = SliceMatch.Score(template.BladePlane, candidate.BakedBladePlane, slicePositionWeight);
+                float score = SliceMatch.ScoreSet(bladePlanes, candidate.MatchPlanes, slicePositionWeight);
                 if (score >= bestScore) continue;
 
                 bestScore = score;
@@ -2580,6 +2907,7 @@ namespace EnemySpace
             owed = healthMax = 0;
             healthTracked = false;
             carrying = false;
+            dropCarryPending = false;
             pendingHealthSet = null;
 
             // 남은 표시가 곡 뒤에 새어 나오면 안 된다 — 버리고 즉시 낸다(Plan D-5).

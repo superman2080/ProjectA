@@ -191,6 +191,15 @@ public static class WeaponBoneBaker
         }
     }
 
+    /// <summary>칼 무기 본(<see cref="PathWeaponR"/>) 커브가 구워져 있는가. 없으면 칼이 바인드 포즈에 얼어붙는다.</summary>
+    public static bool HasWeaponCurves(AnimationClip clip)
+    {
+        if (clip == null) return false;
+        foreach (var binding in AnimationUtility.GetCurveBindings(clip))
+            if (binding.path == PathWeaponR) return true;
+        return false;
+    }
+
     /// <summary>대상 클립에서 무기 본 커브를 모두 제거한다(되돌리기용).</summary>
     public static string RemoveWeaponCurves(AnimationClip clip)
     {
@@ -390,7 +399,8 @@ public static class WeaponBoneBaker
     /// 그래프는 <c>SetTime</c> 랜덤 액세스든 델타 누적이든 0.213→0.213으로 제자리다.
     /// x·y는 셋이 완전히 같다(진행축만 갈린다).</para>
     /// </summary>
-    private sealed class ClipSampler : System.IDisposable
+    /// <summary>클립 한 시각을 PlayableGraph로 평가한다. 검 경로 분석(<c>SlashPathAnalyzer</c>)도 같은 샘플링을 쓴다.</summary>
+    internal sealed class ClipSampler : System.IDisposable
     {
         private UnityEngine.Playables.PlayableGraph graph;
         private UnityEngine.Animations.AnimationClipPlayable playable;

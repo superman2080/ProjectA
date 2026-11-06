@@ -1,0 +1,255 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84bee4427f44f3e4a83c23e6717f8f6f, type: 3}
+  m_Name: KeySlashSet
+  m_EditorClassIdentifier: Assembly-CSharp::PatternSpace.KeySlashSet
+  keys:
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: 54162cc1c94779f448dcf1345ca92d79, type: 2}
+        startOffset: 0
+        duration: 0.38915315
+        impactTime: 0.15502612
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 0}
+        startOffset: 0
+        duration: 0
+        impactTime: 0
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: 1fce615e660122d45b99d8ea2b4f572d, type: 2}
+        startOffset: 0
+        duration: 0.5499364
+        impactTime: 0.32350314
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 0}
+        startOffset: 0
+        duration: 0
+        impactTime: 0
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: 3d059f898a0c1924980d382f9c756bc0, type: 2}
+        startOffset: 0
+        duration: 1
+        impactTime: 0.27165595
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
+        startOffset: 0
+        duration: 0.74362046
+        impactTime: 0.05205258
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: 2732447f627f25044b2478b3f51e1167, type: 2}
+        startOffset: 0
+        duration: 0.3761928
+        impactTime: 0.2521387
+        speed: 1
+        extraImpactTimes:
+        - 0.004916394
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 0}
+        startOffset: 0
+        duration: 0
+        impactTime: 0
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: f67de248f8947da40b042795e914709f, type: 2}
+        startOffset: 0.26671922
+        duration: 0.6832808
+        impactTime: 0.48333335
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
+        startOffset: 0
+        duration: 0.20078507
+        impactTime: 0.057566687
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+    - clip:
+        clip: {fileID: 7400000, guid: 412c4ce9bdd2fca488c6a5c24b91173f, type: 2}
+        startOffset: 0
+        duration: 0.52448744
+        impactTime: 0.33333337
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 0}
+        startOffset: 0
+        duration: 0
+        impactTime: 0
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+    - clip:
+        clip: {fileID: 7400000, guid: d106fbbbd9cfa9f41ab63cd1223975ea, type: 2}
+        startOffset: 0
+        duration: 0.5384224
+        impactTime: 0.36559337
+        speed: 1
+        extraImpactTimes:
+        - 0.3416667
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 7400000, guid: a98b857c4e80fd34c8aaddd4b1388fe6, type: 3}
+        startOffset: 0
+        duration: 0.5788804
+        impactTime: 0.08396947
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: 4afd16ee6452ad2479435f25dff05dca, type: 2}
+        startOffset: 0
+        duration: 0.4137405
+        impactTime: 0.12558319
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 0}
+        startOffset: 0
+        duration: 0
+        impactTime: 0
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: b1f0dc9ad1c465647ae06bfa510aa351, type: 2}
+        startOffset: 0
+        duration: 0.5288645
+        impactTime: 0.2660116
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 7400000, guid: 681b322cea2d3b146bebfcace0bd4fbc, type: 2}
+        startOffset: 0.00129535
+        duration: 0.46664363
+        impactTime: 0.14809161
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: a55642d3e1786884c99c3d1c2954c024, type: 2}
+        startOffset: 0
+        duration: 1
+        impactTime: 0.42732498
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 0}
+        startOffset: 0
+        duration: 0
+        impactTime: 0
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  - variants:
+    - clip:
+        clip: {fileID: 7400000, guid: 6dd621f58daf6d64f8bf3fbcb9f31f9d, type: 2}
+        startOffset: 0
+        duration: 0.53277844
+        impactTime: 0.3365586
+        speed: 1
+        extraImpactTimes: []
+        beats: 1
+        libraryEntryId: 
+      enemyClip:
+        clip: {fileID: 0}
+        startOffset: 0
+        duration: 0
+        impactTime: 0
+        speed: 1
+        extraImpactTimes: []
+        beats: 0
+        libraryEntryId: 
+      bladePlanes: []
+      definitionCuts: []
+  defaultEnemyClip:
+    clip: {fileID: 7400000, guid: a98b857c4e80fd34c8aaddd4b1388fe6, type: 3}
+    startOffset: 0
+    duration: 0.538
+    impactTime: 0.38
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 

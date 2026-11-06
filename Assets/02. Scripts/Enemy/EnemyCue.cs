@@ -36,6 +36,19 @@ namespace EnemySpace
         [Tooltip("이 패턴에서 날아오는 원거리 오브젝트. 비우면 없음.")]
         public SliceSpace.SliceSet projectile;
 
+        [Tooltip("정예 사슬(docs/KeySlashCombat Step 4-1) — 사슬의 처치 엔트리에 켠다. 그 사슬 전체가 외형이 다른 정예 적과 싸우고,\n" +
+                 "사슬 전체를 정타로 끝내면 특별 처치(Pattern.PlayerAttack)가 나간다.")]
+        public bool elite;
+
+        /// <summary>이 엔트리가 속한 사슬의 처치 엔트리가 <see cref="elite"/>인가. <c>ChartPlayer</c>가 찍는 런타임 값이다.</summary>
+        [NonSerialized] public bool eliteChain;
+
+        /// <summary>
+        /// 특별 처치 후보 — 공격 처치 엔트리이면서 다수 교전이거나 정예 사슬. <c>ChartPlayer</c>가 찍는 런타임 값이다.
+        /// 실제로 나가는지는 사슬 전체 정타 여부가 정한다(<c>EnemyDirector.ChainAllMatched</c>).
+        /// </summary>
+        [NonSerialized] public bool finisher;
+
         /// <summary>
         /// 이 엔트리가 <b>사슬의 첫머리</b>면 그 사슬의 체력(공격 엔트리 노트 수의 합), 아니면 0.
         /// <c>ChartPlayer.Play</c>가 채보를 한 번 훑어 찍는 <b>런타임 값</b>이다 — 에셋에 저장하지 않는다

@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PatternSpace
+{
+    /// <summary>
+    /// 키 1~9의 베기 클립(docs/KeySlashCombat). 키패드 자리가 칼이 <b>끝나는 방향</b>이다
+    /// (1 = 우상 → 좌하, 9 = 좌하 → 우상, 5 = 찌르기).
+    ///
+    /// <para><b>같은 키를 연속으로 누르면 다음 변주가 나온다</b>(0 → 1 → … → 마지막 → 0). 사이에 다른 키가 끼면 0번으로 돌아간다. 고르는 곳은
+    /// <see cref="Resolve"/> 하나이고 입력 횟수(<c>KeySlashInfo.PressCount</c>)로 정한다 —
+    /// 애니메이션과 절단 각도가 같은 수로 같은 변주를 고르게 하려는 것이다(각자 커서를 들면 언젠가 어긋난다).</para>
+    /// </summary>
+    [CreateAssetMenu(fileName = "KeySlashSet", menuName = "Pattern/Key Slash Set")]
+    public class KeySlashSet : ScriptableObject
+    {
+        public const int KeyCount = 9;
+
+        [Serializable]
+        public class Variant
+        {
+            [Tooltip("플레이어 베기 클립. ImpactTime = 판정 임팩트(마지막 베기), extraImpactTimes = 그 앞의 칼질들.\n" +
+                     "beats = 이 베기가 끝나야 하는 박 수(0이면 1박). 저작은 Tools/Key Slash Tool.")]
+            public ClipAlignment clip = new ClipAlignment();
+
+            [Tooltip("이 베기에 맞는 적의 동작(맞는 동작 · 이 베기로 처치되면 사망 동작). ImpactTime = 적이 맞는 프레임 —\n" +
+                     "플레이어 판정 임팩트와 같은 순간에 온다. 비우면 패턴의 EnemyHit / EnemyDeath로 폴백한다.")]
+            public ClipAlignment enemyClip = new ClipAlignment();
+
+            [Tooltip("이 베기의 절단면들(적 루트 로컬, 임팩트마다 한 장). 비면 패턴의 BladePlane으로 폴백한다.\n" +
+                     "Tools/Key Slash Tool의 '적용 + 굽기'가 채운다.")]
+            public SliceSpace.SlicePlane[] bladePlanes;
+
+            [Tooltip("적 정의별 절단면(QA BUG-1). 면은 리그(골반 본)마다 달라서 정의마다 따로 유도한다 —\n" +
+                     "그 정의가 여기 없으면 위 bladePlanes(첫 정의 기준)로 폴백한다. Tools/Key Slash Tool이 채운다.")]
+            public List<DefinitionCut> definitionCuts = new List<DefinitionCut>();
+
+            public bool HasBladePlanes => bladePlanes != null && bladePlanes.Length > 0;
+
+            /// <summary>
+            /// 이 적 정의를 벨 때 비교할 면들. 정의별 값이 있으면 그것, 없으면 <see cref="bladePlanes"/>. 둘 다 없으면 null.
+            /// 정의마다 따로 두는 이유: 다른 리그에서는 같은 칼질이 몸을 빗나가 면 수부터 달라진다 —
+            /// 한 벌로 비교하면 빗나간 면과 장수 차 벌점이 엉뚱한 세트를 고르게 한다.
+            /// </summary>
+            public SliceSpace.SlicePlane[] PlanesFor(EnemySpace.EnemyDefinition definition)
+            {
+                if (definitionCuts != null)
+                    foreach (var cut in definitionCuts)
+                        if (cut != null && cut.definition == definition && cut.planes != null && cut.planes.Length > 0)
+                            return cut.planes;
+
+                return HasBladePlanes ? bladePlanes : null;
+            }
+
+            /// <summary>굽힌 면을 전부 지운다(마크가 바뀌어 낡았거나 유도가 전부 실패했을 때).</summary>
+            public void ClearCuts()
+            {
+                bladePlanes = System.Array.Empty<SliceSpace.SlicePlane>();
+                definitionCuts?.Clear();
+            }
+            public bool HasEnemyClip => enemyClip != null && enemyClip.IsUsable;
+        }
+
+        [Serializable]
+        public class DefinitionCut
+        {
+            public EnemySpace.EnemyDefinition definition;
+            public SliceSpace.SlicePlane[] planes;
+        }
+
+        [Serializable]
+        public class Slot
+        {
+            public List<Variant> variants = new List<Variant>();
+        }
+
+        [Tooltip("인덱스 = 키 - 1 (0 = 키 1 … 8 = 키 9).")]
+        [SerializeField] private Slot[] keys = new Slot[KeyCount];
+
+        [Tooltip("변주에 적 클립이 없을 때 적이 맞는 동작(기본 Block_Break). 사망 동작에는 안 쓴다 — 그쪽은 패턴의 EnemyDeath로 폴백한다.")]
+        [SerializeField] private ClipAlignment defaultEnemyClip = new ClipAlignment();
+
+        /// <summary>이 변주에서 적이 맞는 동작 — 변주의 적 클립, 없으면 <see cref="defaultEnemyClip"/>. 둘 다 없으면 null.</summary>
+        public ClipAlignment HitClipOf(Variant variant)
+        {
+            if (variant == null) return null;
+            if (variant.HasEnemyClip) return variant.enemyClip;
+            return defaultEnemyClip != null && defaultEnemyClip.IsUsable ? defaultEnemyClip : null;
+        }
+
+        /// <summary>
+        /// 키 <paramref name="key"/>(0~8)의 <paramref name="pressCount"/>번째 입력에서 쓸 변주. 없으면 null.
+        /// 변주가 하나면 언제나 그것이다.
+        /// </summary>
+        public Variant Resolve(int key, int pressCount)
+        {
+            if (keys == null || key < 0 || key >= keys.Length) return null;
+
+            var list = keys[key]?.variants;
+            if (list == null || list.Count == 0) return null;
+
+            return list[Mathf.Abs(pressCount) % list.Count];
+        }
+
+        /// <summary>
+        /// 키 입력 하나가 쓸 변주 — <b>변주를 고르는 곳은 여기 하나다</b>(플레이어 베기 · 적 맞는 동작 · 사망 클립 · 절단 각도가 전부 이것).
+        /// 판정 대상 패턴의 그 노드에 콤보 변주가 있고 <b>정타</b>면 그것(docs/ComboPattern), 아니면 키의 변주(<see cref="Resolve(int, int)"/>).
+        /// 변칙타에 콤보를 안 쓰는 이유: 편성된 키가 아니면 막히는 그림이어야 한다(docs/KeySlashCombat 방어).
+        /// </summary>
+        public Variant Resolve(in KeySlashInfo info)
+        {
+            if (info.Kind == KeySlashKind.Matched && info.Template != null)
+            {
+                var combo = info.Template.ComboVariantAt(info.NodePosition);
+                if (combo != null) return combo;
+            }
+            return Resolve(info.PointIndex, info.PressCount);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>툴 전용 — 키 <paramref name="key"/>(0~8)의 변주 리스트(수정 가능한 원본).</summary>
+        public List<Variant> EditorVariants(int key)
+        {
+            EnsureSlots();
+            return keys[key].variants;
+        }
+#endif
+
+        private void EnsureSlots()
+        {
+            if (keys == null || keys.Length != KeyCount)
+                Array.Resize(ref keys, KeyCount);
+
+            for (int i = 0; i < KeyCount; i++)
+            {
+                keys[i] ??= new Slot();
+                keys[i].variants ??= new List<Variant>();
+            }
+        }
+
+        void OnValidate()
+        {
+            EnsureSlots();
+
+            var empty = new List<int>();
+            for (int i = 0; i < KeyCount; i++)
+                if (keys[i].variants.Count == 0) empty.Add(i + 1);
+
+            if (empty.Count > 0)
+                Debug.LogWarning($"[KeySlashSet] '{name}' 키 {string.Join(", ", empty)}에 베기가 없습니다 — 그 키는 무연출입니다.", this);
+        }
+    }
+}

@@ -155,6 +155,11 @@ public class CharacterActionPlayer : MonoBehaviour
              "⚠ 키울수록 임팩트가 입력보다 늦게 도착해 반응이 무뎌진다.")]
     [SerializeField] private float mashPreRoll = 0.05f;
 
+    [Header("Key Slash (docs/KeySlashCombat)")]
+    [Tooltip("키 1~9의 베기 클립. 키를 누를 때마다 그 키의 베기가 나간다(같은 키를 다시 누르면 다음 변주).\n" +
+             "EnemyDirector에도 같은 에셋을 꽂는다 — 마지막 키의 절단 각도를 거기서 읽는다.")]
+    [SerializeField] private KeySlashSet keySlashSet;
+
     /// <summary>
     /// 확장 포인트: <b>스윙(베기) 트림 구간의 시작</b>. 무기 트레일처럼 '칼을 휘두르는 동안'에만 붙는 연출이 구독한다.
     /// 피격(Hit) 클립에서는 발행되지 않는다 — 휘두르는 동작이 아니기 때문이다.
@@ -211,6 +216,11 @@ public class CharacterActionPlayer : MonoBehaviour
 
     /// <summary>스윙 구간 안인지. 종료 신호가 두 경로(트림 끝 / 인터럽트)로 들어와 중복 발행되지 않게 한다.</summary>
     private bool swingActive;
+
+    // 키 베기는 클립 이벤트에 트레일을 맡기지 않는다 — 이벤트가 없는 클립(MediumAttk1·2)이 있고, Start보다 뒤에 찍힌
+    // 이벤트는 준비 동작 동안 트레일을 안 켠다(docs/KeySlashStartPlayback D7). 그래서 그 스윙만 코드가 같은 메시지로
+    // 재생 순간에 켜고, 스윙이 끝날 때(트림 끝 · 인터럽트) 끈다. 클립 이벤트와 겹쳐도 StartTrail은 이미 켜져 있으면 반환한다.
+    private bool keySlashTrailOn;
 
     private AnimatorOverrideController overrideController;
     private int attackLayerIndex = -1;
@@ -404,6 +414,7 @@ public class CharacterActionPlayer : MonoBehaviour
     // 이번 판정 대상이 상호 공격인가(Attacker.Player인데 적도 같이 휘두른다 — Pattern.CountersOnFail).
     // 역할과 수명이 같아야 어긋나지 않으므로 같은 자리에서 캐시한다.
     private bool currentCountersOnFail;
+    private bool currentFinisher;         // 이번 판정 대상이 특별 처치로 예약됐다 — 첫 변칙타/놓친 노드에서 취소한다
 
     // 피격 예약 — 적 칼이 도착하는 시각(impactTime)에 재생한다.
     private bool hasPendingHit;
@@ -465,7 +476,9 @@ public class CharacterActionPlayer : MonoBehaviour
             handler.OnJudgeTargetFirstMiss += HandleJudgeTargetFirstMiss;
             handler.OnPatternComplete += HandlePatternComplete;
             handler.OnMashHit += HandleMashHit;
-            handler.OnExchangeCue += HandleExchangeCue;
+            // 합(노드마다 재생되는 클립)은 플레이어 쪽에서 듣지 않는다(docs/KeySlashCombat D9) —
+            // 입력이면 키 베기가, 무입력이면 Idle이 대신한다. 적 쪽 합은 EnemyDirector가 그대로 듣는다.
+            handler.OnKeySlash += HandleKeySlash;
         }
 
         // base 레이어는 이 클래스가 유일하게 소유한다 — 수렴 로코모션도 여기서 정한다.
@@ -481,7 +494,7 @@ public class CharacterActionPlayer : MonoBehaviour
             handler.OnJudgeTargetFirstMiss -= HandleJudgeTargetFirstMiss;
             handler.OnPatternComplete -= HandlePatternComplete;
             handler.OnMashHit -= HandleMashHit;
-            handler.OnExchangeCue -= HandleExchangeCue;
+            handler.OnKeySlash -= HandleKeySlash;
         }
 
         if (enemyDirector != null) enemyDirector.OnDuelScheduled -= HandleDuelScheduled;
@@ -502,6 +515,11 @@ public class CharacterActionPlayer : MonoBehaviour
     {
         if (!swingActive) return;
         swingActive = false;
+        if (keySlashTrailOn)
+        {
+            keySlashTrailOn = false;
+            SendTrailMessage("StopSwordTrail");
+        }
         OnSwingEnded?.Invoke();
     }
 
@@ -1046,10 +1064,22 @@ public class CharacterActionPlayer : MonoBehaviour
 
         currentAttacker = enemyDirector != null ? enemyDirector.CurrentAttacker : EnemySpace.Attacker.Player;
         currentCountersOnFail = info.Template.CountersOnFail;
+        currentFinisher = false;
 
         // 칼이 닿는 시각 — 적 공격·표적 절단과 반드시 같은 식이어야 한다.
         float impactAlignTime = info.ImpactTime();
         pendingImpactAlignTime = impactAlignTime;
+
+        // 공격 패턴의 결정타는 <b>특별 처치 전용</b>이다(docs/KeySlashCombat Step 4) — 다수 교전·정예 사슬의
+        // 처치 엔트리이고 지금까지 사슬 전체가 정타일 때만. 그 외에는 마지막 키 베기가 마무리 일격이다.
+        // 방어 패턴(PlayerParry)은 예전 그대로다.
+        // 연타는 예외다 — 그 결정타는 창 끝의 마무리 일격이고 입력 마감(MashInputDeadline)이 그것에 묶여 있다(§2-1).
+        if (currentAttacker == EnemySpace.Attacker.Player && !info.Template.IsMash)
+        {
+            bool chainClean = enemyDirector == null || enemyDirector.ChainAllMatched;
+            if (!info.Finisher || !chainClean) return;
+            currentFinisher = true;
+        }
 
         var alignment = currentAttacker == EnemySpace.Attacker.Enemy
             ? info.Template.PlayerParry
@@ -1445,6 +1475,14 @@ public class CharacterActionPlayer : MonoBehaviour
         if (missedThisTarget) return;
         missedThisTarget = true;
 
+        // 특별 처치는 사슬 전체 정타여야 한다 — 아직 시작 안 했으면 거둔다(시작했으면 hasPending은 이미 false다).
+        if (currentFinisher)
+        {
+            hasPending = false;
+            currentFinisher = false;
+            return;
+        }
+
         // 적이 안 휘두른 패턴 — 맞을 일이 없고, 그래서 취소할 이유도 없다. 예약을 그대로 두면
         // 베기가 제시각에 시작하고 이미 시작했다면 이어진다.
         // ⚠ RaiseSwingEnded를 부르면 안 된다 — swingActive가 내려가 히트스톱 가드가 풀리고
@@ -1553,6 +1591,44 @@ public class CharacterActionPlayer : MonoBehaviour
         //   캐릭터가 영원히 두 포즈 사이에서 섞인 채로 남는다.
         PlaySlot(alignment.Clip, from, end - from, alignment.Speed, isSwing: true,
                  continuesSequence: false, crossFadeOverride: mashCrossFadeDuration);
+    }
+
+    /// <summary>
+    /// 키 베기 하나(docs/KeySlashCombat). 키를 누르면 판정과 무관하게 그 키의 베기가 나간다 —
+    /// 저작한 Start부터 End까지 재생한다(docs/KeySlashStartPlayback). 구간·배속은 <see cref="KeySlashPlayback"/>가 정한다.
+    ///
+    /// <para><b>마지막 노드의 적중은 임팩트 앵커에 맞춘다</b> — 그 베기가 마무리 일격이라, 클립 임팩트 프레임이
+    /// <c>Deadline + ImpactOffset</c>(절단·카메라·히트스톱의 공통 시각)에 오도록 시작 지점을 역산한다.</para>
+    ///
+    /// <para>결정타(특별 처치·패링)가 이미 시작했으면 버린다 — 결정타가 늘 이긴다(§6-1과 같은 규칙).</para>
+    /// </summary>
+    /// <summary>테스트 벤치(<c>KeySlashTestBench</c>)용 진입점 — <c>PatternHandler</c> 없이 키 베기를 낸다.</summary>
+    public void PlayKeySlash(KeySlashInfo info) => HandleKeySlash(info);
+
+    private void HandleKeySlash(KeySlashInfo info)
+    {
+        if (info.Kind == KeySlashKind.Mash) return;   // 연타는 자기 타격 클립(HandleMashHit)이 든다
+        if (finalStarted) return;
+
+        // 변주는 KeySlashSet.Resolve(info) 하나가 고른다 — 콤보 패턴의 정타면 그 노드의 콤보 구간(docs/ComboPattern).
+        var alignment = keySlashSet != null ? keySlashSet.Resolve(info)?.clip : null;
+        if (alignment == null || !alignment.IsUsable) return;
+
+        // 구간·배속은 적 반응과 같은 함수가 정한다 — 박/다음 노트 안에 끝나고, 마지막 노드면 임팩트가 절단 순간에 온다.
+        var play = KeySlashPlayback.Resolve(alignment, info, Time.time, Time.deltaTime);
+        if (play.IsEmpty) return;
+
+        PlaySlot(alignment.Clip, play.From, play.End - play.From, play.Speed, isSwing: true,
+                 continuesSequence: false, crossFadeOverride: mashCrossFadeDuration);
+
+        keySlashTrailOn = true;
+        SendTrailMessage("StartSwordTrail");
+    }
+
+    /// <summary>클립 애니메이션 이벤트와 같은 수신자(Animator 오브젝트의 <c>HS_SwordTrailAnimationEvents</c>)에 보낸다.</summary>
+    private void SendTrailMessage(string method)
+    {
+        if (animator != null) animator.SendMessage(method, SendMessageOptions.DontRequireReceiver);
     }
 
     /// <summary>피격 리액션 클립을 번갈아 반환한다. 배선이 없으면 null. (랜덤을 원하면 이 인덱스 선택만 교체.)</summary>

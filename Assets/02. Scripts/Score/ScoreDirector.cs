@@ -47,6 +47,10 @@ public class ScoreDirector : MonoBehaviour
     [Tooltip("Good 한 개가 Perfect 대비 갖는 가중치. Miss는 언제나 0이다.")]
     [Range(0f, 1f)] [SerializeField] private float goodWeight = 0.6f;
 
+    [Tooltip("변칙타(링이 가리키는 키가 아닌 다른 키로 친 노트) 한 개의 가중치. 타이밍과 무관하다(docs/KeySlashCombat).\n" +
+             "변칙타는 콤보도 끊는다 — 콤보는 정타만 잇는다.")]
+    [Range(0f, 1f)] [SerializeField] private float offKeyWeight = 0.4f;
+
     [Header("Grade")]
     [Tooltip("등급 비율 문턱(내림차순). SS / S / A / B / C의 하한이며 경계는 이상(>=)이다.\n" +
              "⚠ SSS는 여기 없다 — 퍼펙트(Miss·Good 0 · 실패 패턴 0 · 풀콤보)라는 사실로만 나온다.\n" +
@@ -77,7 +81,7 @@ public class ScoreDirector : MonoBehaviour
 
     // ── 누적 상태 ────────────────────────────────────────────────────────────
     private int totalNotes, totalPatterns;
-    private int perfectCount, goodCount, missCount;
+    private int perfectCount, goodCount, missCount, offKeyCount;
     private int successPatterns;
     private long comboSum;          // Σ(각 노트 직후의 콤보 수). 콤보 풀의 분자다
     private long maxScore;
@@ -92,7 +96,10 @@ public class ScoreDirector : MonoBehaviour
     {
         if (handler != null)
         {
-            handler.OnJudged += HandleJudged;
+            // 키 일치 여부가 실린 이벤트를 듣는다(OnJudged는 인덱스만 준다) — 연타는 OnNodeJudged를 안 내서 따로 듣는다.
+            handler.OnNodeJudged += HandleNodeJudged;
+            handler.OnMashHit += HandleMashHit;
+            handler.OnKeySlash += HandleKeySlash;
             handler.OnPatternComplete += HandlePatternComplete;
             handler.OnAllPatternsCleared += HandleAllCleared;
         }
@@ -108,7 +115,9 @@ public class ScoreDirector : MonoBehaviour
     {
         if (handler != null)
         {
-            handler.OnJudged -= HandleJudged;
+            handler.OnNodeJudged -= HandleNodeJudged;
+            handler.OnMashHit -= HandleMashHit;
+            handler.OnKeySlash -= HandleKeySlash;
             handler.OnPatternComplete -= HandlePatternComplete;
             handler.OnAllPatternsCleared -= HandleAllCleared;
         }
@@ -167,7 +176,7 @@ public class ScoreDirector : MonoBehaviour
         Score = 0;
         Combo = 0;
         MaxCombo = 0;
-        perfectCount = goodCount = missCount = 0;
+        perfectCount = goodCount = missCount = offKeyCount = 0;
         successPatterns = 0;
         comboSum = 0L;
         judgedInPattern = 0;
@@ -204,20 +213,39 @@ public class ScoreDirector : MonoBehaviour
     /// 노트 하나가 판정됐다. <b>친 노트만</b> 여기로 온다 —
     /// 오답 인덱스는 <c>OnJudged</c>를 발행하지 않고, 무입력은 아예 판정되지 않는다.
     /// </summary>
-    private void HandleJudged(JudgementResult result, int index)
+    private void HandleNodeJudged(NodeJudgedInfo info) => HandleNote(info.Result, info.KeyMatched, info.IsRetry);
+
+    /// <summary>연타 타격 — 목표 이내(<c>Scored</c>)만 노트다. 어느 키든 유효타라 언제나 정타다.</summary>
+    private void HandleMashHit(MashHitInfo info)
+    {
+        if (info.Scored) HandleNote(JudgementResult.Perfect, true, handler != null && handler.JudgeTargetIsRetry);
+    }
+
+    /// <summary>
+    /// 헛손질(창 밖 입력)은 콤보를 끊는다(docs/KeySlashCombat D2) — 안 끊으면 9키 난타가 매 노드 변칙타를 보장한다.
+    /// <b>판정 대상이 없는 구간(곡 공백·카운트다운)에서는 안 끊는다</b> — 손풀기까지 벌하면 억울하다.
+    /// 노트가 아니므로 놓친 노트 셈(뺄셈)에는 안 들어간다.
+    /// </summary>
+    private void HandleKeySlash(KeySlashInfo info)
+    {
+        if (info.Kind != KeySlashKind.Whiff || handler == null || !handler.HasJudgeTarget) return;
+        BreakCombo();
+    }
+
+    private void HandleNote(JudgementResult result, bool keyMatched, bool isRetry)
     {
         judgedInPattern++;
 
         // ⚠ 재시도본은 채점 누적에 들어가지 않는다 — 그 엔트리의 성적은 첫 시도로 확정됐다
         // ("초과 타격은 애니메이션만 나오고 점수는 안 오른다"와 같은 관용구, §2-1).
         // 표시 콤보는 계속 쌓는다: 재시도 구간 내내 0이 박혀 있으면 화면이 죽는다.
-        if (handler != null && handler.JudgeTargetIsRetry)
+        if (isRetry)
         {
-            ApplyDisplayCombo(result);
+            ApplyDisplayCombo(keyMatched ? result : JudgementResult.Miss);
             return;
         }
 
-        ApplyNote(result);
+        ApplyNote(result, keyMatched);
     }
 
     /// <summary>
@@ -240,12 +268,20 @@ public class ScoreDirector : MonoBehaviour
         PushAmbient();
     }
 
-    /// <summary>판정 하나를 누적에 반영한다. <b>놓친 노트도 여기로 들어온다</b>(Miss로).</summary>
-    private void ApplyNote(JudgementResult result)
+    /// <summary>
+    /// 판정 하나를 누적에 반영한다. <b>놓친 노트도 여기로 들어온다</b>(Miss로).
+    /// 변칙타는 점수는 <see cref="offKeyWeight"/>만큼 주고 콤보는 끊는다 — 콤보는 정타만 잇는다.
+    /// </summary>
+    private void ApplyNote(JudgementResult result, bool keyMatched = true)
     {
         if (result == JudgementResult.Miss)
         {
             missCount++;
+            BreakCombo();
+        }
+        else if (!keyMatched)
+        {
+            offKeyCount++;
             BreakCombo();
         }
         else
@@ -338,7 +374,7 @@ public class ScoreDirector : MonoBehaviour
     // ── 집계 ─────────────────────────────────────────────────────────────────
 
     private float CurrentAchievement() => ScoreMath.Achievement(
-        ScoreMath.NoteAchievement(perfectCount, goodCount, totalNotes, goodWeight),
+        ScoreMath.NoteAchievement(perfectCount, goodCount, totalNotes, goodWeight, offKeyCount, offKeyWeight),
         ScoreMath.PatternAchievement(successPatterns, totalPatterns),
         ScoreMath.ComboAchievement(comboSum, totalNotes),
         noteShare, patternShare, comboShare);
@@ -358,7 +394,7 @@ public class ScoreDirector : MonoBehaviour
     /// </summary>
     private bool IsPerfect() =>
         totalNotes > 0
-        && missCount == 0 && goodCount == 0
+        && missCount == 0 && goodCount == 0 && offKeyCount == 0
         && successPatterns == totalPatterns
         && MaxCombo == totalNotes;
 

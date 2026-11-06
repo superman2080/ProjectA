@@ -22,8 +22,15 @@ namespace PatternSpace
         /// </summary>
         public readonly float Deadline;
 
-        public JudgeTargetInfo(Pattern template, float firstNodeTime, float lastNodeTime, float deadline)
+        /// <summary>
+        /// 이 엔트리가 특별 처치 후보인가(docs/KeySlashCombat Step 4) — 다수 교전이거나 정예 사슬의 처치 엔트리.
+        /// 그때만 결정타(<c>Pattern.PlayerAttack</c>)가 예약된다. 사슬 전체 정타 여부는 소비자가 따로 묻는다.
+        /// </summary>
+        public readonly bool Finisher;
+
+        public JudgeTargetInfo(Pattern template, float firstNodeTime, float lastNodeTime, float deadline, bool finisher = false)
         {
+            Finisher = finisher;
             Template = template;
             FirstNodeTime = firstNodeTime;
             LastNodeTime = lastNodeTime;

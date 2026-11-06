@@ -25,6 +25,9 @@ namespace PatternSpace
         /// </summary>
         public bool IsRetry { get; set; }
 
+        /// <summary>특별 처치 후보 엔트리인가(docs/KeySlashCombat Step 4). <c>JudgeTargetInfo.Finisher</c>로 나간다.</summary>
+        public bool Finisher { get; set; }
+
         /// <summary>노드별 입력 시각(StartTime 기준 상대시간, 초).</summary>
         private readonly float[] inputTimes;
 

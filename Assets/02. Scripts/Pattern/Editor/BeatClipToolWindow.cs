@@ -41,16 +41,11 @@ public class BeatClipToolWindow : EditorWindow
 
     private string editId;            // 편집 중인 원소
     private float editStart, editImpact, editEnd; // 클립 절대 초. Impact 0 = 미지정(트림 끝으로 폴백)
-    private float scrub;              // 지금 보고 있는 클립 시각
-    private bool playing;
-    private double lastTick;
     private GameObject previewPrefab;
-    private GameObject previewInstance;
-    private GameObject cachedPrefab;
-    private PreviewRenderUtility previewUtil;
-    private float yaw = 150f, pitch = 10f;
-    private Renderer[] previewRenderers;
+    private readonly ClipMarkPreview preview = new ClipMarkPreview(); // 프리뷰·스크러버(Key Slash Tool과 공용)
+    private readonly ClipMarkPreview.Actor[] actors = new ClipMarkPreview.Actor[1];
     private BeatClipEntry duplicate; // 이번 그리기에서 '복제'를 누른 원소
+    private string autoImpactMessage; // 자동 임팩트(검 경로 분석, docs/SlashPathAnalyzer) 결과 한 줄
 
     // ── 캐시 ──
     // 어긋남·연결 수는 프로젝트의 모든 패턴·밀림 세트를 훑어야 나온다(FindAssets + 로드). OnGUI는 이벤트마다,
@@ -94,7 +89,6 @@ public class BeatClipToolWindow : EditorWindow
         if (!string.IsNullOrEmpty(prefabPath)) previewPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
 
         EditorApplication.update += TickPreview;
-        lastTick = EditorApplication.timeSinceStartup;
 
         // 바깥(다른 툴·인스펙터·Undo)에서 에셋이 바뀌면 다시 센다.
         EditorApplication.projectChanged += InvalidateCache;
@@ -109,10 +103,7 @@ public class BeatClipToolWindow : EditorWindow
         EditorApplication.update -= TickPreview;
         EditorApplication.projectChanged -= InvalidateCache;
         Undo.undoRedoPerformed -= InvalidateCache;
-        if (previewInstance != null) DestroyImmediate(previewInstance);
-        previewInstance = null;
-        previewUtil?.Cleanup();
-        previewUtil = null;
+        preview.Dispose();
     }
 
     private void OnGUI()
@@ -607,8 +598,9 @@ public class BeatClipToolWindow : EditorWindow
         editStart = a.StartOffset;
         editEnd = a.Duration > 0f ? a.StartOffset + a.Duration : (a.Clip != null ? a.Clip.length : 0f);
         editImpact = a.ImpactTime;
-        scrub = editStart;
-        playing = false;
+        autoImpactMessage = null;
+        preview.Scrub = editStart;
+        preview.Playing = false;
     }
 
     /// <summary>
@@ -636,16 +628,23 @@ public class BeatClipToolWindow : EditorWindow
             if (EditorGUI.EndChangeCheck())
                 EditorPrefs.SetString(PreviewPrefabKey, previewPrefab != null ? AssetDatabase.GetAssetPath(previewPrefab) : string.Empty);
 
-            DrawPreview(clip);
-            DrawScrubber(clip);
+            actors[0] = new ClipMarkPreview.Actor
+            {
+                Prefab = previewPrefab, Clip = clip, Time = preview.Scrub,
+                Position = Vector3.zero, Rotation = Quaternion.identity
+            };
+            if (preview.DrawView(PreviewHeight, actors, "프리뷰 리그(플레이어·적 프리팹)를 지정하면 포즈가 보입니다.")) Repaint();
+            preview.DrawScrubber(clip, editStart, editImpact, editEnd);
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("Mark Start")) editStart = scrub;
-                if (GUILayout.Button("Mark Impact")) editImpact = scrub;
-                if (GUILayout.Button("Mark End")) editEnd = scrub;
+                if (GUILayout.Button("Mark Start")) editStart = preview.Scrub;
+                if (GUILayout.Button("Mark Impact")) editImpact = preview.Scrub;
+                if (GUILayout.Button("Mark End")) editEnd = preview.Scrub;
                 if (GUILayout.Button("Impact 지우기", GUILayout.Width(100f))) editImpact = 0f;
+                if (GUILayout.Button("자동 임팩트", GUILayout.Width(90f))) { AutoImpact(clip); GUIUtility.ExitGUI(); }
             }
+            if (!string.IsNullOrEmpty(autoImpactMessage)) EditorGUILayout.HelpBox(autoImpactMessage, MessageType.None);
 
             editStart = Mathf.Clamp(EditorGUILayout.FloatField("Start (clip s)", editStart), 0f, clip.length);
             editImpact = Mathf.Max(EditorGUILayout.FloatField("Impact (clip s, 0 = 없음)", editImpact), 0f);
@@ -672,6 +671,21 @@ public class BeatClipToolWindow : EditorWindow
         }
     }
 
+    /// <summary>
+    /// 칼끝 궤적으로 임팩트를 추정해 편집 중 값만 채운다(저장은 Apply). 추가 칼질은 슬롯 소유라 여기 없다 —
+    /// 결과 줄에 보이기만 한다. 분석은 플레이어 리그로 한다(<c>Tools/Slash Path Tool</c>과 같은 설정).
+    /// </summary>
+    private void AutoImpact(AnimationClip clip)
+    {
+        var report = SlashPathAnalyzer.AnalyzeOne(clip);
+        autoImpactMessage = SlashPathAnalyzer.Summary(report);
+        if (report == null || !report.Ok || !report.Result.HasSwing) return;
+
+        editImpact = report.Result.Impact;
+        preview.Playing = false;
+        preview.Scrub = editImpact;
+    }
+
     private void ApplyMarks(BeatClipEntry entry)
     {
         var a = entry.Alignment;
@@ -692,121 +706,16 @@ public class BeatClipToolWindow : EditorWindow
         Debug.Log($"[BeatClipTool] '{entry.DisplayName}' 마크 저장 — Start {editStart:0.000} · Impact {editImpact:0.000} · End {editEnd:0.000}", library);
     }
 
-    private void DrawScrubber(AnimationClip clip)
-    {
-        float frameRate = clip.frameRate > 0f ? clip.frameRate : 30f;
-
-        using (new EditorGUILayout.HorizontalScope())
-        {
-            playing = GUILayout.Toggle(playing, playing ? "Pause" : "Play", "Button", GUILayout.Width(50f));
-            if (GUILayout.Button("-1f", GUILayout.Width(32f))) { playing = false; scrub = Mathf.Max(scrub - 1f / frameRate, 0f); }
-            if (GUILayout.Button("+1f", GUILayout.Width(32f))) { playing = false; scrub = Mathf.Min(scrub + 1f / frameRate, clip.length); }
-            if (GUILayout.Button("Start", GUILayout.Width(46f))) { playing = false; scrub = editStart; }
-            if (GUILayout.Button("Impact", GUILayout.Width(56f))) { playing = false; scrub = editImpact > 0f ? editImpact : editEnd; }
-            if (GUILayout.Button("End", GUILayout.Width(40f))) { playing = false; scrub = editEnd; }
-            GUILayout.FlexibleSpace();
-            GUILayout.Label($"{scrub:0.000}s / {clip.length:0.000}s ({scrub * frameRate:0}f)", GUILayout.Width(170f));
-        }
-
-        Rect rect = GUILayoutUtility.GetRect(10f, 20f, GUILayout.ExpandWidth(true));
-        Marker(rect, editStart, clip.length, new Color(0.3f, 0.85f, 0.4f));
-        if (editImpact > 0f) Marker(rect, editImpact, clip.length, new Color(0.3f, 0.9f, 1f));
-        Marker(rect, editEnd, clip.length, new Color(0.95f, 0.4f, 0.4f));
-
-        float next = GUI.HorizontalSlider(rect, scrub, 0f, clip.length);
-        if (!Mathf.Approximately(next, scrub)) { scrub = next; playing = false; }
-    }
-
-    private static void Marker(Rect rect, float time, float length, Color color)
-    {
-        if (length <= 0f) return;
-        float x = Mathf.Lerp(rect.x + 4f, rect.xMax - 4f, Mathf.Clamp01(time / length));
-        EditorGUI.DrawRect(new Rect(x - 1f, rect.y, 2f, rect.height), color);
-    }
-
     private void TickPreview()
     {
-        double now = EditorApplication.timeSinceStartup;
-        float dt = (float)(now - lastTick);
-        lastTick = now;
-
-        if (!playing || editId == null || library == null) return;
+        if (editId == null || library == null) return;
 
         var entry = library.Find(editId);
         if (entry?.Alignment?.Clip == null) return;
 
         // 트림 구간을 저작 배속으로 돈다 — 실제로 보일 구간이다.
         float end = editEnd > editStart ? editEnd : entry.Alignment.Clip.length;
-        scrub += dt * entry.Alignment.Speed;
-        if (scrub > end || scrub < editStart) scrub = editStart;
-
-        Repaint();
-    }
-
-    private void DrawPreview(AnimationClip clip)
-    {
-        Rect rect = GUILayoutUtility.GetRect(10f, PreviewHeight, GUILayout.ExpandWidth(true));
-
-        if (previewPrefab == null)
-        {
-            EditorGUI.DrawRect(rect, new Color(0.15f, 0.15f, 0.15f));
-            EditorGUI.LabelField(rect, "프리뷰 리그(플레이어·적 프리팹)를 지정하면 포즈가 보입니다.", EditorStyles.centeredGreyMiniLabel);
-            return;
-        }
-
-        var e = Event.current;
-        if (rect.Contains(e.mousePosition) && e.type == EventType.MouseDrag)
-        {
-            yaw += e.delta.x;
-            pitch = Mathf.Clamp(pitch - e.delta.y, -60f, 60f);
-            e.Use();
-            Repaint();
-        }
-
-        if (e.type != EventType.Repaint) return;
-
-        previewUtil ??= new PreviewRenderUtility();
-
-        if (previewInstance == null || cachedPrefab != previewPrefab)
-        {
-            if (previewInstance != null) DestroyImmediate(previewInstance);
-            previewInstance = Instantiate(previewPrefab);
-            previewInstance.hideFlags = HideFlags.HideAndDontSave;
-            previewUtil.AddSingleGO(previewInstance);
-            cachedPrefab = previewPrefab;
-            previewRenderers = previewInstance.GetComponentsInChildren<Renderer>();
-        }
-
-        // 중립에서 샘플링하고 루트 위치는 잠근다 — 루트 모션이 배우를 화면 밖으로 밀지 않게(Pattern Action Editor와 같은 규율).
-        var tr = previewInstance.transform;
-        tr.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-        clip.SampleAnimation(previewInstance, scrub);
-        tr.position = Vector3.zero;
-
-        var renderers = previewRenderers ?? System.Array.Empty<Renderer>();
-        Bounds bounds = renderers.Length > 0 ? renderers[0].bounds : new Bounds(Vector3.up, Vector3.one);
-        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
-
-        var cam = previewUtil.camera;
-        cam.fieldOfView = 30f;
-        cam.nearClipPlane = 0.01f;
-        cam.farClipPlane = 100f;
-        cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.18f, 0.18f, 0.18f);
-
-        float radius = Mathf.Max(bounds.extents.magnitude, 0.5f);
-        float distance = radius / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-        cam.transform.position = bounds.center + rotation * new Vector3(0f, 0f, -distance);
-        cam.transform.rotation = Quaternion.LookRotation(bounds.center - cam.transform.position);
-
-        previewUtil.lights[0].intensity = 1.1f;
-        previewUtil.lights[0].transform.rotation = Quaternion.Euler(35f, 40f, 0f);
-        previewUtil.ambientColor = new Color(0.4f, 0.4f, 0.4f);
-
-        previewUtil.BeginPreview(rect, GUIStyle.none);
-        previewUtil.Render(true);
-        GUI.DrawTexture(rect, previewUtil.EndPreview(), ScaleMode.StretchToFill, false);
+        if (preview.Tick(entry.Alignment.Speed, editStart, end)) Repaint();
     }
 
     /// <summary>이 박 수가 배속 1로 떨어지는(= 클립이 일찍 끝나는) 곡 수와, 성립하는 가장 느린 BPM.</summary>

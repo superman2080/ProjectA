@@ -138,6 +138,13 @@ namespace PatternSpace
                  "저장은 Tools/Pattern Effect Tool로 한다.")]
         [SerializeField] private List<PatternEffectCue> effectCues = new List<PatternEffectCue>();
 
+        [Header("Combo (docs/ComboPattern)")]
+        [Tooltip("노드별 콤보 변주(원소 i = 노드 i). 이 패턴의 노드를 <b>정타</b>로 치면 키 베기(KeySlashSet) 대신 이 클립 구간이 나간다.\n" +
+                 "변칙타·헛손질은 그 키의 일반 베기 그대로다(편성된 키가 아니면 막힌다).\n" +
+                 "비우면 예전 동작. 적 클립·절단면이 비면 KeySlashSet의 기본 맞는 동작 → 패턴 평면 → 적 기본 절단으로 폴백한다.\n" +
+                 "저작은 Tools/Slash Path Tool의 '콤보' 탭(자동 생성).")]
+        [SerializeField] private List<KeySlashSet.Variant> comboVariants = new List<KeySlashSet.Variant>();
+
         /// <summary>
         /// 연타가 아닌 패턴의 최소 노드 수. 1노트 패턴은 "이어 긋기"가 성립하지 않아 없앴다(docs/NoSingleNotePattern).
         /// 분할기·템플릿 라이브러리·수동 편집·Loop 저작·저장 검증이 전부 이 값을 읽는다 — 여러 곳에 2를 적으면 어긋난다.
@@ -241,7 +248,7 @@ namespace PatternSpace
         /// 어느 인덱스든 유효타이고, 정해진 시각이 없고, 위치가 밀리지 않는다.
         ///
         /// <para><b>목표 타수를 <see cref="AllData"/>로 표현할 수 없어서</b> 별도 필드가 됐다 —
-        /// <see cref="OnValidate"/>가 중복 인덱스를 막고 노드는 9개뿐이라 20타를 20칸으로 적을 수 없다.
+        /// 노드 하나하나가 시각을 가지므로 20타를 20칸으로 적으면 타이밍 판정이 붙는다 — 연타는 "몇 번"만 묻는다.
         /// 여기서 <c>patternDatas</c>는 <b>게이지가 앉을 자리 하나</b>만 뜻한다.</para>
         /// </summary>
         public bool IsMash => isMash;
@@ -487,6 +494,41 @@ namespace PatternSpace
 
         public IReadOnlyList<PatternEffectCue> EffectCues => effectCues;
 
+        /// <summary>콤보 변주가 하나라도 있는가(docs/ComboPattern).</summary>
+        public bool HasCombo
+        {
+            get
+            {
+                if (comboVariants == null) return false;
+                foreach (var v in comboVariants)
+                    if (v?.clip != null && v.clip.IsUsable) return true;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 노드 <paramref name="node"/>의 콤보 변주. 없거나 플레이어 클립이 비면 null — 그때는 키 베기(KeySlashSet)가 나간다.
+        /// 고르는 곳은 <c>KeySlashSet.Resolve(KeySlashInfo)</c> 하나다(정타에서만 이것을 묻는다).
+        /// </summary>
+        public KeySlashSet.Variant ComboVariantAt(int node)
+        {
+            if (comboVariants == null || node < 0 || node >= comboVariants.Count) return null;
+            var v = comboVariants[node];
+            return v?.clip != null && v.clip.IsUsable ? v : null;
+        }
+
+#if UNITY_EDITOR
+        /// <summary>툴 전용 — 콤보 변주 원본 리스트(Slash Path Tool '콤보' 탭이 채운다).</summary>
+        public List<KeySlashSet.Variant> EditorComboVariants => comboVariants ??= new List<KeySlashSet.Variant>();
+
+        /// <summary>툴 전용 — 노드 키 나열(0~8)을 통째로 바꾼다.</summary>
+        public void EditorSetNodes(IReadOnlyList<int> indices)
+        {
+            patternDatas = new PatternData[indices.Count];
+            for (int i = 0; i < indices.Count; i++) patternDatas[i] = new PatternData { index = indices[i] };
+        }
+#endif
+
         /// <summary>
         /// 이 패턴이 <b>자기 소리</b>를 들고 있는가. <c>EffectManager</c>의 공용 임팩트음
         /// (<c>SfxTrigger.PatternImpact</c>)이 겹치지 않게 물러나는 근거다 —
@@ -536,18 +578,10 @@ namespace PatternSpace
             ValidateNodeHitCues();
             WarnUnusedSlots();
             ValidateEffectCues();
+            ValidateCombo();
 #endif
 
-            if (patternDatas == null) return;
-
-            var seen = new HashSet<int>();
-            foreach (var data in patternDatas)
-            {
-                if (!seen.Add(data.index))
-                {
-                    Debug.LogError($"[Pattern] '{name}'에 중복된 인덱스 {data.index}가 있습니다.", this);
-                }
-            }
+            // 같은 키의 재등장은 허용한다(docs/KeySlashCombat Step 2-2) — 선으로 잇지 않으니 "한 점은 한 번만"의 근거가 없다.
         }
 
 #if UNITY_EDITOR
@@ -556,6 +590,17 @@ namespace PatternSpace
         /// 박은 아무 일도 하지 않는다 — 저작자가 "이 클립은 2박"으로 오해할 유일한 진입점이다.
         /// 견제(<see cref="EnemyFeint"/>)는 박을 쓰므로 빠진다.
         /// </summary>
+        /// <summary>콤보 변주는 노드 수만큼이어야 한다 — 모자라면 그 뒤 노드는 키 베기, 남으면 무시된다(런타임은 있는 칸만 쓴다).</summary>
+        private void ValidateCombo()
+        {
+            if (comboVariants == null || comboVariants.Count == 0) return;
+            int nodes = patternDatas != null ? patternDatas.Length : 0;
+            if (comboVariants.Count != nodes)
+                Debug.LogWarning($"[Pattern] '{name}' 콤보 변주 {comboVariants.Count}개 ≠ 노드 {nodes}개 — 모자란 노드는 키 베기, 남는 변주는 무시된다.", this);
+            if (isMash)
+                Debug.LogWarning($"[Pattern] '{name}' 연타 패턴에는 콤보 변주가 쓰이지 않는다(연타는 mashStrikes).", this);
+        }
+
         private void WarnBeatsOnAlignedSlots()
         {
             Warn(playerAttack, "PlayerAttack");

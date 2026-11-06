@@ -1,0 +1,171 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 657492387170d3c4eb114937ef9a2296, type: 3}
+  m_Name: Combo_MediumAttk (5, 5, 7)
+  m_EditorClassIdentifier: Assembly-CSharp::PatternSpace.Pattern
+  patternDatas:
+  - index: 4
+  - index: 4
+  - index: 6
+  attacker: 1
+  enemyAttack:
+    clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  playerParry:
+    clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  playerAttack:
+    clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  playerExchangeClips: []
+  enemyExchangeClips: []
+  exchangeMissSet: {fileID: 0}
+  enemyFeint:
+    clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  enemyDeath:
+    clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  enemyHit:
+    clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  enemyParry:
+    clip: {fileID: 0}
+    startOffset: 0
+    duration: 0
+    impactTime: 0
+    speed: 1
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  impactOffset: 0
+  duelDistanceOffset: 0
+  retreatDistance: -1
+  duelDistanceCurve:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  duelHeightCurve:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  engageOffsets: []
+  isMash: 0
+  mashTargetHits: 10
+  mashStrikes: []
+  bladePlane:
+    normal: {x: 0, y: 0, z: 0}
+    distance: 0
+  hasBladePlane: 0
+  effectCues: []
+  comboVariants:
+  - clip:
+      clip: {fileID: 7400000, guid: f67de248f8947da40b042795e914709f, type: 2}
+      startOffset: 0
+      duration: 0.6388889
+      impactTime: 0.48333335
+      speed: 1
+      extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
+    enemyClip:
+      clip: {fileID: 0}
+      startOffset: 0
+      duration: 0
+      impactTime: 0
+      speed: 1
+      extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
+    bladePlanes: []
+    definitionCuts: []
+  - clip:
+      clip: {fileID: 7400000, guid: 412c4ce9bdd2fca488c6a5c24b91173f, type: 2}
+      startOffset: 0
+      duration: 0.5261905
+      impactTime: 0.33333337
+      speed: 1
+      extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
+    enemyClip:
+      clip: {fileID: 0}
+      startOffset: 0
+      duration: 0
+      impactTime: 0
+      speed: 1
+      extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
+    bladePlanes: []
+    definitionCuts: []
+  - clip:
+      clip: {fileID: 7400000, guid: d106fbbbd9cfa9f41ab63cd1223975ea, type: 2}
+      startOffset: 0
+      duration: 1.0666667
+      impactTime: 0.36559337
+      speed: 1
+      extraImpactTimes:
+      - 0.3416667
+      beats: 0
+      libraryEntryId: 
+    enemyClip:
+      clip: {fileID: 0}
+      startOffset: 0
+      duration: 0
+      impactTime: 0
+      speed: 1
+      extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
+    bladePlanes: []
+    definitionCuts: []

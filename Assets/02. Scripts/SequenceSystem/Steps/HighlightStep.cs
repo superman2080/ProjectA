@@ -33,9 +33,6 @@ namespace SequenceSpace
         [Min(0f)]
         [SerializeField] private float padding = 24f;
 
-        [Tooltip("대상이 Point면 그 노브를 같이 켠다. 패턴이 없는 구간에서는 노브가 감춰져 있기 때문.")]
-        [SerializeField] private bool showKnob = true;
-
         public string TargetSlot => targetSlot;
 
         public override void Enter(SequenceContext context)
@@ -58,15 +55,6 @@ namespace SequenceSpace
             RectTransform target = string.IsNullOrEmpty(targetSlot)
                 ? null
                 : context.Bindings.Resolve<RectTransform>(targetSlot, context.Runner);
-
-            // ⚠ PatternHandler는 살아 있는 패턴이 쓰는 Point의 노브만 보이게 한다(CLAUDE.md §1).
-            // 드릴 전에 Point를 강조하면 빈 자리에 링만 뜨므로 여기서 켠다.
-            // 되돌릴 필요가 없다 — 다음 SetPattern이 합집합을 다시 계산해 원래 규칙으로 복귀한다.
-            if (showKnob && target != null)
-            {
-                Point point = target.GetComponentInParent<Point>();
-                if (point != null) point.SetKnobVisible(true, 0f);
-            }
 
             view.Show(target, caption, padding);
         }

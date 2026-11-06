@@ -14,6 +14,7 @@ public class PatternHandlerEditor : Editor
     private SerializedProperty perfectKeyProp;
     private SerializedProperty goodKeyProp;
     private SerializedProperty missKeyProp;
+    private SerializedProperty offKeyKeyProp;
     private SerializedProperty autoPerfectProp;
 
     private void OnEnable()
@@ -22,6 +23,7 @@ public class PatternHandlerEditor : Editor
         perfectKeyProp = serializedObject.FindProperty("debugPerfectKey");
         goodKeyProp = serializedObject.FindProperty("debugGoodKey");
         missKeyProp = serializedObject.FindProperty("debugMissKey");
+        offKeyKeyProp = serializedObject.FindProperty("debugOffKeyKey");
         autoPerfectProp = serializedObject.FindProperty("debugAutoPerfect");
     }
 
@@ -44,6 +46,7 @@ public class PatternHandlerEditor : Editor
             EditorGUILayout.PropertyField(perfectKeyProp, new GUIContent("Perfect Key"));
             EditorGUILayout.PropertyField(goodKeyProp, new GUIContent("Good Key"));
             EditorGUILayout.PropertyField(missKeyProp, new GUIContent("Miss Key"));
+            EditorGUILayout.PropertyField(offKeyKeyProp, new GUIContent("Off-Key Key (변칙타)"));
 
             // 자동 Perfect: 눌린 상태가 유지되는 토글 버튼
             bool auto = GUILayout.Toggle(autoPerfectProp.boolValue, "Auto Perfect (자동 입력)", "Button", GUILayout.Height(24f));
@@ -110,6 +113,8 @@ public class PatternHandlerEditor : Editor
                 handler.DebugForceInput(JudgementResult.Good);
             if (GUILayout.Button("Force Miss", GUILayout.Height(24f)))
                 handler.DebugForceInput(JudgementResult.Miss);
+            if (GUILayout.Button("Force Off-Key", GUILayout.Height(24f)))
+                handler.DebugForceOffKey();
         }
     }
 

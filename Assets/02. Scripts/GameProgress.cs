@@ -70,6 +70,27 @@ public static class GameProgress
         PlayerPrefs.Save();
     }
 
+    // ── 설정(docs/KeySlashCombat Step 2-7) ──
+    // 설정 화면이 아직 없다. 저장 창구가 하나라는 규율(PlayerPrefs를 이 클래스만 부른다)을 지키려고 여기 둔다.
+
+    private const string RingKeyLabelKey = "Settings.RingKeyLabel";
+
+    /// <summary>설정이 바뀌었다. 살아 있는 화면 요소가 즉시 반영하려고 듣는다.</summary>
+    public static event System.Action OnSettingsChanged;
+
+    /// <summary>포커스 링에 키 번호(1~9)를 쓰는가. 기본 켜짐.</summary>
+    public static bool ShowRingKeyLabel
+    {
+        get => PlayerPrefs.GetInt(RingKeyLabelKey, 1) != 0;
+        set
+        {
+            if (value == ShowRingKeyLabel) return;
+            PlayerPrefs.SetInt(RingKeyLabelKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+            OnSettingsChanged?.Invoke();
+        }
+    }
+
     /// <summary>전부 지운다. <b>디버그·새로 시작 전용</b>이다.</summary>
     public static void ResetAll()
     {
