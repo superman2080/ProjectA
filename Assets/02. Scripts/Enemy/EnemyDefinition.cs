@@ -82,7 +82,7 @@ namespace EnemySpace
 
                 Debug.LogWarning(
                     $"[EnemyDefinition] '{name}'의 deathSliceSets[{i}] '{set.name}'에 canonical 칼 평면이 없습니다. " +
-                    "매칭 후보에서 빠집니다 — Tools/Mesh Slice Baker의 '패턴 감사' 탭에서 평면을 기입하세요.", this);
+                    "매칭 후보에서 빠집니다 — Pattern Studio › 메시 절단의 '패턴 감사' 탭에서 평면을 기입하세요.", this);
             }
         }
 #endif

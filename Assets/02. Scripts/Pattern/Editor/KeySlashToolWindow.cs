@@ -8,14 +8,14 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// <c>Tools/Key Slash Tool</c> — 키 1~9의 베기를 배정한다(docs/KeySlashTool). 인스펙터를 열지 않는다.
+/// <c>Pattern Studio › 키 세트</c> — 키 1~9의 베기를 배정한다(docs/KeySlashTool). 인스펙터를 열지 않는다.
 ///
 /// <para>변주 하나 = <b>플레이어 클립 + 그에 대응하는 적 클립</b>. 플레이어 판정 임팩트(마지막 베기)와 적 임팩트(맞는 프레임)가
 /// 같은 순간이다. 앞선 칼질은 <c>+ 임팩트 추가</c>로 찍고, <b>임팩트마다 절단면 하나</b>가 생긴다.</para>
 ///
 /// <para>마크 편집은 <c>적용</c> 전까지 에셋을 안 건드린다 — <c>취소</c>하면 아무것도 남지 않는다.</para>
 /// </summary>
-public class KeySlashToolWindow : EditorWindow
+public class KeySlashToolWindow : StudioPanel
 {
     private const string DefaultSetPath = "Assets/04. Datas/KeySlash/KeySlashSet.asset";
     private const string DefaultPlayerPath = "Assets/03. Prefabs/Char_School_Katana_FullBody-Magica cloth2.prefab";
@@ -34,7 +34,7 @@ public class KeySlashToolWindow : EditorWindow
 
     private KeySlashSet set;
     private GameObject playerRig;
-    private float duelDistance = 1f;
+    private float duelDistance = 1.5f;   // 런타임 기본 간격(EnemyDirector.defaultDuelGap)과 같은 값
 
     // 기준 BPM — 라이브러리 탐색(FindAssets)은 한 번에 수십 ms라 OnGUI(프레임당 여러 번)에서 부르면 창이 끊긴다. 열 때 한 번 읽는다.
     private float referenceBpm = 120f;
@@ -65,9 +65,6 @@ public class KeySlashToolWindow : EditorWindow
 
     private readonly ClipMarkPreview preview = new ClipMarkPreview();
     private readonly ClipMarkPreview.Actor[] actors = new ClipMarkPreview.Actor[2];
-
-    [MenuItem("Tools/Key Slash Tool")]
-    private static void Open() => GetWindow<KeySlashToolWindow>("Key Slash Tool");
 
     private void OnEnable()
     {
@@ -106,7 +103,7 @@ public class KeySlashToolWindow : EditorWindow
     {
         var director = Object.FindObjectOfType<EnemyDirector>();
         duelFromScene = director != null;
-        if (director != null) duelDistance = director.DuelBaseDistance();
+        if (director != null) duelDistance = director.DefaultDuelGap;
     }
 
     private EnemyDefinition PreviewEnemy => definitions.FirstOrDefault(d => !excluded.Contains(d));
@@ -351,7 +348,7 @@ public class KeySlashToolWindow : EditorWindow
 
     /// <summary>
     /// 이 키 방향으로 분석된 클립(라벨 <c>SlashKey{N}</c>) 중에서 고른다 — 클립 칸에 꽂을 뿐 배정·저장은 <c>적용</c>이 한다.
-    /// 라벨은 <c>Tools/Slash Path Tool</c>의 분석이나 여기 <c>자동 임팩트</c>가 단다.
+    /// 라벨은 <c>Pattern Studio › 1 클립 준비</c>의 분석이나 여기 <c>자동 임팩트</c>가 단다.
     /// </summary>
     private void DrawCandidates()
     {
@@ -364,7 +361,7 @@ public class KeySlashToolWindow : EditorWindow
         using (new EditorGUILayout.HorizontalScope())
         {
             if (candidates.Count == 0)
-                EditorGUILayout.LabelField($"후보 (키 {editKey + 1})", "없음 — Tools/Slash Path Tool로 폴더를 분석하세요.", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField($"후보 (키 {editKey + 1})", "없음 — Pattern Studio › 1 클립 준비로 폴더를 분석하세요.", EditorStyles.miniLabel);
             else
             {
                 var names = new string[candidates.Count + 1];
@@ -456,19 +453,19 @@ public class KeySlashToolWindow : EditorWindow
 
     private void DrawPlayerMarks()
     {
-        using (new EditorGUILayout.HorizontalScope())
+        var marks = new ClipMarkEditor.Marks(pStart, pImpact, pEnd);
+        bool auto = false;
+        ClipMarkEditor.DrawButtons(ref marks, preview.Scrub, impactLabel: "Impact (판정·마지막 베기)", extraButtons: () =>
         {
-            if (GUILayout.Button("Mark Start")) pStart = preview.Scrub;
-            if (GUILayout.Button("Mark Impact (판정·마지막 베기)")) pImpact = preview.Scrub;
-            if (GUILayout.Button("Mark End")) pEnd = preview.Scrub;
             if (GUILayout.Button("+ 임팩트 추가")) { extras.Add(preview.Scrub); extras.Sort(); }
-            if (GUILayout.Button("자동 임팩트")) { AutoImpact(); GUIUtility.ExitGUI(); }
-        }
+            if (GUILayout.Button("자동 임팩트")) auto = true;
+        });
+        pStart = marks.Start; pImpact = marks.Impact; pEnd = marks.End;
+        if (auto) { AutoImpact(); GUIUtility.ExitGUI(); }
         if (!string.IsNullOrEmpty(autoImpactMessage)) EditorGUILayout.HelpBox(autoImpactMessage, MessageType.None);
 
-        pStart = Mathf.Clamp(EditorGUILayout.FloatField("Start (clip s)", pStart), 0f, pClip.length);
-        pImpact = Mathf.Max(EditorGUILayout.FloatField("판정 임팩트 (clip s)", pImpact), 0f);
-        pEnd = Mathf.Clamp(EditorGUILayout.FloatField("End (clip s)", pEnd), 0f, pClip.length);
+        ClipMarkEditor.DrawFields(ref marks, pClip.length, impactLabel: "판정 임팩트 (clip s)");
+        pStart = marks.Start; pImpact = marks.Impact; pEnd = marks.End;
         pSpeed = Mathf.Max(EditorGUILayout.FloatField("저작 배속", pSpeed), 0.01f);
 
         using (new EditorGUILayout.HorizontalScope())
@@ -497,24 +494,16 @@ public class KeySlashToolWindow : EditorWindow
 
     private void DrawEnemyMarks()
     {
-        using (new EditorGUILayout.HorizontalScope())
-        {
-            if (GUILayout.Button("Mark 적 Start")) eStart = preview.Scrub;
-            if (GUILayout.Button("Mark 적 임팩트 (맞는 프레임)")) eImpact = preview.Scrub;
-            if (GUILayout.Button("Mark 적 End")) eEnd = preview.Scrub;
-        }
-
-        eStart = Mathf.Clamp(EditorGUILayout.FloatField("적 Start (clip s)", eStart), 0f, eClip.length);
-        eImpact = Mathf.Max(EditorGUILayout.FloatField("적 임팩트 (clip s)", eImpact), 0f);
-        eEnd = Mathf.Clamp(EditorGUILayout.FloatField("적 End (clip s)", eEnd), 0f, eClip.length);
+        var marks = new ClipMarkEditor.Marks(eStart, eImpact, eEnd);
+        ClipMarkEditor.DrawButtons(ref marks, preview.Scrub, "적 ", "임팩트 (맞는 프레임)");
+        ClipMarkEditor.DrawFields(ref marks, eClip.length, "적 ", "임팩트 (clip s)");
+        eStart = marks.Start; eImpact = marks.Impact; eEnd = marks.End;
         eSpeed = Mathf.Max(EditorGUILayout.FloatField("적 저작 배속", eSpeed), 0.01f);
     }
 
     private void DrawValidation()
     {
-        if (pEnd <= pStart) EditorGUILayout.HelpBox("End가 Start보다 뒤여야 합니다.", MessageType.Warning);
-        if (pImpact > 0f && (pImpact < pStart || pImpact > pEnd))
-            EditorGUILayout.HelpBox("판정 임팩트가 Start~End 밖입니다 — 트림 끝으로 폴백합니다.", MessageType.Warning);
+        ClipMarkEditor.DrawRangeWarnings(new ClipMarkEditor.Marks(pStart, pImpact, pEnd), "판정 임팩트");
         if (pImpact > 0f && extras.Any(t => t >= pImpact || t <= pStart))
             EditorGUILayout.HelpBox("판정 임팩트 뒤(또는 Start 앞)의 추가 임팩트는 절단에서 빠집니다 — 판정 임팩트가 마지막 베기입니다.", MessageType.Warning);
 
@@ -703,20 +692,31 @@ public class KeySlashToolWindow : EditorWindow
     /// </summary>
     private void BakeVariant(KeySlashSet.Variant variant, int key, int index)
     {
+        var targets = definitions.Where(d => !excluded.Contains(d)).ToList();
+        var (baked, reused) = BakeCuts(variant, variant.enemyClip, playerRig, targets, duelDistance, $"Key{key + 1}_{index}");
+        Debug.Log($"[KeySlashTool] 키 {key + 1} 변주 #{index} 절단 — 굽기 {baked} · 재사용 {reused} / 정의 {targets.Count}", set);
+    }
+
+    /// <summary>
+    /// 변주 하나의 절단면을 정의마다 유도하고, 같은 면으로 구운 세트가 없으면 굽는다. 결과 면은 변주에 쓴다.
+    /// <b>키 세트 변주와 콤보 변주(Pattern Studio › 4 절단)가 이 함수 하나를 부른다</b> — 굽기·재사용 규칙이 한 벌이다.
+    /// </summary>
+    /// <param name="enemy">굽기 포즈로 쓸 적 클립(맞는 동작). 콤보 변주는 비어 있으면 세트의 기본 반응을 넘긴다.</param>
+    /// <param name="setSuffix">새로 굽는 세트 이름 꼬리(<c>{정의}_{꼬리}</c>).</param>
+    public static (int baked, int reused) BakeCuts(KeySlashSet.Variant variant, ClipAlignment enemy, GameObject playerRig,
+                                                  IList<EnemyDefinition> targets, float duelDistance, string setSuffix)
+    {
         var player = variant.clip;
-        var enemy = variant.enemyClip;
         SlicePlane[] stored = null;
         var cuts = new List<KeySlashSet.DefinitionCut>();
         int baked = 0, reused = 0;
-
-        var targets = definitions.Where(d => !excluded.Contains(d)).ToList();
 
         try
         {
             for (int i = 0; i < targets.Count; i++)
             {
                 var def = targets[i];
-                EditorUtility.DisplayProgressBar("Key Slash Tool", $"{def.name} 절단 굽기", (float)i / targets.Count);
+                EditorUtility.DisplayProgressBar("절단 굽기", $"{def.name} 절단 굽기", (float)i / targets.Count);
 
                 var messages = new List<string>();
                 if (!MeshSliceBakerWindow.TryDeriveImpactPlanes(playerRig, def.Prefab, player, enemy, duelDistance,
@@ -738,7 +738,7 @@ public class KeySlashToolWindow : EditorWindow
                     continue;
                 }
 
-                string setName = $"{def.name}_Key{key + 1}_{index}".Replace(" ", "");
+                string setName = $"{def.name}_{setSuffix}".Replace(" ", "");
                 var sliceSet = MeshSliceBakerWindow.BakeForPlanes(def, meshLocal, canonical, enemy, setName, out string error);
                 if (sliceSet == null) Debug.LogError($"[KeySlashTool] {def.name}: 굽기 실패 — {error}", def);
                 else baked++;
@@ -757,7 +757,7 @@ public class KeySlashToolWindow : EditorWindow
             variant.bladePlanes = stored;
             variant.definitionCuts.AddRange(cuts);
         }
-        Debug.Log($"[KeySlashTool] 키 {key + 1} 변주 #{index} 절단 — 굽기 {baked} · 재사용 {reused} / 정의 {targets.Count}", set);
+        return (baked, reused);
     }
 
     /// <summary>저장된 변주와 편집 중인 값에서 절단면을 정하는 것(클립·임팩트들·배속)이 다른가.</summary>

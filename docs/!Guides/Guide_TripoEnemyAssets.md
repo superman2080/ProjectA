@@ -34,7 +34,7 @@ stylized anime game character, cel-shaded flat colors, clean silhouette, game re
 3. **Rig & Animate** → `Model Type: Biped`, 본 규격은 **Mixamo-compatible**(Unity Humanoid 매핑이 가장 잘 붙는다). walk/idle 프리셋으로 리그 검수.
 4. **Export**: `FBX` + `Export Skeleton` + **Bottom-Center Pivot** 켬.
 5. Unity 임포트: `Rig > Animation Type = Humanoid`, `Avatar Definition = Create From This Model` → Configure에서 매핑이 초록인지만 확인.
-6. `EnemyDefinition` 에셋 하나 + `Tools/Mesh Slice Baker`로 `DeathSliceSet` 굽기(§11).
+6. `EnemyDefinition` 에셋 하나 + `Pattern Studio › 메시 절단`로 `DeathSliceSet` 굽기(§11).
 
 > 프로젝트 안에서 바로 돌리려면 `generate_model` MCP 툴(provider `tripo`, mode `text`, format `fbx`)이 있다. 단 **리깅은 웹 콘솔에서 해야 한다** — 그 툴은 생성만 감싼다.
 

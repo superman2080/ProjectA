@@ -13,12 +13,12 @@ using UnityEngine;
 /// <b>애니메이션과 파티클을 같은 <c>t</c>로 함께 굴리고</b>, 칼날 경로를 선으로 그리고,
 /// 그 선을 클릭하면 그 프레임 시각이 큐의 <c>timeOffset</c>으로 들어간다.</para>
 ///
-/// <para><b>시간축은 임팩트 기준 상대시간</b>이다(<c>Tools/Pattern Action Editor</c>와 같은 규약).
+/// <para><b>시간축은 임팩트 기준 상대시간</b>이다(<c>Pattern Studio › 3 동작</c>와 같은 규약).
 /// 채보의 실제 노드 간격은 곡마다 다르므로 <see cref="nodeInterval"/>로 가정하고, 그 가정이
 /// 화면에 그대로 적혀 있다 — 큐의 시각 계산 자체는 런타임과 <b>같은 함수</b>
 /// (<see cref="PatternEffectCue.ResolveTime"/>)를 쓴다.</para>
 /// </summary>
-public class PatternEffectWindow : EditorWindow
+public class PatternEffectWindow : StudioPanel
 {
     private const string TemplateFolder = "Assets/04. Datas/Patterns/Templates";
     private const float PreviewHeight = 300f;
@@ -28,14 +28,16 @@ public class PatternEffectWindow : EditorWindow
     private const string PrefKeyPlayer = "PatternEffectWindow.PlayerPrefab";
     private const string PrefKeyEnemy = "PatternEffectWindow.EnemyPrefab";
 
-    [MenuItem("Tools/Pattern Effect Tool")]
-    public static void Open() => GetWindow<PatternEffectWindow>("Pattern Effect");
+    /// <summary>패턴을 지정해 연다(Pattern Studio › 5 이펙트).</summary>
+    public static void Open(Pattern pattern) => PatternStudioWindow.Show(PatternStudioWindow.Page.Effect, pattern);
 
-    /// <summary>패턴을 지정해 연다. 다른 툴에서 넘어올 때 쓴다.</summary>
-    public static void Open(Pattern pattern)
+    public override Pattern ContextPattern => target;
+
+    public override float ScrubTime { get => t; set { t = value; Repaint(); } }
+
+    public override void ApplyContextPattern(Pattern pattern)
     {
-        var window = GetWindow<PatternEffectWindow>("Pattern Effect");
-        window.Select(pattern);
+        if (pattern != target) Select(pattern);
     }
 
     // ── 대상 ────────────────────────────────────────────────────────────────
@@ -62,7 +64,7 @@ public class PatternEffectWindow : EditorWindow
     private GameObject playerPrefab;
     private GameObject enemyPrefab;
     private string bladeNodeName = "Weapon_Katana_01_Blade";
-    private float duelDistance = 1f;
+    private float duelDistance = 1.5f;   // 런타임 기본 간격(EnemyDirector.defaultDuelGap)과 같은 값
 
     private PreviewRenderUtility previewUtil;
     private GameObject playerInstance;
@@ -215,7 +217,7 @@ public class PatternEffectWindow : EditorWindow
         rect.height = EditorGUIUtility.singleLineHeight;
 
         float times = ResolveCueTime(cue);
-        bool valid = cue.IsTimingValid(times, LastNodeTime());
+        bool valid = cue.IsTimingValid(times, LastNodeTime()) && cue.IsConditionValidForTiming;
         bool wired = cue.IsUsable;
 
         var color = GUI.color;
@@ -234,7 +236,9 @@ public class PatternEffectWindow : EditorWindow
         if (cue.Sfx != null) EditorGUI.LabelField(sfxRect, "♪");
         EditorGUI.LabelField(condRect, cue.Condition.ToString());
         // 연타 타격 큐는 시각이 없다 — 사건에 붙으므로 오프셋도 배지도 의미가 없다.
-        EditorGUI.LabelField(timeRect, cue.IsEventDriven
+        EditorGUI.LabelField(timeRect, cue.Timing == EffectTiming.NodeImpact
+            ? $"칼 닿음 {(cue.NodeIndex >= 0 ? $"[{cue.NodeIndex}]" : "노드마다")} {Signed(cue.TimeOffset)}"
+            : cue.IsEventDriven
             ? (cue.Timing == EffectTiming.NodeHit
                 ? (cue.NodeIndex >= 0 ? $"노드 합 [{cue.NodeIndex}]" : "노드 합마다")
                 : "타격마다")
@@ -284,11 +288,58 @@ public class PatternEffectWindow : EditorWindow
     /// <para>타임라인 막대와 스크럽 범위에서는 여전히 제외된다 — 그쪽에 그리면 "임팩트에 한 번 뜬다"는
     /// 거짓말이 되기 때문이다(<see cref="PatternEffectCue.IsEventDriven"/>).</para>
     /// </summary>
-    private float ResolveCueTime(PatternEffectCue cue) => cue.IsEventDriven
-        ? 0f
-        : cue.ResolveTime(
-            StartTime(), FirstNodeTime(), LastNodeTime(), DeadlineTime(),
-            NodeTimes(), target != null ? target.ImpactOffset : 0f);
+    private float ResolveCueTime(PatternEffectCue cue)
+    {
+        // 노드 칼 닿는 순간: 지금 t 이전 가장 최근 대상 노드(없으면 첫 대상 노드) — 프리뷰 파티클이 노드마다 다시 터진다.
+        if (cue.Timing == EffectTiming.NodeImpact)
+        {
+            var times = NodeImpactTimes(cue);
+            if (times.Count == 0) return 0f;
+            float picked = times[0];
+            foreach (float time in times)
+                if (time <= t) picked = time;
+            return picked;
+        }
+
+        return cue.IsEventDriven
+            ? 0f
+            : cue.ResolveTime(
+                StartTime(), FirstNodeTime(), LastNodeTime(), DeadlineTime(),
+                NodeTimes(), target != null ? target.ImpactOffset : 0f);
+    }
+
+    /// <summary>
+    /// 노드 <paramref name="node"/>를 정타로 쳤을 때 칼이 닿는 시각(임팩트 기준, 미리보기 가정). 쓸 클립이 없으면 NaN.
+    /// <b>런타임과 같은 두 함수</b>(<c>KeySlashSet.Resolve(info)</c> → <c>KeySlashPlayback.Resolve</c>)를 같은 입력으로 부른다 —
+    /// 콤보면 그 노드 변주, 아니면 그 키의 변주 0번. 마지막 노드는 절단 순간(t = 0)에 정렬된다.
+    /// </summary>
+    private float NodeImpactTime(int node, float[] nodes)
+    {
+        if (target == null || node < 0 || node >= nodes.Length || node >= target.AllData.Count || KeySet == null) return float.NaN;
+
+        bool isLast = node == nodes.Length - 1;
+        var info = new KeySlashInfo(target.AllData[node].index, 0, KeySlashKind.Matched, target, node, isLast,
+                                    isLast ? DeadlineTime() : float.NaN, previewBpm, isLast ? float.NaN : nodes[node + 1]);
+        var variant = KeySet.Resolve(info);
+        if (variant?.clip == null || !variant.clip.IsUsable) return float.NaN;
+
+        return KeySlashPlayback.Resolve(variant.clip, info, nodes[node], 1f / 60f).ImpactAt;
+    }
+
+    /// <summary>이 NodeImpact 큐가 뜨는 시각들(대상 노드마다, + timeOffset). 쓸 클립이 없는 노드는 빠진다.</summary>
+    private List<float> NodeImpactTimes(PatternEffectCue cue)
+    {
+        var result = new List<float>();
+        if (target == null || target.IsMash) return result;   // 연타 입력은 노드 베기가 아니라 런타임에서도 안 뜬다(QA BUG-2)
+        var nodes = NodeTimes();
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            if (!cue.AppliesToNode(i)) continue;
+            float time = NodeImpactTime(i, nodes);
+            if (!float.IsNaN(time)) result.Add(time + cue.TimeOffset);
+        }
+        return result;
+    }
 
     private (float min, float max) ScrubRange()
     {
@@ -299,7 +350,19 @@ public class PatternEffectWindow : EditorWindow
         {
             foreach (var cue in target.EffectCues)
             {
-                if (cue == null || !cue.IsUsable || cue.IsEventDriven) continue;
+                if (cue == null || !cue.IsUsable) continue;
+
+                if (cue.Timing == EffectTiming.NodeImpact)
+                {
+                    foreach (float impact in NodeImpactTimes(cue))
+                    {
+                        min = Mathf.Min(min, impact);
+                        max = Mathf.Max(max, impact + EffectDuration(cue));
+                    }
+                    continue;
+                }
+
+                if (cue.IsEventDriven) continue;
 
                 float time = ResolveCueTime(cue);
                 min = Mathf.Min(min, time);
@@ -472,8 +535,9 @@ public class PatternEffectWindow : EditorWindow
             DrawConditionField(element, cue);
             EditorGUILayout.PropertyField(element.FindPropertyRelative("timing"));
 
-            if (cue != null && cue.Timing == EffectTiming.Node)
-                EditorGUILayout.PropertyField(element.FindPropertyRelative("nodeIndex"));
+            if (cue != null && (cue.Timing == EffectTiming.Node || cue.Timing == EffectTiming.NodeHit || cue.Timing == EffectTiming.NodeImpact))
+                EditorGUILayout.PropertyField(element.FindPropertyRelative("nodeIndex"),
+                    new GUIContent("nodeIndex", cue.Timing == EffectTiming.Node ? "이 노드의 입력 예정 시각." : "0 이상이면 그 노드만, 음수(-1)면 모든 노드."));
 
             EditorGUILayout.PropertyField(element.FindPropertyRelative("timeOffset"));
 
@@ -528,15 +592,26 @@ public class PatternEffectWindow : EditorWindow
         var property = element.FindPropertyRelative("condition");
         bool enemyAttacks = target.Attacker == Attacker.Enemy;
 
-        var values = enemyAttacks
-            ? new[] { EffectCondition.Always, EffectCondition.Success, EffectCondition.Evade }
-            : new[] { EffectCondition.Always, EffectCondition.Success, EffectCondition.Parry, EffectCondition.Evade };
+        // 노드 칼 닿는 순간은 노드 결과만, 나머지는 패턴 결과만 — 둘을 섞지 않는다(docs/NodeImpactEffect D2).
+        var values = cue != null && cue.Timing == EffectTiming.NodeImpact
+            ? new[] { EffectCondition.Always, EffectCondition.Matched, EffectCondition.OffKey }
+            : enemyAttacks
+                ? new[] { EffectCondition.Always, EffectCondition.Success, EffectCondition.Evade }
+                : new[] { EffectCondition.Always, EffectCondition.Success, EffectCondition.Parry, EffectCondition.Evade };
 
         var labels = new GUIContent[values.Length];
         for (int i = 0; i < values.Length; i++)
             labels[i] = new GUIContent($"{values[i]}  —  {DescribeCondition(values[i], enemyAttacks)}");
 
-        int current = Mathf.Max(System.Array.IndexOf(values, (EffectCondition)property.enumValueIndex), 0);
+        int current = System.Array.IndexOf(values, (EffectCondition)property.enumValueIndex);
+
+        // 지금 값이 이 타이밍에서 못 쓰는 조건이면(예: 새 큐의 기본 Success를 NodeImpact로 바꿈) 첫 항목으로 맞춘다 —
+        // 안 그러면 화면엔 첫 항목이 보이는데 실제 값은 그대로라 재생되지 않는다(QA_NodeImpactEffect BUG-1).
+        if (current < 0)
+        {
+            current = 0;
+            property.enumValueIndex = (int)values[0];
+        }
 
         EditorGUI.BeginChangeCheck();
         int picked = EditorGUILayout.Popup(new GUIContent("condition"), current, labels);
@@ -551,6 +626,8 @@ public class PatternEffectWindow : EditorWindow
             case EffectCondition.Always: return "성패와 무관";
             case EffectCondition.Success: return enemyAttacks ? "받아쳐 밀어냄 (knockBack)" : "벤다";
             case EffectCondition.Parry: return "적이 제자리에서 막음 (parry)";
+            case EffectCondition.Matched: return "그 노드 정타";
+            case EffectCondition.OffKey: return "그 노드 변칙타 (다른 키)";
             default: return enemyAttacks ? "플레이어 피격 (evade)" : "적이 물러남 (evade)";
         }
     }
@@ -562,6 +639,28 @@ public class PatternEffectWindow : EditorWindow
         if (!cue.IsUsable)
         {
             EditorGUILayout.HelpBox("프리팹도 소리도 비어 있습니다 — 이 큐는 예약조차 되지 않습니다(정상적인 '무연출').", MessageType.None);
+            return;
+        }
+
+        if (!cue.IsConditionValidForTiming)
+        {
+            EditorGUILayout.HelpBox(
+                cue.Timing == EffectTiming.NodeImpact
+                    ? $"NodeImpact에 조건 {cue.Condition}은 쓸 수 없습니다 — 무관(Always)·정타(Matched)·변칙타(OffKey) 중에서 고르세요. 재생되지 않습니다."
+                    : $"조건 {cue.Condition}(노드 결과)은 NodeImpact에서만 씁니다 — 타이밍을 NodeImpact로 바꾸거나 조건을 고르세요. 재생되지 않습니다.",
+                MessageType.Error);
+            return;
+        }
+
+        if (cue.Timing == EffectTiming.NodeImpact)
+        {
+            EditorGUILayout.HelpBox(
+                "노드 입력이 적중(정타·변칙타)하면 그 칼이 닿는 순간 + timeOffset에 뜹니다 — 시각은 플레이어 베기·적 맞는 동작과 같은 함수가 정합니다.\n" +
+                "다음 입력이 그 베기를 끊으면(칼이 안 닿으면) 뜨지 않습니다. 놓친 노드에서는 뜨지 않습니다.\n" +
+                "타임라인의 막대는 대상 노드마다 하나이고, 노드 간격·BPM 가정(위 툴바)으로 그립니다. 마지막 노드는 t = 0(절단 순간)입니다.",
+                MessageType.Info);
+            if (NodeImpactTimes(cue).Count == 0)
+                EditorGUILayout.HelpBox("대상 노드에 쓸 클립이 없어(콤보 변주·키 세트) 미리보기 시각을 못 구했습니다.", MessageType.Warning);
             return;
         }
 
@@ -655,6 +754,17 @@ public class PatternEffectWindow : EditorWindow
 
         float X(float time) => rect.x + (time - min) / span * rect.width;
 
+        void DrawCueBar(float time, float duration, float y, float height, bool valid, EffectCondition condition, bool selected)
+        {
+            float x0 = X(time);
+            float x1 = X(time + duration);
+            Color color = valid ? ConditionColor(condition) : new Color(1f, 0.25f, 0.2f);
+
+            EditorGUI.DrawRect(new Rect(x0, y, Mathf.Max(x1 - x0, 3f), height), color * new Color(1f, 1f, 1f, 0.55f));
+            EditorGUI.DrawRect(new Rect(x0 - 1f, y, 2f, height), color);
+            if (selected) EditorGUI.DrawRect(new Rect(x0 - 1f, y - 2f, 2f, height + 4f), Color.white);
+        }
+
         // 기준점 눈금 — 패턴 진행 전체가 축이다(임팩트만이 아니다).
         DrawTick(rect, X(StartTime()), "start", new Color(0.5f, 0.5f, 0.5f));
 
@@ -674,21 +784,25 @@ public class PatternEffectWindow : EditorWindow
             for (int i = 0; i < target.EffectCues.Count; i++)
             {
                 var cue = target.EffectCues[i];
-                if (cue == null || !cue.IsUsable || cue.IsEventDriven) continue;   // 놓을 자리가 없다
+                if (cue == null || !cue.IsUsable) continue;
 
-                float time = ResolveCueTime(cue);
-                float x0 = X(time);
-                float x1 = X(time + EffectDuration(cue));
+                // 노드 칼 닿는 순간은 대상 노드마다 막대 하나 — 나머지 사건 큐는 놓을 자리가 없다.
+                bool nodeImpact = cue.Timing == EffectTiming.NodeImpact;
+                if (cue.IsEventDriven && !nodeImpact) continue;
+
+                bool valid = cue.IsConditionValidForTiming;
                 float y = laneTop + (i % 4) * (laneHeight + 3f);
 
-                bool valid = cue.IsTimingValid(time, LastNodeTime());
-                Color color = valid ? ConditionColor(cue.Condition) : new Color(1f, 0.25f, 0.2f);
+                if (nodeImpact)
+                {
+                    foreach (float impact in NodeImpactTimes(cue))
+                        DrawCueBar(impact, EffectDuration(cue), y, laneHeight, valid, cue.Condition, i == cueList.index);
+                    continue;
+                }
 
-                EditorGUI.DrawRect(new Rect(x0, y, Mathf.Max(x1 - x0, 3f), laneHeight), color * new Color(1f, 1f, 1f, 0.55f));
-                EditorGUI.DrawRect(new Rect(x0 - 1f, y, 2f, laneHeight), color);
-
-                if (i == cueList.index)
-                    EditorGUI.DrawRect(new Rect(x0 - 1f, y - 2f, 2f, laneHeight + 4f), Color.white);
+                float time = ResolveCueTime(cue);
+                DrawCueBar(time, EffectDuration(cue), y, laneHeight, valid && cue.IsTimingValid(time, LastNodeTime()),
+                           cue.Condition, i == cueList.index);
             }
         }
 
@@ -711,6 +825,8 @@ public class PatternEffectWindow : EditorWindow
             case EffectCondition.Always: return new Color(0.6f, 0.6f, 0.65f);
             case EffectCondition.Success: return new Color(0.35f, 0.85f, 0.45f);
             case EffectCondition.Parry: return new Color(1f, 0.8f, 0.3f);
+            case EffectCondition.Matched: return new Color(0.3f, 0.95f, 0.85f);
+            case EffectCondition.OffKey: return new Color(0.85f, 0.5f, 1f);
             default: return new Color(0.5f, 0.7f, 1f);
         }
     }
@@ -805,12 +921,21 @@ public class PatternEffectWindow : EditorWindow
         }
     }
 
-    /// <summary>플레이어는 원점에서 +Z, 적은 결투 거리 앞에서 마주 본다(트리머·슬라이서와 같은 규약).</summary>
+    /// <summary>
+    /// 플레이어는 +Z를 보고, 적은 임팩트 간격 앞에서 마주 본다(트리머·슬라이서와 같은 규약).
+    /// 적은 제자리이고 플레이어만 노드별 거리·높이 커브대로 움직인다 — 런타임·동작 단계와 같은 모델(docs/DuelDistanceCurve/Plan_NodeDuelCurve).
+    /// </summary>
     private void PoseActors()
     {
+        if (IsCombo)
+        {
+            PoseCombo();
+            return;
+        }
+
         var playerClip = PlayerClip();
         PoseActorAt(playerInstance, playerClip, HasStarted(playerClip), target.PlayerExchangeClips,
-            Vector3.zero, Quaternion.identity);
+            PlayerPlacement(t), Quaternion.identity);
 
         // 적의 결정타는 Attacker.Enemy면 공격, 아니면 처치 확정 뒤의 사망이다(견제는 합에 진다).
         var enemyClip = EnemyClip();
@@ -818,7 +943,127 @@ public class PatternEffectWindow : EditorWindow
             ? HasStarted(enemyClip)
             : enemyClip != null && enemyClip.IsUsable && enemyClip == target.EnemyDeath && t >= -goodWindow;
         PoseActorAt(enemyInstance, enemyClip, enemyStarted, target.EnemyExchangeClips,
-            Vector3.forward * duelDistance, Quaternion.Euler(0f, 180f, 0f));
+            EnemyPlacement(), Quaternion.Euler(0f, 180f, 0f));
+    }
+
+    // ── 결투 거리(노드별 커브) ───────────────────────────────────────────────
+
+    private float[] NodeEndRel() => DuelGap.NodeEndRelOf(NodeTimes());
+
+    /// <summary>적 자리 = 임팩트(t = 0) 간격. 커브가 없으면 결투 거리 + 패턴 보정(런타임 상수 경로).</summary>
+    private Vector3 EnemyPlacement() =>
+        Vector3.forward * (target != null ? target.DuelGapAt(0f, duelDistance, NodeEndRel()) : duelDistance);
+
+    /// <summary>플레이어 자리 — 적이 고정이므로 간격이 줄면 플레이어가 앞으로 나간다. 높이 커브도 싣는다.</summary>
+    private Vector3 PlayerPlacement(float rel)
+    {
+        if (target == null) return Vector3.zero;
+        var ends = NodeEndRel();
+        float impactGap = target.DuelGapAt(0f, duelDistance, ends);
+        return Vector3.forward * (impactGap - target.DuelGapAt(rel, duelDistance, ends))
+             + Vector3.up * target.DuelHeightAt(rel, ends);
+    }
+
+    // ── 콤보(노드별 클립) ────────────────────────────────────────────────────
+    //
+    // 콤보 패턴은 결정타·합 슬롯이 비어 있고 클립이 노드별 comboVariants에 있다. 노드마다 자리·배속은
+    // 런타임과 같은 함수(KeySlashPlayback.Resolve/ResolveEnemy)가 정한다 — 동작 단계 PlaceComboPair와 같은 호출이다.
+
+    private bool IsCombo => target != null && target.HasCombo && !target.IsMash;
+
+    private KeySlashSet keySet;
+
+    /// <summary>적 기본 맞는 동작(변주에 적 클립이 없을 때)을 주는 세트 — 동작 단계와 같은 방식으로 첫 에셋을 쓴다.</summary>
+    private KeySlashSet KeySet
+    {
+        get
+        {
+            if (keySet == null)
+            {
+                var guids = AssetDatabase.FindAssets("t:KeySlashSet");
+                if (guids.Length > 0) keySet = AssetDatabase.LoadAssetAtPath<KeySlashSet>(AssetDatabase.GUIDToAssetPath(guids[0]));
+            }
+            return keySet;
+        }
+    }
+
+    private struct ComboNode
+    {
+        public int index;
+        public float at;                 // 노드 입력 시각(임팩트 기준)
+        public ClipAlignment player;
+        public KeySlashPlayback.Play play;
+        public ClipAlignment enemy;
+        public float enemyStart, enemySkip, enemySpeed;
+    }
+
+    private bool TryComboNode(int node, float[] nodes, out ComboNode result)
+    {
+        result = default;
+        var v = target.ComboVariantAt(node);
+        if (v == null || v.clip == null || !v.clip.IsUsable) return false;
+
+        bool isLast = node == nodes.Length - 1;
+        // 마지막 노드는 칼이 t = 0(절단 순간)에 닿도록 역산한다 — Deadline + ImpactOffset = 0.
+        var info = new KeySlashInfo(target.AllData[node].index, 0, KeySlashKind.Matched, target, node, isLast,
+                                    isLast ? DeadlineTime() : float.NaN, previewBpm, isLast ? float.NaN : nodes[node + 1]);
+        var play = KeySlashPlayback.Resolve(v.clip, info, nodes[node], 1f / 60f);
+        if (play.IsEmpty) return false;
+
+        result.index = node;
+        result.at = nodes[node];
+        result.player = v.clip;
+        result.play = play;
+
+        var enemy = KeySet != null ? KeySet.HitClipOf(v) : v.enemyClip;
+        if (enemy != null && enemy.IsUsable)
+        {
+            KeySlashPlayback.ResolveEnemy(enemy, play, result.at, out result.enemySpeed, out result.enemySkip, out float delay);
+            result.enemy = enemy;
+            result.enemyStart = result.at + delay;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 지금 t에 재생 중인 노드(플레이어 · 적 각각). 첫 노드 전에는 첫 노드의 시작 포즈로 선다.
+    /// 클립은 트림 끝 뒤로도 이어 재생된다(다음 노드가 끊는다) — 런타임과 같다.
+    /// </summary>
+    private bool ResolveComboAt(float time, out ComboNode player, out bool hasEnemy, out ComboNode enemy)
+    {
+        player = default;
+        enemy = default;
+        hasEnemy = false;
+        bool hasPlayer = false, hasFirst = false;
+        ComboNode first = default;
+
+        var nodes = NodeTimes();
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            if (!TryComboNode(i, nodes, out var n)) continue;
+            if (!hasFirst) { first = n; hasFirst = true; }
+            if (time >= n.at) { player = n; hasPlayer = true; }
+            if (n.enemy != null && time >= n.enemyStart) { enemy = n; hasEnemy = true; }
+        }
+
+        if (!hasPlayer && hasFirst) { player = first; hasPlayer = true; }
+        return hasPlayer;
+    }
+
+    private static float ComboPlayerTime(in ComboNode n, float time) =>
+        Mathf.Min(n.play.From + Mathf.Max(time - n.at, 0f) * n.play.Speed, n.player.Clip.length);
+
+    private void PoseCombo()
+    {
+        bool hasPlayer = ResolveComboAt(t, out var p, out bool hasEnemy, out var e);
+
+        PoseActor(playerInstance, hasPlayer ? p.player : null, hasPlayer ? ComboPlayerTime(p, t) : 0f,
+                  PlayerPlacement(t), Quaternion.identity);
+
+        float enemyTime = hasEnemy
+            ? Mathf.Min(e.enemy.StartOffset + e.enemySkip + (t - e.enemyStart) * e.enemySpeed, e.enemy.Clip.length)
+            : 0f;
+        PoseActor(enemyInstance, hasEnemy ? e.enemy : null, enemyTime, EnemyPlacement(), Quaternion.Euler(0f, 180f, 0f));
     }
 
     /// <summary>임팩트 정렬로 예약된 결정타가 지금 t에 이미 재생을 시작했는가.</summary>
@@ -1009,8 +1254,14 @@ public class PatternEffectWindow : EditorWindow
         var cue = SelectedCue();
         float bladeT = cue != null && cue.UsesBlade ? cue.BladeT : 1f;
 
+        if (IsCombo)
+        {
+            RefreshComboBladePath(bladeT);
+            return;
+        }
+
         var clip = PlayerClip();
-        string key = $"{(clip != null && clip.Clip != null ? clip.Clip.name : "-")}|{bladeT}|{duelDistance}|{playerInstance.GetInstanceID()}";
+        string key = $"{(clip != null && clip.Clip != null ? clip.Clip.name : "-")}|{bladeT}|{duelDistance}|{nodeInterval}|{goodWindow}|{playerInstance.GetInstanceID()}";
         if (key == bladeCacheKey) return;
 
         bladeCacheKey = key;
@@ -1027,18 +1278,48 @@ public class PatternEffectWindow : EditorWindow
         for (int i = 0; i < BladeSamples; i++)
         {
             float rel = Mathf.Lerp(relStart, relEnd, i / (float)(BladeSamples - 1));
-            PoseActor(playerInstance, clip, Vector3.zero, Quaternion.identity);
-
             float clipTime = DuetTimeline.ClampToTrim(
                 DuetTimeline.ClipTimeOf(impact, clip.Speed, rel),
                 clip.StartOffset, clip.StartOffset + clip.ResolvedDuration);
-            clip.Clip.SampleAnimation(playerInstance, clipTime);
+
+            // 그 순간의 플레이어 자리(거리 커브)에 세워 샘플링한다 — 화면의 배우와 같은 자리에 경로가 그려진다.
+            PoseActor(playerInstance, clip, clipTime, PlayerPlacement(rel), Quaternion.identity);
 
             bladeWorldPath.Add(bladePath.WorldPoint(bladeT));
             bladePathTimes.Add(rel);
         }
 
         PoseActors();   // 샘플링으로 흐트러진 포즈를 현재 t로 되돌린다
+    }
+
+    /// <summary>
+    /// 콤보는 지금 t에 재생 중인 노드의 클립으로 칼날 경로를 그린다(노드를 넘기면 그 노드의 경로로 바뀐다).
+    /// 시각 축은 그 노드의 재생 구간(From → End, 런타임 배속)이다.
+    /// </summary>
+    private void RefreshComboBladePath(float bladeT)
+    {
+        bool has = ResolveComboAt(t, out var n, out _, out _);
+        string key = has
+            ? $"combo|{n.index}|{n.player.Clip.name}|{bladeT}|{duelDistance}|{nodeInterval}|{goodWindow}|{previewBpm}|{playerInstance.GetInstanceID()}"
+            : "combo|-";
+        if (key == bladeCacheKey) return;
+
+        bladeCacheKey = key;
+        bladeWorldPath.Clear();
+        bladePathTimes.Clear();
+        if (!has || bladePath == null || !bladePath.IsValid) return;
+
+        for (int i = 0; i < BladeSamples; i++)
+        {
+            float clipTime = Mathf.Lerp(n.play.From, n.play.End, i / (float)(BladeSamples - 1));
+            float rel = n.at + (clipTime - n.play.From) / n.play.Speed;
+
+            PoseActor(playerInstance, n.player, clipTime, PlayerPlacement(rel), Quaternion.identity);
+            bladeWorldPath.Add(bladePath.WorldPoint(bladeT));
+            bladePathTimes.Add(rel);
+        }
+
+        PoseActors();
     }
 
     /// <summary>
@@ -1146,6 +1427,17 @@ public class PatternEffectWindow : EditorWindow
         // 집은 시각을 그 큐의 기준점 기준 오프셋으로 되돌린다 — 기준점이 바뀌어도 화면 위치가 유지된다.
         float picked = bladePathTimes[best];
         float baseTime = ResolveCueTime(cue) - cue.TimeOffset;
+
+        // 노드 칼 닿는 순간은 집은 시각에 가장 가까운 대상 노드가 기준이다(경로는 지금 노드의 칼이다).
+        if (cue.Timing == EffectTiming.NodeImpact)
+        {
+            float bestGap = float.PositiveInfinity;
+            foreach (float time in NodeImpactTimes(cue))
+            {
+                float node = time - cue.TimeOffset;
+                if (Mathf.Abs(picked - node) < bestGap) { bestGap = Mathf.Abs(picked - node); baseTime = node; }
+            }
+        }
 
         var element = cuesProperty.GetArrayElementAtIndex(cueList.index);
         element.FindPropertyRelative("timeOffset").floatValue = picked - baseTime;

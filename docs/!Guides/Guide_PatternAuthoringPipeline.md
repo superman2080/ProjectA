@@ -1,5 +1,8 @@
 # Guide — 패턴 저작 파이프라인 (합 · 밀림 짝 · 적 체력)
 
+> **이 툴은 이제 `Tools/Pattern Studio` 창 안에 있다 — 작업 흐름 전체.** 창 사용법과 콤보 저작 순서는 `Guide_PatternStudio.md`. 아래 본문의 옛 창 이름은 그 단계를 가리킨다.
+
+
 패턴 하나를 만들어 채보에 올리기까지의 **순서**를 정리한 문서다. 각 툴의 세부 조작은 툴별 가이드에 있고, 여기서는 **무엇을 어떤 순서로 하는가**와 **런타임에서 그것이 어떻게 보이는가**만 다룬다.
 
 설계: `docs/DuelStandoff/` · `docs/EnemyHealth/` · 결정 기록: `docs/DuelStandoff/Decisions_DuelStandoff.md`
@@ -9,11 +12,11 @@
 ## 0. 한눈에
 
 ```
-① 클립 모으기        Tools/Beat Clip Tool        클립 · 트림 · 박 · 속성(공격/수비)
+① 클립 모으기        Pattern Studio › 박 라이브러리        클립 · 트림 · 박 · 속성(공격/수비)
 ② 밀림 짝 만들기      ExchangeMissSet 인스펙터     놓친 노드에서 재생할 (플레이어 수비 + 적 공격) 쌍
-③ 패턴 액션 저작      Tools/Pattern Action Editor  결정타 · 합[노드 i] · 적 합 · 견제 · 밀림 세트
-④ 노드 이펙트(선택)   Tools/Pattern Effect Tool    NodeHit 큐 — 합마다 불꽃·쇳소리
-⑤ 채보에 올리기       Tools/Pattern Chart Tool     공격/방어 · 체력 · 합 뱃지와 경고 확인
+③ 패턴 액션 저작      Pattern Studio › 3 동작  결정타 · 합[노드 i] · 적 합 · 견제 · 밀림 세트
+④ 노드 이펙트(선택)   Pattern Studio › 5 이펙트    NodeHit 큐 — 합마다 불꽃·쇳소리
+⑤ 채보에 올리기       Pattern Studio › 6 채보 배치     공격/방어 · 체력 · 합 뱃지와 경고 확인
 ⑥ 플레이 확인         BattleScene                 F1~F3 강제 입력 · 오토플레이
 ```
 
@@ -25,7 +28,7 @@
 
 ---
 
-## 1. 클립 모으기 — `Tools/Beat Clip Tool`
+## 1. 클립 모으기 — `Pattern Studio › 박 라이브러리`
 
 상세: `Guide_BeatClipTool.md`
 
@@ -57,7 +60,7 @@
 
 **짝은 많을수록 좋다** — 런타임은 *지금까지 나온 짝과 다른 짝*을 고른다. 짝이 N개면 N번 놓칠 때까지 같은 짝이 안 나온다(바퀴 경계에서도 연달아 안 나온다).
 
-## 3. 패턴 액션 저작 — `Tools/Pattern Action Editor`
+## 3. 패턴 액션 저작 — `Pattern Studio › 3 동작`
 
 상세: `Guide_CharacterActionTrim.md` (§2-1 합 저작)
 
@@ -101,7 +104,7 @@
 
 적이 노드마다 치고 플레이어가 받아낸다. 마지막은 적의 `EnemyAttack`(임팩트 정렬)이다. **적 공격의 와인드업이 길면 그 뒤 노드의 적 합은 안 나온다**(결정타가 늘 이긴다) — `EnemyAttack`의 ImpactTime을 앞으로 당기거나 노드 간격을 늘린다. 굽기 툴이 경고한다(5단계).
 
-## 4. 노드 이펙트 — `Tools/Pattern Effect Tool` (선택)
+## 4. 노드 이펙트 — `Pattern Studio › 5 이펙트` (선택)
 
 상세: `Guide_PatternEffectTool.md`
 
@@ -111,7 +114,7 @@
 - 목록에 `노드 합마다` / `노드 합 [i]`로 표시되고 타임라인 막대는 없다(사건에 붙는다).
 - ⚠ 풀 크기 — 노드 간격 × 이펙트 수명만큼 동시에 뜬다.
 
-## 5. 채보에 올리기 — `Tools/Pattern Chart Tool`
+## 5. 채보에 올리기 — `Pattern Studio › 6 채보 배치`
 
 상세: `Guide_PatternChartTool.md`
 

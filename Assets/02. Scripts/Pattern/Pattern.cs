@@ -48,7 +48,7 @@ namespace PatternSpace
         [Tooltip("노드마다 플레이어가 재생할 합 클립. 원소 i = 노드 i(0 … 노드 수 − 2). 마지막 노드는 결정타(위 슬롯)가 든다.\n" +
                  "노드 i가 Good/Perfect면 그 순간, 끝까지 입력이 없으면 그 노드의 예정 시각에 맞춰 재생된다(밀림 짝이 있으면 그것).\n" +
                  "재생 길이는 원소의 beats(박)로 정한다. ⚠ 정렬 대상이 아니다 — ImpactTime·extraImpactTimes를 찍지 말 것.\n" +
-                 "저작은 Tools/Pattern Action Editor(Beat Clip Library에서 고르기).")]
+                 "저작은 Pattern Studio › 3 동작(Beat Clip Library에서 고르기).")]
         [UnityEngine.Serialization.FormerlySerializedAs("playerLeadInClips")]
         [SerializeField] private List<ClipAlignment> playerExchangeClips = new List<ClipAlignment>();
 
@@ -93,19 +93,15 @@ namespace PatternSpace
                  "0이면 제자리에 선다. 물러날지 정하는 판단은 그대로고 거리만 이 값으로 바뀐다.")]
         [SerializeField] private float retreatDistance = -1f;
 
-        [Tooltip("패턴 진행 중 결투 간격(m). 키 시간 = 임팩트 기준 상대초(0 = 임팩트), 값 = 절대 간격.\n" +
-                 "음수면 플레이어가 적을 지나쳐 뒤로 간다. 비우면 duelDistanceOffset 상수 경로 그대로.\n" +
-                 "저작은 Tools/Pattern Action Editor. 구동 구간은 플레이어 클립 재생 구간이다.")]
-        [SerializeField] private AnimationCurve duelDistanceCurve = new AnimationCurve();
-
-        [Tooltip("패턴 진행 중 플레이어 높이(m). 키 시간 = 임팩트 기준 상대초(간격 커브와 같은 축), 값 = 지면 기준 절대 높이.\n" +
-                 "비우면 0(지면)이라 기존 동작 그대로다. 저작은 Tools/Pattern Action Editor.\n" +
-                 "⚠ 적 높이가 아니다 - 움직이는 것은 플레이어뿐이고 무대 원 안은 평면이다.")]
-        [SerializeField] private AnimationCurve duelHeightCurve = new AnimationCurve();
+        [Tooltip("노드별 결투 간격·높이 커브(원소 i = 노드 i). 키 시간 = 그 노드가 끝나는 시각 기준 상대초\n" +
+                 "(0 = 노드 입력 + 판정 창 + ImpactOffset, 마지막 노드면 임팩트), 값 = 절대 간격·높이(m).\n" +
+                 "노드 i는 앞 노드가 끝난 뒤부터 자기가 끝날 때까지를 그린다. 빈 칸은 앞 노드 커브를 이어 쓰고, 전부 비면 상수 간격.\n" +
+                 "저작은 Pattern Studio › 3 동작.")]
+        [SerializeField] private List<NodeDuelCurve> nodeDuelCurves = new List<NodeDuelCurve>();
 
         [Tooltip("이 패턴이 상대하는 적들이 설 자리. <b>리스트 길이가 곧 교전 인원이다.</b>\n" +
                  "좌표는 임팩트 시점 플레이어를 원점으로 한 결투 축 로컬 평면(m) - y = 앞, x = 오른쪽.\n" +
-                 "⚠ 비우면 마주보고 한 명(예전 경로). 저작은 Tools/Pattern Action Editor의 배치 패드.")]
+                 "⚠ 비우면 마주보고 한 명(예전 경로). 저작은 Pattern Studio › 3 동작의 배치 패드.")]
         [SerializeField] private List<Vector2> engageOffsets = new List<Vector2>();
 
         [Header("Mash (연타)")]
@@ -121,12 +117,12 @@ namespace PatternSpace
 
         [Tooltip("타격마다 번갈아 쓰는 '베기 + 맞는 리액션' 쌍들. 각 클립은 ImpactTime '부터' 재생된다.\n" +
                  "⚠ 정렬 대상이 아니다 — 타격 시각은 플레이어가 정하므로 역산할 시각이 없다.\n" +
-                 "비우면 무연출(아무 일도 안 일어난다). 저작은 Tools/Pattern Action Editor.")]
+                 "비우면 무연출(아무 일도 안 일어난다). 저작은 Pattern Studio › 3 동작.")]
         [SerializeField] private List<MashStrike> mashStrikes = new List<MashStrike>();
 
         [Header("Slice")]
         [Tooltip("이 스윙이 만드는 절단면(canonical = 적 루트 로컬). 굽기 툴이 playerAttack의 임팩트 프레임에서\n" +
-                 "유도해 기입한다 — 손으로 적지 않는다(Tools/Mesh Slice Baker의 '패턴 감사' 탭).\n" +
+                 "유도해 기입한다 — 손으로 적지 않는다(Pattern Studio › 메시 절단의 '패턴 감사' 탭).\n" +
                  "런타임은 이 평면으로 적 정의의 절단 세트 중 가장 비슷한 것을 고른다. 비면 정의의 기본 세트.")]
         [SerializeField] private SliceSpace.SlicePlane bladePlane;
 
@@ -135,14 +131,14 @@ namespace PatternSpace
         [Header("World Effects")]
         [Tooltip("이 패턴이 재생할 월드 이펙트들. 큐 하나가 '언제·어디에·어떤 조건에서'를 스스로 든다.\n" +
                  "개수 제한이 없으므로 칼날·플레이어·적·임팩트 지점에 각각 붙일 수 있다.\n" +
-                 "저장은 Tools/Pattern Effect Tool로 한다.")]
+                 "저장은 Pattern Studio › 5 이펙트로 한다.")]
         [SerializeField] private List<PatternEffectCue> effectCues = new List<PatternEffectCue>();
 
         [Header("Combo (docs/ComboPattern)")]
         [Tooltip("노드별 콤보 변주(원소 i = 노드 i). 이 패턴의 노드를 <b>정타</b>로 치면 키 베기(KeySlashSet) 대신 이 클립 구간이 나간다.\n" +
                  "변칙타·헛손질은 그 키의 일반 베기 그대로다(편성된 키가 아니면 막힌다).\n" +
                  "비우면 예전 동작. 적 클립·절단면이 비면 KeySlashSet의 기본 맞는 동작 → 패턴 평면 → 적 기본 절단으로 폴백한다.\n" +
-                 "저작은 Tools/Slash Path Tool의 '콤보' 탭(자동 생성).")]
+                 "저작은 Pattern Studio › 2 패턴 만들기(자동 생성).")]
         [SerializeField] private List<KeySlashSet.Variant> comboVariants = new List<KeySlashSet.Variant>();
 
         /// <summary>
@@ -382,22 +378,29 @@ namespace PatternSpace
         public float RetreatDistance => retreatDistance;
 
         /// <summary>
-        /// 패턴 진행 중 간격을 그리는 커브. 키 시간은 <b>임팩트 기준 상대초</b>(저작 배속 단위)이고
-        /// 값은 <b>절대 간격(m)</b>이다. 비어 있으면 상수 경로(<see cref="DuelDistanceOffset"/>)를 쓴다.
+        /// 노드별 결투 간격·높이 커브(원소 i = 노드 i). 키 시간은 <b>그 노드가 끝나는 시각 기준 상대초</b>이고
+        /// 값은 절대 간격·높이(m)다. 계산 규칙은 <see cref="DuelGap"/>이 든다.
         /// </summary>
-        public AnimationCurve DuelDistanceCurve => duelDistanceCurve;
+        public IReadOnlyList<NodeDuelCurve> NodeDuelCurves => nodeDuelCurves;
+
+        /// <summary>툴이 노드 커브를 고칠 때 쓰는 원본 리스트(없으면 만든다).</summary>
+        public List<NodeDuelCurve> EditorNodeDuelCurves => nodeDuelCurves ??= new List<NodeDuelCurve>();
 
         /// <summary>
-        /// 패턴 진행 중 플레이어 높이 커브. <b>간격 커브와 같은 축·같은 시계</b>를 쓴다(임팩트 기준 상대초).
-        /// 비우면 지면(0)이라 기존 동작 그대로다.
+        /// 툴이 노드 간격을 모를 때 쓰는 근사(120 BPM · 1박). 런타임은 채보의 실제 입력 시각을 쓴다.
+        /// 임팩트(<c>relTime = 0</c>)는 언제나 마지막 노드 구간이라 그 시각의 간격은 이 근사에 안 흔들린다.
         /// </summary>
-        public AnimationCurve DuelHeightCurve => duelHeightCurve;
+        public const float ToolNodeGapSeconds = 0.5f;
 
-        /// <summary>이 커브가 높이를 시간 함수로 그리는가. 없으면 지면에 붙어 있다.</summary>
-        public bool HasDuelHeightCurve => DuelGap.Has(duelHeightCurve);
+        /// <summary><see cref="ToolNodeGapSeconds"/> 간격으로 본 노드 끝 시각들(임팩트 기준).</summary>
+        public float[] ToolNodeEndRel() => DuelGap.EvenNodeEndRel(patternDatas != null ? patternDatas.Length : 1, ToolNodeGapSeconds);
+
+        /// <summary>이 패턴이 높이를 시간 함수로 그리는가. 없으면 지면에 붙어 있다.</summary>
+        public bool HasDuelHeightCurve => DuelGap.HasHeight(nodeDuelCurves);
 
         /// <summary><paramref name="relTime"/>(임팩트 기준 상대초)에서의 높이(m). 커브가 없으면 0.</summary>
-        public float DuelHeightAt(float relTime) => DuelGap.HeightAt(duelHeightCurve, relTime);
+        public float DuelHeightAt(float relTime, IReadOnlyList<float> nodeEndRel) =>
+            DuelGap.HeightAt(nodeDuelCurves, nodeEndRel, relTime);
 
         /// <summary>
         /// 이 패턴이 상대하는 적들의 자리(임팩트 시점 플레이어 기준 결투 축 로컬 평면, m).
@@ -414,13 +417,13 @@ namespace PatternSpace
         public int EngagedCount => EngageSlots.CountOf(engageOffsets);
 
         /// <summary>이 패턴이 시간 함수로 간격을 그리는가. 비면 예전 상수 경로다.</summary>
-        public bool HasDuelDistanceCurve => DuelGap.Has(duelDistanceCurve);
+        public bool HasDuelDistanceCurve => DuelGap.HasDistance(nodeDuelCurves);
 
         /// <summary>
         /// 커브의 첫 키 시각(임팩트 기준 상대초). 커브가 없으면 0.
         /// <b>결투 배치의 기준 시각</b>이다 — 그 시각의 값으로 자리를 잡고 그 시각까지 도착한다.
         /// </summary>
-        public float DuelCurveStartTime => DuelGap.StartTime(duelDistanceCurve);
+        public float DuelCurveStartTime(IReadOnlyList<float> nodeEndRel) => DuelGap.StartTime(nodeDuelCurves, nodeEndRel);
 
         /// <summary>
         /// 커브의 마지막 키 시각(임팩트 기준 상대초). 커브가 없으면 0.
@@ -430,7 +433,7 @@ namespace PatternSpace
         /// <c>PlayerCombatMover</c>가 이 값까지 인수인계를 미룬다 — 안 미루면 임팩트 이후 키가
         /// <b>한 번도 재생되지 않는 죽은 데이터</b>가 된다.</para>
         /// </summary>
-        public float DuelCurveEndTime => DuelGap.EndTime(duelDistanceCurve);
+        public float DuelCurveEndTime(IReadOnlyList<float> nodeEndRel) => DuelGap.EndTime(nodeDuelCurves, nodeEndRel);
 
         /// <summary>
         /// 이 패턴이 <b>플레이어를 적 반대편에 세운 채 끝나는가</b>(커브 마지막 키 값이 음수).
@@ -439,7 +442,7 @@ namespace PatternSpace
         /// 다음 교전의 앞자리가 된다. 안 뒤집으면 다음 계획이 적 건너편에 잡혀
         /// <b>플레이어가 적을 관통해 원래 자리로 되돌아온다</b>(<c>docs/DuelDistanceCurve/</c>).</para>
         /// </summary>
-        public bool DuelCurveEndsBehind => DuelGap.EndsBehind(duelDistanceCurve);
+        public bool DuelCurveEndsBehind(IReadOnlyList<float> nodeEndRel) => DuelGap.EndsBehind(nodeDuelCurves, nodeEndRel);
 
         /// <summary>
         /// 이 패턴의 <paramref name="relTime"/>(임팩트 기준 상대초)에서 둘이 유지할 간격(m).
@@ -448,8 +451,8 @@ namespace PatternSpace
         /// <para>커브 경로에는 하한 클램프가 없다 — <b>음수(적을 지나침)가 이 기능의 목적</b>이기 때문이다.
         /// 구간 밖은 <see cref="AnimationCurve.Evaluate"/>의 기본 Clamp가 끝 키 값으로 홀드한다.</para>
         /// </summary>
-        public float DuelGapAt(float relTime, float baseDistance) =>
-            DuelGap.At(duelDistanceCurve, relTime, baseDistance, duelDistanceOffset);
+        public float DuelGapAt(float relTime, float baseDistance, IReadOnlyList<float> nodeEndRel) =>
+            DuelGap.At(nodeDuelCurves, nodeEndRel, relTime, baseDistance, duelDistanceOffset);
 
         /// <summary>
         /// 이 패턴이 재생할 월드 이펙트 큐들. <b>슬롯이 아니라 리스트인 이유</b>는
@@ -579,6 +582,9 @@ namespace PatternSpace
             WarnUnusedSlots();
             ValidateEffectCues();
             ValidateCombo();
+            // 모자란 칸은 정상이다(툴이 뒤쪽 빈 칸을 잘라 저장한다 — 빈 칸 = 앞 노드 커브 이어 쓰기). 남는 칸만 경고한다.
+            if (nodeDuelCurves != null && patternDatas != null && nodeDuelCurves.Count > patternDatas.Length)
+                Debug.LogWarning($"[Pattern] '{name}' 노드 거리 커브 {nodeDuelCurves.Count}칸 > 노드 {patternDatas.Length}개 — 남는 칸은 무시된다.", this);
 #endif
 
             // 같은 키의 재등장은 허용한다(docs/KeySlashCombat Step 2-2) — 선으로 잇지 않으니 "한 점은 한 번만"의 근거가 없다.
@@ -844,6 +850,22 @@ namespace PatternSpace
                     Debug.LogWarning(
                         $"[Pattern] '{name}'의 이펙트 큐 {i}('{cue.Label}') 노드 인덱스가 {cue.NodeIndex}인데 " +
                         $"이 패턴의 노드는 {nodeCount}개입니다. 마지막 노드로 클램프됩니다.", this);
+                }
+
+                // 노드 결과(정타·변칙타)는 NodeImpact 전용, NodeImpact는 노드 결과·Always 전용(docs/NodeImpactEffect D2).
+                if (!cue.IsConditionValidForTiming)
+                    Debug.LogWarning(
+                        $"[Pattern] '{name}'의 이펙트 큐 {i}('{cue.Label}')는 타이밍 {cue.Timing}에 조건 {cue.Condition}입니다 — " +
+                        (cue.Timing == EffectTiming.NodeImpact
+                            ? "NodeImpact는 Always·Matched·OffKey만 씁니다(패턴 결과 조건은 노드에서 안 정해진다)."
+                            : "Matched·OffKey는 NodeImpact에서만 씁니다.") + " 재생되지 않습니다.", this);
+
+                if (cue.Timing == EffectTiming.NodeImpact)
+                {
+                    if (isMash)
+                        Debug.LogWarning($"[Pattern] 연타 '{name}'에 NodeImpact 큐 {i}('{cue.Label}')가 있습니다. 연타 입력은 노드 베기가 아니라 뜨지 않습니다 — MashHit을 쓰세요.", this);
+                    if (nodeCount > 0 && cue.NodeIndex >= nodeCount)
+                        Debug.LogWarning($"[Pattern] '{name}'의 이펙트 큐 {i}('{cue.Label}')의 노드 {cue.NodeIndex}가 노드 수({nodeCount})를 넘습니다. 뜨지 않습니다.", this);
                 }
 
                 // 사건에 붙는 큐는 시각이 없다 — ResolveTime을 부르면 뜻 없는 숫자가 나온다(ValidateMash가 따로 본다).

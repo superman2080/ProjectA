@@ -6,7 +6,7 @@ using UnityEngine;
 namespace SliceSpace.EditorTools
 {
     /// <summary>
-    /// <c>Tools/Key Slash Tool</c>이 쓰는 공개 진입점(docs/KeySlashTool D10·D14). 창을 띄우지 않고
+    /// <c>Pattern Studio › 키 세트</c>이 쓰는 공개 진입점(docs/KeySlashTool D10·D14). 창을 띄우지 않고
     /// 감사 탭의 일괄 굽기와 같은 비대화형 경로(<see cref="BakeHumanoid"/>)를 탄다 — 굽기 코드가 한 벌로 남는다.
     /// </summary>
     public partial class MeshSliceBakerWindow

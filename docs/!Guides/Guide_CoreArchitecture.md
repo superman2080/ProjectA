@@ -234,7 +234,7 @@ DuelCurveTime = HeadAuthoredNow() − impactAuthored;
 - **리액션** — 맞는 순간이 곧 시작이라 미지정이면 **임팩트에 시작**한다.
   기본 폴백을 그대로 쓰면 맞기도 전에 다 젖혀져 있다.
 
-저작은 `Tools/Pattern Action Editor`(Start / Impact / End).
+저작은 `Pattern Studio › 3 동작`(Start / Impact / End).
 
 ---
 

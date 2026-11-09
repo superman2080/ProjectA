@@ -20,7 +20,7 @@ public class ExchangeMissSetEditor : Editor
 
         if (library == null)
         {
-            EditorGUILayout.HelpBox("Beat Clip Library가 없습니다 — Tools/Beat Clip Tool에서 만드세요.", MessageType.Info);
+            EditorGUILayout.HelpBox("Beat Clip Library가 없습니다 — Pattern Studio › 박 라이브러리에서 만드세요.", MessageType.Info);
         }
         else
         {

@@ -219,6 +219,6 @@ public static class BeatClipSync
         int missing = drift.FindAll(d => d.Missing).Count;
         Debug.LogWarning(
             $"[BeatClip] 라이브러리와 어긋난 슬롯 {drift.Count - missing}개 · 삭제된 원소를 쓰는 슬롯 {missing}개 — " +
-            "Tools/Beat Clip Tool에서 모두 동기화하세요.", library);
+            "Pattern Studio › 박 라이브러리에서 모두 동기화하세요.", library);
     }
 }

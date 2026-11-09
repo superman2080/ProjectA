@@ -26,6 +26,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d8c16179b82333349b5cb2360ae5226e, type: 2}
   - {fileID: 11400000, guid: 7768c52b3f0d3414094aef5546a8f382, type: 2}
   - {fileID: 11400000, guid: d6ef2a5cda33b284e82b1487e703e6b4, type: 2}
+  - {fileID: 11400000, guid: 7028ae4d50d072f47ae8add4f33f7ab2, type: 2}
+  - {fileID: 11400000, guid: ce5d0624dede85f479d2281f44e2d6d8, type: 2}
   ambushAttacks:
   - clip: {fileID: 7400000, guid: f67de248f8947da40b042795e914709f, type: 2}
     startOffset: 0
@@ -33,12 +35,16 @@ MonoBehaviour:
     impactTime: 0.5923077
     speed: 2
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   - clip: {fileID: 7400000, guid: 0e2fcbecedc05a742bfb97b18957bb73, type: 2}
     startOffset: 0
     duration: 0.2765859
     impactTime: 0.1915802
     speed: 2
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   scaleJitter: 0.05
   initialPoolSize: 4
   maxPoolSize: 12

@@ -24,7 +24,7 @@ namespace SliceSpace.EditorTools
     /// <para>같은 이름으로 다시 구우면 에셋을 <b>제자리 수정</b>해 GUID를 유지한다.
     /// 패턴 → SliceSet 직접 참조가 유일한 배선이므로, GUID를 잃으면 배선이 통째로 끊긴다.</para>
     /// </summary>
-    public partial class MeshSliceBakerWindow : EditorWindow
+    public partial class MeshSliceBakerWindow : StudioPanel
     {
         private const string PieceMeshPrefix = "Piece_";
         private const float PreviewHeight = 320f;
@@ -65,7 +65,7 @@ namespace SliceSpace.EditorTools
 
         [Tooltip("씬 결투 앵커의 기준 거리(m). 가이드 4단계에서 잡은 값을 넣는다. " +
                  "씬 참조를 끌어오지 않기 위한 손잡이다 — 툴이 씬에 의존하면 프리팹만으로 굽지 못한다.")]
-        [SerializeField] private float duelBaseDistance = 1f;
+        [SerializeField] private float duelBaseDistance = 1.5f;   // 런타임 기본 간격(EnemyDirector.defaultDuelGap)과 같은 값
 
         /// <summary>
         /// 실제 배치 거리 = 임팩트 순간(t = 0)의 간격. <b>런타임·합주 프리뷰와 같은 함수를 부른다</b> —
@@ -73,7 +73,7 @@ namespace SliceSpace.EditorTools
         /// (거리 커브가 있으면 그 시점 값, 없으면 기준선 + 패턴 보정).
         /// </summary>
         private float DuelDistance =>
-            targetPattern != null ? targetPattern.DuelGapAt(0f, duelBaseDistance) : duelBaseDistance;
+            targetPattern != null ? targetPattern.DuelGapAt(0f, duelBaseDistance, targetPattern.ToolNodeEndRel()) : duelBaseDistance;
 
         // ── 패턴 감사 ───────────────────────────────────────────────────────────
         [SerializeField] private string patternFolder = "Assets/04. Datas/Patterns/Templates";
@@ -133,9 +133,6 @@ namespace SliceSpace.EditorTools
         private bool hasBladePlane;
         private SlicePlane bladePlane;            // 메쉬 로컬 — 실제로 자르는 값
         private SlicePlane canonicalBladePlane;   // 적 루트 로컬 — 매칭용(SliceMatch)
-
-        [MenuItem("Tools/Mesh Slice Baker")]
-        public static void Open() => GetWindow<MeshSliceBakerWindow>("Mesh Slice Baker");
 
         void OnDisable()
         {
@@ -341,7 +338,7 @@ namespace SliceSpace.EditorTools
             {
                 EditorGUILayout.HelpBox(
                     "playerAttack의 ImpactTime이 지정되지 않았습니다(0 이하). 트림 끝으로 폴백되어 " +
-                    "유도된 평면이 실제 임팩트와 무관해집니다. Tools/Pattern Action Editor로 임팩트를 먼저 찍으세요.",
+                    "유도된 평면이 실제 임팩트와 무관해집니다. Pattern Studio › 3 동작로 임팩트를 먼저 찍으세요.",
                     MessageType.Error);
                 return;
             }
@@ -1163,7 +1160,7 @@ namespace SliceSpace.EditorTools
             if (attack.ImpactTime <= 0f)
             {
                 error = $"'{pattern.name}'의 playerAttack ImpactTime이 지정되지 않았습니다(0 이하). " +
-                        "Tools/Pattern Action Editor로 임팩트를 먼저 찍으세요.";
+                        "Pattern Studio › 3 동작로 임팩트를 먼저 찍으세요.";
                 return false;
             }
 
@@ -1190,7 +1187,7 @@ namespace SliceSpace.EditorTools
 
                 // 표준 결투 배치 — canonical 평면의 정의가 이 배치다.
                 // 플레이어는 원점에서 +Z를 보고, 적은 결투 거리(기준선 + 패턴 보정) 앞에서 마주 본다.
-                float duelDistance = pattern.DuelGapAt(0f, duelBaseDistance);
+                float duelDistance = pattern.DuelGapAt(0f, duelBaseDistance, pattern.ToolNodeEndRel());
                 player.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 enemy.transform.SetPositionAndRotation(Vector3.forward * duelDistance, Quaternion.Euler(0f, 180f, 0f));
 
@@ -1251,7 +1248,7 @@ namespace SliceSpace.EditorTools
                 if (!PlaneCrossesMesh(meshRenderer, meshLocal))
                 {
                     error = $"'{pattern.name}': 유도된 절단면이 적 몸통을 빗나갑니다(결투 간격 {duelDistance:0.00}m). " +
-                            "playerAttack의 ImpactTime과 패턴의 duelDistanceCurve(임팩트 시점 간격)를 확인하세요.";
+                            "playerAttack의 ImpactTime과 패턴의 노드 거리 커브(임팩트 시점 간격 = 마지막 노드 t = 0)를 확인하세요.";
                     return false;
                 }
 

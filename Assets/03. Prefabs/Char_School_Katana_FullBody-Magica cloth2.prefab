@@ -3241,6 +3241,24 @@ MonoBehaviour:
   idleStateName: Katana_Idle
   sprintStateName: Sprint
   baseCrossFadeDuration: 0.2
+  baseIdleClip: {fileID: 7400000, guid: b2ed250a8ab6e5c40b9b2c21a0cd1292, type: 2}
+  endPoseIdleClip: {fileID: 7400000, guid: 36a950699cccd654a8ee7345c05340ff, type: 2}
+  idleEndingClips:
+  - {fileID: 7400000, guid: 90dfff4dcd6ee1d4685d11f680a6ab80, type: 2}
+  - {fileID: 7400000, guid: 732e5da4bdb301c49b2bdaacf741a4e4, type: 2}
+  - {fileID: 7400000, guid: 54162cc1c94779f448dcf1345ca92d79, type: 2}
+  - {fileID: 7400000, guid: 10bde72fc59efed419d7bf150adbe0ef, type: 2}
+  - {fileID: 7400000, guid: 2732447f627f25044b2478b3f51e1167, type: 2}
+  - {fileID: 7400000, guid: 4afd16ee6452ad2479435f25dff05dca, type: 2}
+  - {fileID: 7400000, guid: 879063c4839f4cf499a039e99fe2353c, type: 2}
+  - {fileID: 7400000, guid: 6a61beaa0a021cb4cb338a20f87ad7fc, type: 2}
+  - {fileID: 7400000, guid: e8e74def84eca92429485a31fba095b3, type: 2}
+  - {fileID: 7400000, guid: 6a412c06fddd69d448238d7454dc2521, type: 2}
+  - {fileID: 7400000, guid: 2f3ef8e1e6e8a0b47967a92467c98bf4, type: 2}
+  - {fileID: 7400000, guid: 6dd621f58daf6d64f8bf3fbcb9f31f9d, type: 2}
+  - {fileID: 7400000, guid: 6db8131fa4d335745876e928adea5a6a, type: 2}
+  - {fileID: 7400000, guid: 2c20f3ba126fe1e4aae59aa02de414d6, type: 2}
+  endPoseTolerance: 0.05
   quickshiftStateName: Quickshift
   quickshiftSpeedParam: QuickshiftSpeed
   quickshiftClip: {fileID: 7400000, guid: 444be3fccd1081146bb844a62b44a6ed, type: 2}

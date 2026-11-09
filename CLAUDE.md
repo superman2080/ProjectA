@@ -107,6 +107,7 @@ Assets/
 │   ├── Audio/
 │   │   └── SoundManager.cs          # SfxTrigger 요청만 받는 싱글톤(게임플레이를 모른다)
 │   ├── Props/Editor/                # 배경 프롭·스테이지 배치 에디터 툴(§13, 에디터 전용)
+│   ├── Studio/Editor/               # Pattern Studio — 저작 툴 전부를 담는 창 하나(§17)
 │   ├── Pool/
 │   │   ├── Pool.cs                  # PoolKey 기반 오브젝트 풀(Singleton)
 │   │   └── IPoolable.cs             # OnSpawn/OnDespawn 인터페이스
@@ -153,7 +154,7 @@ Assets/
 - **⚠ 창이 닫힌 노드는 저절로 넘어간다**(`PatternHandler.SkipMissedNodes`, 마지막 노드 제외 — 그것은 만료가 처리한다). 예전엔 늦게라도 정답 키를 누르면 Miss로 진행했는데, 지금은 창 밖이 헛손질이라 넘겨 주는 주체가 없으면 **한 노드를 놓치는 순간 나머지가 전부 헛손질**이 된다.
 - **적 HP = 사슬의 공격 노트 수 × `matchDamage`** — 그래서 **편성대로(전부 정타) 치면 정확히 0 → 원콤 처치**, 변칙타가 섞이면 남고 잔여 삽입(§11-12)이 갚는다(끼울 노트 = `ceil(남은 HP / matchDamage)`).
 - **방어는 새 코드가 0줄이다** — 변칙타가 `MarkIncorrect`를 부르므로 기존 "실패 → 임팩트에 피격"이 그대로 "편성된 키가 아니면 맞는다"다.
-- **결정타(`Pattern.PlayerAttack`)는 특별 처치 전용이다** — 처치 엔트리가 다수 교전이거나 **정예 사슬**(`EnemyCue.elite`, 외형이 다른 `EnemyDirector.eliteDefinition`)이고 **사슬 전체가 정타**일 때만 예약된다(`EnemyCue.finisher` · `EnemyDirector.ChainAllMatched`). 그때 적은 견제·합 없이 가드로 서서 임팩트에 죽는다(플레이어 단독 연출). 첫 변칙타·놓친 노드에서 예약을 거둔다. **연타는 예외**(그 결정타는 마무리 일격이고 입력 마감이 거기 묶여 있다, §2-1). 방어(`PlayerParry`)는 예전 그대로.
+- **결정타(`Pattern.PlayerAttack`)는 특별 처치 전용이다** — 처치 엔트리가 다수 교전이거나 **정예 사슬**(`EnemyCue.elite`, 외형이 다른 `EnemyDirector.eliteDefinition`)이고 **사슬 전체가 정타**일 때만 예약된다(`EnemyCue.finisher` · `EnemyDirector.ChainAllMatched`). 그때 적은 견제·합 없이 가드로 서서 임팩트에 죽는다(플레이어 단독 연출). 첫 변칙타·놓친 노드에서 예약을 거둔다. **⚠ 콤보 패턴은 결정타 슬롯을 예약하지 않는다** — 마지막 노드의 키 베기가 곧 결정타라, 특별 처치여도 교전 적 전원이 노드마다 맞고(`PlayKeyReaction`) 마지막 변주의 사망 클립·절단면으로 갈라진다(`Reservation.SoloFinisherClip` = `finisherSolo && !HasCombo` — 가드·키 반응 차단·패턴 평면은 이것만 본다, 견제 차단은 그대로 `finisherSolo`, docs/PatternStudio D2). **연타는 예외**(그 결정타는 마무리 일격이고 입력 마감이 거기 묶여 있다, §2-1). 방어(`PlayerParry`)는 예전 그대로.
 - 그 외 처치는 **마지막 노드의 키 베기가 마무리 일격**이고, 그 임팩트 프레임을 임팩트 앵커(`Deadline + ImpactOffset`)에 맞춘다(시작 지점 역산). 절단 각도도 그 변주의 평면(`KeySlashSet.Variant.bladePlane`)으로 고른다(§11-3).
 - **입력이 없으면 플레이어는 Idle이다** — 플레이어는 합(`OnExchangeCue`)을 듣지 않는다(대체 재생 포함). 적 쪽 합은 그대로다.
 - **같은 키 채터링**도 `handoverIgnoreDuration` 안이면 버린다(키별 마지막 입력 시각) — 한 패턴에 같은 키가 연달아 나올 수 있어서다. 연타는 제외.
@@ -161,9 +162,9 @@ Assets/
 - **변주 = 플레이어 클립 + 적 클립**(`Variant.enemyClip`). 적 임팩트(맞는 프레임)가 플레이어 판정 임팩트와 같은 순간이다. 적중(정타·변칙타)마다 교전 상대가 적 클립(**비면 세트의 `defaultEnemyClip` = Block_Break**, `KeySlashSet.HitClipOf` — 맞는 동작에만, 사망은 패턴 `EnemyDeath`로 폴백)을 재생하고(`EnemyView.PlayKeyReaction`, 그 노드의 적 합·`EnemyHit`보다 우선, 방어·특별 처치·연타 제외), 그 베기로 처치되면 그것이 사망 클립이다.
 - **배속은 박이 정한다** — 재생 구간이 `min(박 길이, 다음 노트까지)` 안에 끝나도록 올린다(**상한 없음**, 저작 배속이 하한 — 단 마지막 노드는 절단 순간 정렬이 이겨서 더 느려질 수 있다). 계산은 `KeySlashPlayback` 하나이고 플레이어와 적 반응이 같은 값을 쓴다(그래야 두 임팩트가 맞는다). 박 수는 `ClipAlignment.beats`(0이면 1박), 다음 노트는 `KeySlashInfo.NextNoteTime`. **일반 노드는 저작한 Start부터 재생한다**(docs/KeySlashStartPlayback) — 준비 동작이 보이고 칼은 입력보다 `(Impact − Start) / 배속` 뒤에 닿는다(판정·판정 이펙트·판정음은 입력 순간 그대로). ⚠ **적 맞는 클립은 Start→Impact가 짧아 즉시 틀면 칼보다 먼저 젖혀진다** — `ResolveEnemy`가 `delay`를 돌려주고 `EnemyView`가 그만큼 늦춰 시작한다(대기는 하나, `Resolve`·`MarkDying`·`ResetState`에서 지운다). 다음 키 입력은 시작 전인 적 반응을 지운다(그 입력이 플레이어 베기를 끊어 칼이 안 닿는다). 마지막 노드는 절단 순간에서 역산하는 예전 경로 그대로다(Start보다 앞으로는 안 간다). 예전의 `KeySlashSet.preRoll`(임팩트 직전 0.05초부터)은 연타 경로를 물려받은 것이라 삭제됐다 — 연타는 자기 `mashPreRoll`을 쓴다.
 - **임팩트마다 절단면 하나**다 — 판정 임팩트(마지막 베기) + 그 앞의 추가 임팩트(`extraImpactTimes`). 앞선 칼질의 면은 그 순간 적 골반 로컬로 옮겼다가 굽기 포즈(적 임팩트)의 골반에서 꺼낸다(시체는 한 번 굽히므로). 면은 무한 평면이라 몸 전체를 끝까지 가른다.
-- 저작: `Tools/Key Slash Tool`(배정·변주 추가·해제·두 배우 프리뷰·절단 미리보기·굽기). 가이드: `docs/!Guides/Guide_KeySlashSet.md` · 상세: `docs/KeySlashTool/`
-- **콤보 패턴**(docs/ComboPattern): `Pattern.comboVariants`(노드별 `KeySlashSet.Variant`)가 있으면 그 노드를 **정타**로 칠 때 키 베기 대신 그 클립 구간이 나간다(변칙타·헛손질은 키의 일반 베기 — 편성된 키가 아니면 막힌다). ⚠ **변주를 고르는 곳은 `KeySlashSet.Resolve(KeySlashInfo)` 하나다** — 플레이어 베기 · 적 맞는 동작 · 사망 클립 · 절단 각도가 전부 이것을 부르고, `EnemyDirector`는 마지막 적중의 키가 아니라 **고른 변주 자체**(`Reservation.lastVariant`)를 든다(완료 시점엔 패턴·노드를 몰라 다시 고르면 콤보를 놓친다). 생성은 Slash Path Tool `콤보` 탭(연속 클립 묶음 + 다단 클립, `Templates/Combos/`, `.meta` 원본 표식으로 중복 금지). ⚠ 콤보 조각 클립은 끝에 제자리 복귀 꼬리가 있어 **다음 조각은 앞 클립의 칼질 직후와 이어진다** — 노드 End가 그 지점이다. 가이드: `docs/!Guides/Guide_ComboPattern.md`
-- **검 경로 분석**: `Tools/Slash Path Tool`이 칼끝 궤적으로 클립의 방향(키 1~9)과 임팩트를 추정하고(무기 본 커브가 없으면 먼저 굽는다), 결과를 **에셋 라벨**(`SlashKey1~9`·`SlashMulti`·`SlashNone`)로 남긴다 — Key Slash Tool의 `후보 (키 N)`이 그것을 읽는다. Key Slash Tool·Beat Clip Tool 마크 편집에 `자동 임팩트`(값만 채움). 계산은 `Pattern/Core/SlashPath`(테스트됨) 하나. ⚠ **키 자동 배정은 안 한다**. ⚠ 클립 이름의 방향 표기·기존 마크는 정답이 아니다 — 검증은 썸네일·프리뷰를 눈으로 본다. ⚠ 실측 칼끝은 60~130 m/s라 순간이동은 절대 속도가 아니라 이웃 대비 배수로 거른다. FBX 클립 복제(원본 표식으로 중복 방지)와 **제자리 재생 맞추기**(외부 팩 클립의 XZ Bake Into Pose → 참조 클립 값, 판정은 골반 실측 이동)도 여기 있다. ⚠ 공용 프리뷰 `ClipMarkPreview`는 `SampleAnimation`이 아니라 Animator + PlayableGraph(Apply Root Motion 꺼짐)로 샘플링한다 — `SampleAnimation`은 루트 모션을 분리한 휴머노이드 클립도 골격째 보내 게임과 다르게 보인다. 가이드: `docs/!Guides/Guide_SlashPathTool.md` · 상세: `docs/SlashPathAnalyzer/`
+- 저작: `Pattern Studio › 키 세트`(배정·변주 추가·해제·두 배우 프리뷰·절단 미리보기·굽기). 가이드: `docs/!Guides/Guide_KeySlashSet.md` · 상세: `docs/KeySlashTool/`
+- **콤보 패턴**(docs/ComboPattern): `Pattern.comboVariants`(노드별 `KeySlashSet.Variant`)가 있으면 그 노드를 **정타**로 칠 때 키 베기 대신 그 클립 구간이 나간다(변칙타·헛손질은 키의 일반 베기 — 편성된 키가 아니면 막힌다). ⚠ **변주를 고르는 곳은 `KeySlashSet.Resolve(KeySlashInfo)` 하나다** — 플레이어 베기 · 적 맞는 동작 · 사망 클립 · 절단 각도가 전부 이것을 부르고, `EnemyDirector`는 마지막 적중의 키가 아니라 **고른 변주 자체**(`Reservation.lastVariant`)를 든다(완료 시점엔 패턴·노드를 몰라 다시 고르면 콤보를 놓친다). 생성은 Pattern Studio › 2 패턴 만들기(연속 클립 묶음 + 다단 클립, `Templates/Combos/`, `.meta` 원본 표식으로 중복 금지). ⚠ 콤보 조각 클립은 끝에 제자리 복귀 꼬리가 있어 **다음 조각은 앞 클립의 칼질 직후와 이어진다** — 노드 End가 그 지점이다. 가이드: `docs/!Guides/Guide_ComboPattern.md`
+- **검 경로 분석**: `Pattern Studio › 1 클립 준비`이 칼끝 궤적으로 클립의 방향(키 1~9)과 임팩트를 추정하고(무기 본 커브가 없으면 먼저 굽는다), 결과를 **에셋 라벨**(`SlashKey1~9`·`SlashMulti`·`SlashNone`)로 남긴다 — Key Slash Tool의 `후보 (키 N)`이 그것을 읽는다. Key Slash Tool·Beat Clip Tool 마크 편집에 `자동 임팩트`(값만 채움). 계산은 `Pattern/Core/SlashPath`(테스트됨) 하나. ⚠ **키 자동 배정은 안 한다**. ⚠ 클립 이름의 방향 표기·기존 마크는 정답이 아니다 — 검증은 썸네일·프리뷰를 눈으로 본다. ⚠ 실측 칼끝은 60~130 m/s라 순간이동은 절대 속도가 아니라 이웃 대비 배수로 거른다. FBX 클립 복제(원본 표식으로 중복 방지)와 **제자리 재생 맞추기**(외부 팩 클립의 XZ Bake Into Pose → 참조 클립 값, 판정은 골반 실측 이동)도 여기 있다. ⚠ 공용 프리뷰 `ClipMarkPreview`는 `SampleAnimation`이 아니라 Animator + PlayableGraph(Apply Root Motion 꺼짐)로 샘플링한다 — `SampleAnimation`은 루트 모션을 분리한 휴머노이드 클립도 골격째 보내 게임과 다르게 보인다. 가이드: `docs/!Guides/Guide_SlashPathTool.md` · 상세: `docs/SlashPathAnalyzer/`
 
 ### 2. 판정 시스템
 - `PatternHandler`가 판정을 담당한다. 윈도우(초): `perfectWindow`=0.05, `goodWindow`=0.10.
@@ -189,7 +190,7 @@ Assets/
 - **월드 이펙트도 타격마다 뜬다**(`EffectTiming.MashHit`). **⚠ 예약할 수 없는 것과 발사할 수 없는 것은 다르다** — `PatternEffectDirector.Fire`는 큐 하나만 받는 독립 메서드(앵커·풀·포즈·배속·소리·정지 동결이 전부 그 안)라 사건에서 바로 부르면 된다. `Opponent` 앵커가 원래 발사 순간에 조회되고 `bladeT`가 칼날을 따라가며 `Sfx`도 같이 난다. **⚠ 이 값은 enum 끝에 있어야 한다**(명시 정수가 없어 서수가 곧 직렬화 키 — 중간에 끼우면 기존 패턴의 모든 큐가 밀린다). **⚠ 조건은 `Always`만 유효**(타격 순간에는 성패 미확정). **⚠ 풀 크기가 유일한 실무 함정**이다(초당 8타 × 수명 = 동시 인스턴스).
 - **⚠ 절단은 자동으로 따라오지만 마무리 일격은 창을 요구한다.** `EnemyDirector`는 성패 bool 하나만 보므로 `killOnSuccess` → `KillOpponent` → 임팩트 프레임 절단이 **한 줄도 안 고치고** 성립한다. 그런데 `playerAttack`은 패턴 종류와 무관하게 임팩트에 정렬 예약되므로 **창 끝에 마무리 베기가 들어오는데**, 초과 타격이 그 클립을 매번 처음부터 끊어 **칼이 안 지나갔는데 몸이 갈라진다**. 그래서 **연타 입력은 `Deadline − Pattern.MashInputDeadlineLead`에 닫힌다**(= `playerAttack`의 와인드업). **저작 필드가 0개다** — 와인드업은 이미 그 슬롯의 트림·임팩트·배속에 있고 `ClipSequence.AuthoredImpactSpan`이 뽑는다. **슬롯을 비우면 마감 = `Deadline`이고 마무리 일격이 없다**(분기가 아니라 데이터로 갈린다). ⚠ **링 수축도 이 마감에 맞춘다** — 창 전체로 그리면 아직 줄고 있는데 입력이 안 먹어 **링이 거짓말을 한다**.
 - **`MashHitInfo`가 페이로드다**(`Template`·`PointIndex`·`Scored`·`Hits`·`Target`). 구독자가 다섯이고(캐릭터·히트스톱·게이지·적·이펙트) **`Template`이 실려 있어야** 적·이펙트가 `pendingTokens.Peek()`으로 "지금 판정 대상"을 다시 유도하지 않는다(§11-1의 부류). **연출 구독자는 `Scored`를 보지 않는다** — 초과 타격에도 모션·이펙트·적 반응이 전부 나온다.
-- 저작: `Tools/Pattern Chart Tool`이 `연타 N타` 배지와 **`N타 / M초(마감까지) = X타/초`**를 찍는다(⚠ 창 전체가 아니라 마감까지다). `Tools/Pattern Effect Tool`은 `MashHit` 큐를 타임라인에서 빼고 `타격마다` 배지로 표시한다.
+- 저작: `Pattern Studio › 6 채보 배치`이 `연타 N타` 배지와 **`N타 / M초(마감까지) = X타/초`**를 찍는다(⚠ 창 전체가 아니라 마감까지다). `Pattern Studio › 5 이펙트`은 `MashHit` 큐를 타임라인에서 빼고 `타격마다` 배지로 표시한다.
 - 상세: `docs/MashNote/`
 
 ### 3. 패턴 데이터 모델
@@ -236,7 +237,7 @@ Assets/
 - **`SongChart.beatsPerBar`(기본 4)는 런타임도 읽는다** — 재시도 되감기를 마디로 올림하는 선택지(§16)와 굽기 툴의 루프 규격 검사가 요구한다. ⚠ **`BeatGrid`는 마디를 모른다**(`subdivisionsPerBeat`만 안다) — 마디 계산은 툴과 런타임이 하고 그 struct는 Unity 비의존 순수 코어로 남는다.
 - **`SongChart.authoredWith`(`ChartAuthoring`)는 저작 메타데이터다** — 굽기 툴이 어느 화면으로 열지를 정하고 **런타임은 읽지 않는다**(`patternPool`과 같은 성격). ⚠ **`StageMode`와 다른 물건이다**: 저쪽은 재생 방식, 이쪽은 저작 방식이며 **직교한다**. 기본값이 `Linear`라 기존 채보 17개가 지금 편집기로 열린다.
 - **`countdownDuration`(`[Min(3f)]`, 기본 3초)은 곡 시작 전 대기 구간**이다. 두 가지를 겸한다 — ① **프리웜**(`EnemyDirector.PrepareStage`; 곡 도중 `Instantiate`가 한 번이라도 일어나면 히치 = 판정 손실) ② **카메라 인트로 창**(§7-2). 어느 쪽으로도 짧아져 좋을 게 없어 하한을 타입으로 못박았다. 시작 순간 `OnCountdownStarted(duration)`을 발행한다(프리웜 **뒤**라 구독자는 적이 배치된 무대를 본다).
-- **굽기 툴은 모드가 둘이다**(`Tools/Pattern Chart Tool` 상단 토글 — **한 창에 담는다**: 창을 둘로 나누면 저장 검증이 복제되고 그중 하나만 고쳐진다). **중간 표현(`ChartEntryDraft`)과 저장 경로(`Save`)를 공유하고 그것을 채우는 방법만 다르다** — 그래서 `SongChart.entries` 스키마가 한 필드도 안 바뀌고 **런타임은 모드를 모른다**.
+- **굽기 툴은 모드가 둘이다**(`Pattern Studio › 6 채보 배치` 상단 토글 — **한 창에 담는다**: 창을 둘로 나누면 저장 검증이 복제되고 그중 하나만 고쳐진다). **중간 표현(`ChartEntryDraft`)과 저장 경로(`Save`)를 공유하고 그것을 채우는 방법만 다르다** — 그래서 `SongChart.entries` 스키마가 한 필드도 안 바뀌고 **런타임은 모드를 모른다**.
   - **`Linear`**(현행): 온셋 분석 → 그룹핑 → 라운드로빈 배정. **한 줄도 안 고쳤고 Linear 분기 안으로 격리만 했다** — 삭제하면 기존 채보를 다시 못 굽는다.
   - **`Loop`**(신규, `PatternChartWindow.Loop.cs`): **분석기가 아니라 스텝 시퀀서다.** 마디 격자(가로=스텝, **세로=마디 한 줄** — 한 줄로 늘이면 4마디만 돼도 가로 스크롤만 남는다) 위에 클릭으로 놓고 드래그로 옮긴다. **⚠ 분석이 성립하지 않는 이유**: §16의 재시도 드리프트가 온셋과 음악 트랜지언트의 대응을 지운다 — 대신 **격자 위에만 놓으면 밀려도 여전히 격자 위에 앉는다**.
     - **⚠ 드래프트가 `onsetSteps`(스텝 인덱스)를 진실의 원천으로 든다.** 초를 원천으로 두면 **BPM을 고치는 순간 배치가 격자 밖으로 밀린다**. `onsetSteps == null`이 곧 "이 드래프트는 Linear 것"이라 **별도 플래그가 없다**.
@@ -267,11 +268,11 @@ Assets/
 - **⚠ 취소하는 경우는 둘뿐이고 둘 다 '맞는다'.** 피격(Hit) 클립은 **`Attacker.Enemy`**(막기 실패)와 **상호 공격**(`Pattern.CountersOnFail`, §11-10)에서만, 그것도 첫 미스 순간이 아니라 **`impactTime`에 예약해서** 재생한다(그때 적 칼이 닿는다). 그 외에는 `OnPlayerHit`이 안 나므로 **카메라 피격 큐(`PatternMiss`)도 체력 감소도 없다** — 그 실패의 화면상 사실은 "적이 막았다" 하나뿐이다(§11-2).
 - **⚠ 두 배우를 맞추는 규칙 — 공유하는 것은 임팩트 순간 하나뿐이다.** 플레이어 공격과 적 클립(공격/패링/사망)은 길이도, 저작 배속도, 압축을 유발하는 제약도 다르다(플레이어는 다음 패턴까지의 여유, 적은 처치 확정~임팩트 간격). **배속이 같아질 이유가 없으므로 시작이나 끝을 맞추는 정렬은 원리적으로 성립하지 않는다.** 각 배우는 `Deadline + Pattern.ImpactOffset`이라는 **같은 절대 시각**에 **자기 임팩트 프레임**이 오도록 **자기 시작 시점과 자기 배속을 역산**한다(`ClipAlignment.ResolveScheduleStart` / `ResolvePlaySpeed`가 전부 `impactAlignTime`을 받는 이유). 시작·끝·배속이 서로 달라도 칼이 닿는 순간은 구조적으로 일치한다.
 - **⚠ 배속은 클립 전체에 걸린다**(Animator Speed Multiplier). `ResolvePlaySpeed`는 **임팩트 이전** 구간만 보고 배속을 정하지만 그 값이 이후에도 적용된다 → **`ImpactTime`을 뒤에 찍을수록 마무리 동작까지 빨라진다.** 사망 클립에서 특히 직접적이다(§11-3).
-- **정렬 앵커는 '임팩트 프레임'이다.** 칼날이 표적을 지나가는 프레임(`Pattern.AnimationImpactTime`, 클립 절대 초)이 **표적이 갈라지는 시각과 같은 식**(`Deadline + Pattern.ImpactOffset`)에 오도록 시작 시점과 배속을 역산한다 — 트림 끝을 `LastNodeTime`에 맞추던 예전 방식은 "칼은 지나갔는데 뒤늦게 갈라지는" 어긋남을 낳았다. 임팩트 **이후** 잔여 트림 구간은 같은 배속으로 이어 재생되어 마무리 동작이 뒤에 남는다. 미오서링(0 이하/범위 밖)이면 트림 끝으로 폴백. 오서링은 `Tools/Pattern Action Editor`(Start/**Impact**/End 세 마크). 상세: `docs/SliceImpactFrame/`
+- **정렬 앵커는 '임팩트 프레임'이다.** 칼날이 표적을 지나가는 프레임(`Pattern.AnimationImpactTime`, 클립 절대 초)이 **표적이 갈라지는 시각과 같은 식**(`Deadline + Pattern.ImpactOffset`)에 오도록 시작 시점과 배속을 역산한다 — 트림 끝을 `LastNodeTime`에 맞추던 예전 방식은 "칼은 지나갔는데 뒤늦게 갈라지는" 어긋남을 낳았다. 임팩트 **이후** 잔여 트림 구간은 같은 배속으로 이어 재생되어 마무리 동작이 뒤에 남는다. 미오서링(0 이하/범위 밖)이면 트림 끝으로 폴백. 오서링은 `Pattern Studio › 3 동작`(Start/**Impact**/End 세 마크). 상세: `docs/SliceImpactFrame/`
 - `AnimatorOverrideController`로 단일 슬롯(`Attack`) 스테이트의 placeholder 클립을 런타임에 덮어쓴 뒤 그 스테이트를 `CrossFadeInFixedTime`으로 재생. Attack Layer는 휴지 시 웨이트 0, 재생 중 1, 종료 후 0으로 페이드.
-- **합이 있는 패턴은 첫 노드에 이미 서 있어야 한다** — 합(§6-1)이 첫 노드부터 나오므로 `EnemyDirector.BindReservation`의 도착 마감이 연타와 같이 `firstNodeTime`으로 당겨진다(`Pattern.HasExchange`).
+- **합이 있는 패턴은 첫 노드에 이미 서 있어야 한다** — 합(§6-1)이 첫 노드부터 나오므로 `EnemyDirector.BindReservation`의 도착 마감이 연타와 같이 `firstNodeTime`으로 당겨진다(`Pattern.HasExchange`). **결정타 예약이 없는 키 베기 공격 패턴(콤보 포함)도 같다** — 첫 노드부터 칼이 나가므로 달리면서 베지 않게(docs/PatternStudio D3).
 - **겹침 방지 배속**: 다음 패턴까지의 여유(`NextLastNodeTime`)보다 클립이 길면 `AttackSpeed`로 압축하되 `maxAttackSpeed`(기본 2.5) 상한. 상한으로도 안 담기면 다음 액션 CrossFade가 현재 액션을 끊는다(의도된 동작). 상세: `docs/CharacterAction/`
-- **공격 종료 후 복귀**: (⚠ 다음 교전 출발이 상한에 걸리면 `CutForDeparture`가 트림 끝을 지금으로 당긴다 — §11-2 · docs/ArrivalSnap) 트림 끝(`actionEndTime`)은 재생 끝이 아니라 **복귀 시작점**이다(클립은 계속 재생되며 마무리 동작이 이어진다). 여기서 `AttackSpeed`를 1로 되돌리고, `recoveryHoldDuration` 동안 마무리 동작을 노출한 뒤(공통) **세 경로**로 갈린다 — ① 다음 공격이 `comboLinkWindow`(1.0초) 안이면서 `minRunExposure`(0.35초)보다 촘촘히 붙으면 **웨이트 1을 유지**한 채 바로 잇고(Run·Release 생략, 깜빡임 방지), ② `comboLinkWindow` 안이되 간격에 여유가 있으면 웨이트를 0으로 내려 **그 사이 Sprint(`Sprint_HS`)를 노출**한 뒤 다음 공격에서 다시 올리며(Release 생략, 실측상 주 경로 ≈95%), ③ `comboLinkWindow` 밖(곡 공백)이면 **Release를 압축 완주**시킨 뒤 Run으로 페이드한다. **Release 진입은 코드가 유일하게 통제한다** — 애니메이터의 Attack→Release ExitTime 전이는 제거했다(과거 이 전이가 연계 중에도 Release를 새어나오게 한 버그의 원인). **base 로코모션 클립은 경로에 따라 갈린다** — 경로 ②는 Sprint, 경로 ③은 Run으로 코드가 base `Running Layer`를 CrossFade(`SwitchBaseState`). ⚠ **경로 ②의 Sprint는 '수렴 중일 때만' 참이다** — `SwitchBaseStateUnlessConverging`는 수렴 중에는 물러나므로, 이미 도착해 서 있으면(사슬처럼 이동이 0인 구간) Idle로 떨어진다. 안 그러면 제자리에서 다리만 젓는다. 상세: `docs/ReleaseRecovery/`
+- **공격 종료 후 복귀**: (⚠ 다음 교전 출발이 상한에 걸리면 `CutForDeparture`가 트림 끝을 지금으로 당긴다 — §11-2 · docs/ArrivalSnap) 트림 끝(`actionEndTime`)은 재생 끝이 아니라 **복귀 시작점**이다(클립은 계속 재생되며 마무리 동작이 이어진다). 여기서 `AttackSpeed`를 1로 되돌리고, `recoveryHoldDuration` 동안 마무리 동작을 노출한 뒤(공통) **세 경로**로 갈린다 — ① 다음 공격이 `comboLinkWindow`(1.0초) 안이면서 `minRunExposure`(0.35초)보다 촘촘히 붙으면 **웨이트 1을 유지**한 채 바로 잇고(Run·Release 생략, 깜빡임 방지), ② `comboLinkWindow` 안이되 간격에 여유가 있으면 웨이트를 0으로 내려 **그 사이 Sprint(`Sprint_HS`)를 노출**한 뒤 다음 공격에서 다시 올리며(Release 생략, 실측상 주 경로 ≈95%), ③ `comboLinkWindow` 밖(곡 공백)이면 **Release를 압축 완주**시킨 뒤 Run으로 페이드한다. ⚠ **단 클립의 끝 포즈가 `Idle_Anim` 첫 프레임과 같으면**(`CharacterActionPlayer.idleEndingClips` — 에디터 컨텍스트 메뉴 `끝 포즈 Idle 클립 계산`이 구워 둔 목록, 루프 클립 제외) Release 없이 **클립을 끝까지** 재생하고 그 순간 base Idle을 `Idle_Anim`으로 오버라이드해 0초부터 재생, 웨이트를 즉시 0으로 내린다. `Idle_Anim`은 이 경로 전용이고 다른 경로·Idle 이탈에서 `Katana_Idle`로 되돌린다. 클립을 추가·수정하면 메뉴를 다시 눌러야 한다(목록 밖은 예전 동작). 상세: `docs/IdleEndPose/` **Release 진입은 코드가 유일하게 통제한다** — 애니메이터의 Attack→Release ExitTime 전이는 제거했다(과거 이 전이가 연계 중에도 Release를 새어나오게 한 버그의 원인). **base 로코모션 클립은 경로에 따라 갈린다** — 경로 ②는 Sprint, 경로 ③은 Run으로 코드가 base `Running Layer`를 CrossFade(`SwitchBaseState`). ⚠ **경로 ②의 Sprint는 '수렴 중일 때만' 참이다** — `SwitchBaseStateUnlessConverging`는 수렴 중에는 물러나므로, 이미 도착해 서 있으면(사슬처럼 이동이 0인 구간) Idle로 떨어진다. 안 그러면 제자리에서 다리만 젓는다. 상세: `docs/ReleaseRecovery/`
 - **확장 포인트**: `OnSwingBegan` / `OnSwingEnded` — 스윙(베기) 트림 구간의 시작·끝. **성공 베기에서만** 발행되고(피격 클립은 제외), 트림 끝뿐 아니라 **인터럽트(연계·미스)에서도 종료가 나온다**. '칼을 휘두르는 동안'에만 붙는 연출은 이 이벤트만 구독한다.
 - **칼날 트레일은 애니메이션 클립 이벤트가 켜고 끈다** — 코드가 관여하지 않는다. ⚠ **키 베기(§1-1)만 예외**다 — 이벤트가 없는 클립(MediumAttk1·2)이 있고 Start보다 뒤에 찍힌 이벤트는 준비 동작 동안 트레일을 안 켜므로, `HandleKeySlash`가 같은 메시지를 Animator 오브젝트에 보내 켜고 그 스윙의 `RaiseSwingEnded`(트림 끝·인터럽트)에서 끈다. 이벤트를 구독해 제어하던 `WeaponTrailController`는 그 방식으로 갈아탄 뒤 어디에도 배선돼 있지 않아 삭제했다. ⚠ 그래서 지금 `OnSwingBegan`/`OnSwingEnded`는 **구독자가 없는 확장 포인트**다(발행은 계속된다 — `swingActive` 플래그가 히트스톱 가드로 쓰이므로 발행 경로 자체를 지우면 안 된다). 옛 설계: `docs/WeaponTrail/`
 
@@ -293,11 +294,11 @@ Assets/
   - **방어 패턴에서도 노드마다 반응한다** — 적이 노드마다 치고(속성 공격) 플레이어가 받아낸다(수비). 적의 결정타는 그대로 `EnemyAttack`(임팩트 정렬). 와인드업이 첫 노드보다 길면 합이 안 나온다 — 굽기 툴이 경고한다. 상호 공격(§11-10)도 같은 규칙으로 성립한다.
   - **견제는 합이 있으면 첫 노드를 묻는다**(§11-4) — 앵커가 임팩트에서 첫 노드로 옮겨진다.
 - **노드 합 이펙트**: `EffectTiming.NodeHit`(enum 끝) — 합 신호에서 `PatternEffectDirector.Fire`로 바로 발사한다(연타 경로). `NodeIndex` −1 = 모든 합 노드. 조건은 `Always`만. 대체 재생에서도 뜬다.
-- **저작**: 클립은 `Tools/Beat Clip Tool`이 라이브러리로 모은다(§6-2). `Tools/Pattern Action Editor`의 `합 [노드 i]` 칸(노드 수 − 1칸 고정) · 적 보조 `Exchange` · 미리보기 BPM/노드 간격 · `빈 칸 채우기`(무작위).
+- **저작**: 클립은 `Pattern Studio › 박 라이브러리`이 라이브러리로 모은다(§6-2). `Pattern Studio › 3 동작`의 `합 [노드 i]` 칸(노드 수 − 1칸 고정) · 적 보조 `Exchange` · 미리보기 BPM/노드 간격 · `빈 칸 채우기`(무작위).
 - 상세: `docs/DuelStandoff/` · 가이드: `docs/!Guides/Guide_CharacterActionTrim.md` §2-1
 
 ### 6-2. 박 클립 라이브러리 (BeatClip)
-- **`Tools/Beat Clip Tool`이 클립마다 몇 박인지 모은다** — `BeatClipLibrary`(`Assets/04. Datas/BeatClips/`) 하나에 트림 · 자연 박 · 지정 박 · **속성(공격/수비 플래그 — 둘 다 가능, `BeatClipRole` 명시 정수)**. 지정 박은 **최대 박(배속 ≥ 1)으로 클램프**되고 박 단위는 **0.25(16분음표)** 하나다 — 채보 격자는 레벨마다 다르지만(4분/8분/16분) 박 수는 레벨과 무관한 패턴에 살아서 가장 촘촘한 것에 맞췄다. **곡 검사**가 이 박이 배속 1로 떨어지는 곡을 센다.
+- **`Pattern Studio › 박 라이브러리`이 클립마다 몇 박인지 모은다** — `BeatClipLibrary`(`Assets/04. Datas/BeatClips/`) 하나에 트림 · 자연 박 · 지정 박 · **속성(공격/수비 플래그 — 둘 다 가능, `BeatClipRole` 명시 정수)**. 지정 박은 **최대 박(배속 ≥ 1)으로 클램프**되고 박 단위는 **0.25(16분음표)** 하나다 — 채보 격자는 레벨마다 다르지만(4분/8분/16분) 박 수는 레벨과 무관한 패턴에 살아서 가장 촘촘한 것에 맞췄다. **곡 검사**가 이 박이 배속 1로 떨어지는 곡을 센다.
 - **계산은 `Pattern/Core/BeatClip` 하나다**(테스트됨) — 런타임과 툴이 같은 함수를 부른다.
 - **배정은 속성으로 거른다**(`BeatClipAssign.RoleFor(slot, attacker)`) — 공격 패턴: 플레이어 합 = 공격 · 적 합 = 수비 / 방어 패턴: 반대 / 밀림 짝 플레이어 = 수비 · 적 = 공격 / 견제 = 공격. **패턴의 `ClipAlignment`에는 속성 필드가 없다** — 패턴 안에서는 슬롯이 곧 속성이다. `빈 칸 채우기`는 **무작위**(채운 칸은 안 덮는다, 한 번 안에서 중복 없음).
 - **⚠ 패턴은 값을 복사하되 라이브러리와 연결된 채로 남는다**(`ClipAlignment.libraryEntryId` = `BeatClipEntry.id`, 절대 안 바뀌는 GUID). 라이브러리를 고치면 연결된 **모든 패턴·밀림 세트**가 따라 바뀌고(`BeatClipSync`, 클립 · 트림 · 저작 배속만 — 박은 슬롯 것) 콘솔에 로그가 찍힌다. **런타임은 라이브러리를 모른다** — 연결과 동기화는 에디터 전용이다.
@@ -369,7 +370,7 @@ Assets/
 - **⚠ 절단을 미는 것은 메인 하나뿐이다** — `EnemyView.ApplyHitStop(..., pushBurst)`. 스톱마다 밀면 3회에 0.3초, **몸이 갈라지는 순간이 마지막 칼질보다 한참 뒤**가 된다.
 - **칼질 시각을 아는 것은 배우뿐이다.** 클립 초를 월드 시각으로 바꾸려면 그때의 실제 배속이 필요하다 → `CharacterActionPlayer.OnExtraImpact(float)`가 알리고 `HitStopDirector`가 예약한다. **한 번에 하나씩** 발행한다 — 미리 다 발행하면 첫 정지 시간만큼 나머지가 이르게 터진다. "얼마나 · 누구를 멈출까"는 여전히 디렉터 하나가 정한다.
 - **`HitStopDirector.HitStopDuration`은 꺼져 있으면 0을 돌려준다** — 그래야 "예산만큼 일찍 시작했는데 안 멈추는" 어긋남이 원천 소멸한다. 예약은 이제 **리스트**다(한 패턴이 스톱을 N개 낸다 — "최대 하나"의 전제가 바뀌었다). 너무 촘촘한 예약은 `minHitStopGap`으로 **버린다**(연장하면 "여러 번 끊김"이 아니라 "한 번 길게 멈춤"이 되어 목적과 반대다).
-- 저작: `Tools/Pattern Action Editor`의 `+ Mark Extra` · 타임라인 `◆ N타` 배지 · **정지 예산 표시**(F > 0.3초면 경고 — 엔트리 간 최소 간격이 0.4초라 그 위로는 대부분의 채보에서 창을 넘긴다).
+- 저작: `Pattern Studio › 3 동작`의 `+ Mark Extra` · 타임라인 `◆ N타` 배지 · **정지 예산 표시**(F > 0.3초면 경고 — 엔트리 간 최소 간격이 0.4초라 그 위로는 대부분의 채보에서 창을 넘긴다).
 - 상세: `docs/MultiHitStop/`
 
 ### 7-4. 패턴별 월드 이펙트 (PatternEffect)
@@ -385,6 +386,7 @@ Assets/
 - **⚠ 패턴인풋 노드(Point) 자리는 앵커가 아니다** — 루트 Canvas가 `ScreenSpaceOverlay`라 그 좌표는 월드가 아니다(§7-5). 노드 자리 이펙트는 기존 `EffectManager` 관할이며 이 시스템은 침범하지 않는다.
 - **⚠ `NodeTimes`는 '예정'이지 '실제'가 아니다.** 늦게 눌러도 안 밀린다. 입력 순간에 정확히 붙는 연출은 판정 이벤트를 쓴다.
 - **사건에 붙는 타이밍이 둘이다** — `MashHit`(연타 타격마다)과 `NodeHit`(합이 나가는 노드마다, §6-1). 둘 다 예약하지 않고 사건에서 `Fire`로 바로 발사하며 조건은 `Always`만 유효하다. ⚠ 연타 경로는 `Timing == MashHit`으로 걸러야 한다(`IsEventDriven`만 보면 `NodeHit` 큐까지 쏜다).
+- **노드마다 칼이 닿는 순간은 `NodeImpact`다**(docs/NodeImpactEffect) — `OnKeySlash`에서 적중(정타·변칙타)이면 그 입력의 `KeySlashPlayback.Resolve(...).ImpactAt`(+ `timeOffset`)에 예약한다(변주는 `EnemyDirector.KeySlashSet`의 `Resolve(info)` — 플레이어 베기·적 맞는 동작과 같은 함수·같은 입력). **다음 입력이 오면 아직 안 뜬 예약을 버린다**(그 베기가 끊겨 칼이 안 닿는다 — 적 반응 취소와 같은 규칙). 조건은 **노드 결과** `Matched`(정타)·`OffKey`(변칙타)·`Always`(적중 전부)만 유효하고, 노드 결과는 `NodeImpact`에서만 유효하다(`PatternEffectCue.IsConditionValidForTiming` — 패턴 결과 `Parry`를 변칙타에 재사용하지 않는다). 놓친 노드 조건은 없다(필요하면 enum 끝에 추가). ⚠ 세 값 모두 enum 끝에 붙었다(서수가 직렬화 키).
 - 뷰는 `CanvasEffectView`를 **그대로 재사용**한다(월드 경로 `SetWorldPose`/`SetSpeed` 추가). 이름이 Canvas인 채 남은 것은 **프리팹 스크립트 참조가 클래스명에 묶여** rename이 기존 이펙트를 통째로 깨기 때문. ⚠ `MainModule`은 구조체 사본이라 **되대입해야** 배속이 반영되고, 풀 재사용이라 **반납 시 부모·크기·배속을 원복**해야 한다(안 하면 따라가기 이펙트가 앵커와 함께 파괴되고 다음 큐가 이전 배속을 물려받는다).
 - **큐는 그림뿐 아니라 소리도 든다**(`PatternEffectCue.Sfx`). 패턴마다 다른 임팩트음이 필요한데 `SfxTrigger` enum은 **키를 코드가 정해** 패턴 수만큼 못 늘린다(`SliceSet`이 enum 카탈로그를 안 두는 것과 같은 지점). 큐에 얹으면 **시각·조건·개수·툴 타임라인이 전부 공짜로 따라온다** — 새 시계도 새 저작 화면도 없다. 조건이 소리에 더 직접적이다: `Success`(Player) 촥 / `Success`(Enemy)·`Parry` 챙 / `Evade`는 **큐를 안 만들어** 무음.
   - **`IsUsable`이 `prefab != null || sfx != null`이다.** 이 값을 보는 곳이 예약·프리웜·툴 목록·툴 경고 **전부**라 여기만 넓히면 나머지가 따라온다. ⚠ 그래서 **`cue.Prefab`을 역참조하는 모든 지점에 null 가드가 필요하다**(프리웜·`OnValidate` 경고·툴 프리뷰 — 이번 확장의 유일한 회귀 지점).
@@ -392,7 +394,7 @@ Assets/
   - **⚠ 히트스톱은 소리를 안 얼린다.** 파티클은 `simulationSpeed = 0`으로 얼지만 오디오는 원래 `timeScale` 밖이고(§7-3), 타격감으로도 **멈추는 그 순간**에 울리는 것이 맞다 — 재생 중 끊으면 "정지"가 아니라 "소리가 끊겼다"로 읽힌다.
   - **⚠ 소리 큐가 하나라도 있으면 §7의 공용 `SfxTrigger.PatternImpact` 폴백이 물러난다**(`Pattern.HasSfxCue`). 안 그러면 둘 다 임팩트 시각이라 한 소리로 뭉쳐 들리고 저작자가 원인을 못 짚는다. 타이밍이 `Impact`인지까지는 안 본다 — **"소리를 직접 설계한 패턴"이라는 사실 하나**로 가르는 편이 규칙으로 단순하다.
   - **툴 프리뷰는 소리를 내지 않는다** — `ParticleSystem.Simulate`는 되감기가 되지만 오디오는 안 된다. 스크럽마다 소리가 튀면 저작을 방해한다(타임라인 막대로 시각만 보여 준다).
-- **저장**: `Tools/Pattern Effect Tool` — 패턴 진행 전체 타임라인 + 애니메이션·파티클 동시 프리뷰(`ParticleSystem.Simulate`라 **되감기가 된다**) + 칼날 경로 폴리라인(우클릭으로 그 프레임 시각을 `timeOffset`에 집기). 가이드: `docs/!Guides/Guide_PatternEffectTool.md` / 상세: `docs/PatternEffect/`
+- **저장**: `Pattern Studio › 5 이펙트` — 패턴 진행 전체 타임라인 + 애니메이션·파티클 동시 프리뷰(`ParticleSystem.Simulate`라 **되감기가 된다**) + 칼날 경로 폴리라인(우클릭으로 그 프레임 시각을 `timeOffset`에 집기). 가이드: `docs/!Guides/Guide_PatternEffectTool.md` / 상세: `docs/PatternEffect/`
 
 ### 7-5. 게임플레이 카메라는 한 대다
 - **게임플레이 vcam은 `Cam_ShoulderBack` 하나**(씬 우선순위 10)이고 `CameraDirector.gameplayCamera`가 가리킨다. 앵글 교체(`CameraAngleSwitcher`)와 측면·보조 vcam은 폐기됐다(설계 기록: `docs/CameraSwitch/` · `docs/CameraFixedAngle/` 5차).
@@ -503,7 +505,7 @@ Assets/
 ### 11. 베이는 표적 (Slice)
 - 패턴 성공 시 표적이 **미리 구운 조각으로 갈라지고**, 실패하면 충돌·소멸하는 **연출 전용** 시스템. 판정/점수에 개입하지 않는다.
 - **`MeshSliceBaker`**(`Slice/Core`, asmdef): 메쉬를 평면 여러 장으로 절단하는 순수 기하 로직. 다중 평면 교차는 "이미 잘린 조각을 다시 자른다"는 **순차 적용**만으로 성립한다(가로+세로 = `┼` → 4조각). 앞 평면이 만든 **캡도 일반 지오메트리로 취급**해 다음 평면이 자르고(안 그러면 교차부가 뚫림), 캡은 몇 번을 잘라도 **서브메쉬 하나(인덱스 M)에 병합**한다(머티리얼 슬롯 `M+1` 규칙). 결과는 **연결 요소별로 분해**되므로 조각 수는 2개가 아니라 N개다.
-- **`MeshSliceBakerWindow`**(`Tools/Mesh Slice Baker`): 씬 뷰에서 **직선 획을 그어** 평면을 만든다(획 길이는 무시 — 무한 평면). 재굽기는 에셋을 **제자리 수정해 GUID를 유지**한다. 카탈로그가 없어 이것이 배선을 지키는 유일한 장치다.
+- **`MeshSliceBakerWindow`**(`Pattern Studio › 메시 절단`): 씬 뷰에서 **직선 획을 그어** 평면을 만든다(획 길이는 무시 — 무한 평면). 재굽기는 에셋을 **제자리 수정해 GUID를 유지**한다. 카탈로그가 없어 이것이 배선을 지키는 유일한 장치다.
 - **`SliceSet`**(SO): 굽기 산출물(원본·조각 프리팹 N개·오프셋·흩뿌림 방향·`bakedPlanes`·풀 크기). **참조 주체는 채보의 `EnemyCue.projectile`이다** — enum 키 카탈로그를 두지 않는다(`PlayerAttack`과 같은 성격). ⚠ 예전에는 `Pattern.sliceTarget`이 직접 참조했지만 그 경로는 죽어 있어 필드째 제거했다(부활 레시피: `docs/SliceTarget/Guide_RevivePatternTarget.md`). 발사 지점은 `Reserve`의 `spawnOverride`(쏘는 적의 위치)가, 도착 시각 보정은 패턴의 `impactOffset`(Deadline 대비 ±초 — 플레이어 칼·적 칼·시체 교체·투사체·카메라 큐가 전부 읽는 공통 앵커 보정)이 정한다.
 - **`SliceTargetDirector`**: 표적의 유일한 관리 지점. **임팩트 시각 = `Deadline`**(판정 종료 시점)이라 표적이 닿는 순간 성패가 이미 확정돼 있다(`LastNodeTime`에 맞추면 정상적인 늦은 Good이 실패로 연출됨). **캐릭터 베기 애니메이션이 이 시각에 자신의 임팩트 프레임을 맞춘다**(§6) — 정렬 식이 양쪽에서 동일하므로 칼날이 지나가는 순간과 절단 순간이 구조적으로 일치한다. 접근시간은 `min(approachDuration, impactTime − StartTime)`으로 **클램프**된다 — 표적은 첫 노드보다 먼저 나타날 수 없기 때문. **등장 위치를 authoring하고 속도는 파생시킨다** — 도착 시각이 Deadline으로 고정이라 '거리 = 속도 × 시간'에서 하나만 정할 수 있고, `spawnAnchor`(씬 Transform, 비면 임팩트에서 +Z로 `fallbackSpawnDistance`)로 거리를 잡아 화면 구도를 일정하게 유지한다. 그 결과 **패턴이 짧을수록 표적이 빨리 날아온다**(의도된 결과). 씬 뷰 기즈모(`drawGizmos`)가 스폰·임팩트 지점과 파생 속도를 표시하고, 플레이 중에는 활성 표적의 실제 경로와 성패 확정 상태(노랑/초록/빨강)까지 그린다.
 - **물리를 쓰지 않는다.** 조각은 콜라이더·Rigidbody 없이 `SlicePiece`가 경과 시간 t로 위치·회전을 **닫힌 식**으로 계산한다. 조각이 표적의 자식이라 −Z 진행 속도는 구조적으로 승계된다.
@@ -538,10 +540,10 @@ Assets/
   - **⚠ 도착 마감은 결정타 실제 시작을 쓴다**(`CharacterActionPlayer.ResolveFinalStart`·`CurveRelToWorld` — 정지 예산 F 포함). `Pattern.PlayerSwingLead`(F 미포함)로 재면 결정타가 F만큼 먼저 시작해 미끄러지며 휘두르다 도착 순간 튄다. 그 식은 `pendingScheduleStart`와 **한 곳**(`FinalStartOf`)에 산다. `minTravelWindow = 0`이면 예전 동작.
 - **플레이어 로코모션은 창으로 갈린다**(거리가 아니다): `창 > 대시클립 길이 → Sprint`(루프, 이동속도에 맞춰 배속) / `이하 → Quickshift`(단발, 창 안에 완주하도록 배속, **상한 없음**). 거리로 가르면 평균 창(1.48초) > Quickshift 클립(1초)이라 **클립이 먼저 끝나고 나머지는 미끄러진다.**
 - **뒤로 빠질 때는 클립만 갈아 끼운다**(`Quickshift_B`). 예전에는 부호를 아무도 안 봐서 전진 클립으로 뒷걸음질했다. 판정은 `dot(목표−현재, 적−목표) < 0` 하나이고, 교체는 이미 있는 `AnimatorOverrideController`가 한다 — **새 스테이트가 없다**. ⚠ **뒤로 갈 때 Sprint 분기는 막는다**(달리기 루프로 뒤로 미끄러지면 그림이 통째로 깨진다). 배선(`quickshiftBackClip`)이 비면 예전 동작.
-- **⚠ 결투 간격은 상수가 아니라 패턴이 든 시간 함수다**(`Pattern.duelDistanceCurve`, §11-9).
+- **⚠ 결투 간격은 상수가 아니라 패턴이 노드마다 든 시간 함수다**(`Pattern.nodeDuelCurves`, §11-9).
 - **⚠ `EnemyDirector.PlayerPosition`은 결투 앵커가 아니라 그 부모(플레이어 루트)다.** 앵커의 역할은 **기준 간격을 정하는 것**이지 플레이어의 자리가 아니다 — 앵커는 플레이어보다 그 간격만큼 **앞**(적 쪽)에 있어서, **현재 간격이 그보다 좁아지면 `BuildDuelPlan`의 `toEnemy`가 부호를 뒤집어 목표가 적 반대편에 잡힌다**(물러나야 할 때 **적을 관통해 건너간다**). 예전에는 결투 간격 = 앵커 거리라 경계값에 딱 붙어 증상이 안 났고, **거리 커브(§11-9)가 그 전제를 깼다**(임팩트 간격 0.4m로 저작하면 매 패턴 그 구간에 들어간다).
 - **⚠ 플레이어 회전은 이동과 별개 스케줄이다**(`PlayerCombatMover.turnDuration` 0.15초). 한 벌로 묶으면 회전이 이동 시간(평균 1.5초)에 끌려가 **무대를 가로지르는 내내 목을 천천히 돌린다.** 예전엔 `OnOpponentChanged`의 회전이 같은 프레임 `OnDuelScheduled`에 통째로 덮여 `turnDuration`이 한 번도 안 쓰였다. 지금은 **먼저 상대를 보고 그 다음에 달린다.**
-- **⚠ 탐색 이동(`PlayerExploreMover`, §9 · 미구현)과 전투 이동은 배타적으로만 켜진다.** 전투 중 플레이어 위치의 주인은 `PlayerCombatMover`(수렴)와 `Pattern.duelDistanceCurve`(§11-9)이고 둘 다 `transform.position`을 **대입**한다 — 탐색 컨트롤러가 같은 프레임에 살아 있으면 대입이 서로를 덮어 **간격 커브·도착 시각 계약(§6 임팩트 정렬)이 통째로 깨진다.** 배타성의 경계는 곡 시작/종료가 아니라 **`EncounterDirector`가 무대 진입을 확정하는 순간**이며(카운트다운 3초 동안 이미 결투 계획이 선다), 반대로 곡 종료 후에는 **마지막 액션의 복귀가 끝난 뒤에** 탐색으로 넘긴다.
+- **⚠ 탐색 이동(`PlayerExploreMover`, §9 · 미구현)과 전투 이동은 배타적으로만 켜진다.** 전투 중 플레이어 위치의 주인은 `PlayerCombatMover`(수렴)와 노드 거리 커브(`Pattern.nodeDuelCurves`, §11-9)이고 둘 다 `transform.position`을 **대입**한다 — 탐색 컨트롤러가 같은 프레임에 살아 있으면 대입이 서로를 덮어 **간격 커브·도착 시각 계약(§6 임팩트 정렬)이 통째로 깨진다.** 배타성의 경계는 곡 시작/종료가 아니라 **`EncounterDirector`가 무대 진입을 확정하는 순간**이며(카운트다운 3초 동안 이미 결투 계획이 선다), 반대로 곡 종료 후에는 **마지막 액션의 복귀가 끝난 뒤에** 탐색으로 넘긴다.
 - **⚠ 몸이 겹치는 것은 콜라이더로 못 막는다.** 플레이어·적 둘 다 `transform.position`을 **대입**한다(닫힌 보간·커브 구동) — 물리가 밀어낸 값은 다음 프레임에 소멸하고, 이동을 물리로 옮기면 도착 시각 계약(§6 임팩트 정렬)이 깨진다. 이격은 위치 계산 층에서 한다.
 - **불가침 영역은 원이 아니라 캡슐이다** — 플레이어 원 ∪ 현재 상대 원 ∪ **둘을 잇는 통로**(`EnemyRing.SeparationPush`, `separationRadius` 1m). 통로가 곧 대시 경로이자 칼이 지나가는 선이라, 비우면 겹친 뒤 밀어내는 게 아니라 **닿기 전에 비켜서 있다**. 상대가 없으면 두 끝점이 같아져 **그대로 원**이 된다(분기 없음).
 - **⚠ 미는 것은 적뿐이고, 그것도 `IsIdle`인 적뿐이다.** 플레이어는 도착 시각과 거리 커브가 위치를 소유하고, 이동 중인 적은 `Destination`이 결투 계획의 입력이다(§11-1) — 밀면 플레이어가 밀린 자리로 달려간다. **현재 상대는 캡슐의 끝점이라 애초에 위반자가 아니다**(거리 커브의 음수 = 관통은 의도다, §11-9).
@@ -624,7 +626,7 @@ Assets/
 - 상세: `docs/EnemyAmbushDodge/` · `docs/AmbushVisibility/` · 측정 기록과 폐기된 대안(예보·슬롯 저작): `docs/AmbushSlot/` · `docs/AmbushLookahead/`
 
 ### 11-9. 결투 거리 커브 (DuelDistanceCurve)
-- **간격은 패턴이 든 시간 함수다** — `Pattern.duelDistanceCurve`(키 시간 = **임팩트 기준 상대초**, 값 = **절대 간격 m**). 계산은 `Pattern/Core/DuelGap`(asmdef·테스트됨) 하나이고 런타임·짝 에디터·슬라이서가 **같은 함수**를 부른다. **커브가 비면 예전 상수 경로**(`앵커 + duelDistanceOffset`) — 기존 패턴 회귀 0.
+- **간격은 노드마다 든 시간 함수다** — `Pattern.nodeDuelCurves`(원소 i = 노드 i, 거리·높이 쌍, docs/DuelDistanceCurve/Plan_NodeDuelCurve). **키 시간 = 그 노드가 끝나는 시각 기준 상대초**(0 = 노드 입력 + `goodWindow` + `ImpactOffset`, 마지막 노드면 임팩트), 값 = **절대 간격 m**. 노드 i는 `(노드 i−1 끝, 노드 i 끝]`을 그리고(노드 0은 그 이전, 마지막은 꼬리까지), 빈 칸은 앞 노드 커브를 이어 쓰며, 경계 단차는 `DuelGap.NodeBlendDuration`(0.1초) 동안 잇는다(툴은 경고). **시계는 그대로 임팩트 기준 `rel`이고** `nodeEndRel[i] = 노드 i 입력 − 마지막 노드 입력`(판정 창·보정이 상쇄 — 씬 값 불필요)으로 노드 기준을 만든다 — `PatternQueuedInfo.NodeTimes` → `Reservation.nodeEndRel` → `DuelPlan.NodeEndRel`. 계산은 `Pattern/Core/DuelGap`(asmdef·테스트됨) 하나이고 런타임·짝 에디터·슬라이서가 **같은 함수**를 부른다(툴은 노드 간격 근사 — 미리보기 BPM, 슬라이서·점검은 `Pattern.ToolNodeGapSeconds` 0.5초). **커브가 전부 비면 상수 경로**(`defaultDuelGap` 1.5m + `duelDistanceOffset`). 예전 패턴 단위 커브(`duelDistanceCurve`/`duelHeightCurve`)는 120 BPM · 1박으로 잘라 이관하고 삭제했다. 동작 패널이 노드 클립의 Impact 프레임 칼날 리치를 재 **추정값**을 보여 준다(`SlashPathAnalyzer.TryMeasureReach`, 런타임은 안 읽는다).
 - **적은 고정, 플레이어만 움직인다.** 그래서 간격은 파생값이 아니라 `enemy − player(t)`라는 **정의**다. 음수면 플레이어가 적을 **지나쳐 뒤로** 나가고 **회전은 안 건드린다**(등 돌린 채 지나침 = 참격 후 잔심).
 - **⚠ 결정타 재생 중 시각의 출처는 `CharacterActionPlayer.DuelCurveTime`이다** — `Time.time − impactTime`을 쓰면 셋이 어긋난다: ① 히트스톱은 `AttackSpeed = 0`으로만 걸려 **시계는 계속 흐른다**(캐릭터는 얼었는데 몸만 미끄러짐 = "렉") ② `AttackSpeed` 압축이 걸리면 칼 리치와 간격의 대응이 깨진다 ③ 다중 히트스톱 예산은 재생을 F만큼 일찍 시작한다. **재생 헤드에서 파생하면 셋 다 공짜로 성립한다**(`clipConsumed`·`playSpeed`·`playingBaseSpeed`). 액션이 없으면 `NaN` → 구동 정지 = 홀드.
   - **결정타 이전(합 구간)은 두 번째 시계다**(`CharacterActionPlayer.PendingDuelCurveTime` = `(Time.time − pendingScheduleStart) − pendingAuthored`). 재생 헤드가 없지만 그 구간엔 히트스톱도 압축도 없고 정지 예산은 예약 시각에 이미 들어 있어 위의 셋이 성립하지 않는다. **결정타가 시작하는 순간 두 시계가 같은 값(`−pendingAuthored`)이라 이음매가 없다.** 고르는 곳은 `PlayerCombatMover.ResolveCurveTime` 하나다(주인 대조 → 재생 중이면 헤드, 예약만 있으면 이쪽, 아니면 `NaN`). ⚠ **연타는 뺀다**(§2-1). ⚠ 예정 시각을 따르므로 늦게 친 노드는 합 클립이 Impact까지 따라잡는 동안 거리와 몇 프레임 어긋난다(Impact에서 다시 맞는다). ⚠ `DuelCurveTime`의 뜻은 넓히지 않았다 — `IsCurveDriving`(인수인계 보류)이 "재생 중인 결정타"만 묻는다. 합 구간에서 구르면 복귀가 첫 키가 아니라 **이동이 끝나는 시각의 커브 값**으로 간다(`ResumeBlend`). 상세: `docs/DuelDistanceCurve/Plan_ExchangeCurveDrive.md`
@@ -633,15 +635,18 @@ Assets/
   - **⚠ 비우는 게 아니라 뒤집는다.** 계획은 임팩트보다 이르게 잡히므로(완료 = 마지막 노드, 임팩트는 `goodWindow` 뒤) 비우면 **아직 관통 전인 위치**에서 축이 재파생돼 증상이 그대로 남는다. 뒤집으면 `DuelGap.ResolveAxis`가 관통 전/후 어느 쪽에서 물어도 같은 답을 준다(테스트가 지키는 지점).
   - **⚠ `ResolveAxis`의 기존 가드는 그대로 둔다** — 그것은 *전이 상태*(커브가 그리는 도중)에서 축이 파생되는 것을 막는 장치이고, 이쪽은 *저작된 최종 상태*를 반영하는 별개 사건이다. **둘을 가르는 정보가 끝 키의 부호다.**
   - **저작 필드가 0개다**(§2-1·§11-10과 같은 관용구 — 분기가 아니라 데이터로 갈린다). 돌아서는 회전도 새 코드가 0줄이다: 플레이어는 `PlayerCombatMover.ApplyPlan`의 기존 회전이, 적은 `EnemyView.TickGaze`가 한다.
-- **높이도 같은 커브 관용구다**(`Pattern.duelHeightCurve`, `DuelGap.HeightAt`) — 키 시간이 **간격 커브와 같은 축**(임팩트 기준 상대초)이고 값은 **지면 기준 절대 높이 m**다. 비우면 0(지면)이라 회귀 0. 도약·낙하 참격이 이것으로 표현된다.
+- **높이도 같은 커브 관용구다**(`NodeDuelCurve.height`, `DuelGap.HeightAt`) — 키 시간·구간 규칙이 **간격 커브와 같다**(그 노드가 끝나는 시각 기준)이고 값은 **지면 기준 절대 높이 m**다. 비우면 0(지면)이라 회귀 0. 도약·낙하 참격이 이것으로 표현된다.
   - **⚠ 지면 Y를 구동 시작에 캐시한다**(`PlayerCombatMover.curveGroundY`) — 매 프레임 현재 Y를 읽으면 **자기 출력이 다음 프레임 입력이 되어 높이가 누적된다.**
   - **⚠ 높이를 `ResolveAxis`·`EndsBehind`에 섞지 않는다** — 그 둘은 **평면** 거리(관통 여부) 판정이라, 섞으면 공중에 뜬 것이 "지나쳐 뒤로 갔다"로 읽힌다.
   - **⚠ 구르기는 높이도 놓는다**(주인 순서 그대로) — 안 놓으면 도약 중 회피가 **공중에 뜬 채로 원을 그린다.**
   - **⚠ `Attacker.Enemy`에서는 저작자 책임이다**(간격과 같은 근거) — 적 칼은 예약 시점 자리를 겨냥하므로 임팩트에 플레이어가 공중이면 빗나간다. 카메라 프레이밍(§7-2)이 바운즈를 보므로 도약이 크면 두 높이 노브의 전제(머리 높이 1.5)가 흔들린다.
+- **⚠ 결정타 예약이 없는 공격 패턴(특별 처치가 아닌 키 베기 패턴 · 모든 콤보)은 세 번째 시계를 탄다** — `rel = Time.time − 임팩트 − 히트스톱 누적`(`PlayerCombatMover.UsesWorldClock`/`WorldCurveTime`, docs/PatternStudio A-2·A-3). 계획(`CurveRelToWorld`: 슬롯이 비면 `impact + rel`)·에디터 `t`와 같은 축이고, 마지막 노드 키 베기가 같은 임팩트에 정렬돼 `t = 0`의 리치가 맞는다. 시계가 계획 자신의 임팩트에서 파생돼 '직전 헤드로 튀는' 대조가 필요 없다. ⚠ KeySlashCombat 이후 이것이 없어서 **특별 처치가 아닌 모든 공격 패턴의 커브가 죽어 있었다**. 히트스톱 중에는 `CharacterActionPlayer.IsHitStopped` 프레임만큼 시계를 멈춘다(칼은 얼었는데 몸이 미끄러지지 않게). 꼬리도 인수인계 보류(`IsCurveDriving`) 대상이다. 마지막 키 베기의 칼 닿는 순간은 `EarliestCutTime` 바닥이다(그 전에 출발 상한이 못 끊는다).
+- **커브가 없으면 간격은 `EnemyDirector.defaultDuelGap`(1.5m) + `duelDistanceOffset`**이다 — 예전의 씬 앵커 거리(`DuelBaseDistance()`)는 지웠다. 툴 프리뷰도 `DefaultDuelGap`을 읽는다(씬이 없으면 같은 1.5).
+- **교전 배치의 원점은 임팩트 순간 플레이어 자리**(`EnemyPosition − Axis × DuelGapAt(0)`)다 — `EngageSlots`의 정의이자 에디터 패드의 원점. 예전엔 `plan.PlayerPosition`(커브 첫 키 자리)이라 첫 키 간격 ≠ 임팩트 간격이면 적들이 밀려 섰다.
 - **구동 구간 = 도착 이후 ~ 커브 끝**(합 구간 포함, 연타 제외). ⚠ 임팩트 이후 꼬리는 다음 교전 출발 상한(§11-2 `minTravelWindow`)에 잘릴 수 있다 — 관통 도중이어도 자른다(다음 자리가 관통 방향이라 이어 간다). 도착 목표 간격이 커브 첫 키 값이고 도착 마감이 첫 키 시각 이전이라(`BuildDuelPlan`) 이음매가 연속이고, 구간 밖은 `AnimationCurve`의 기본 Clamp가 **끝 키 값으로 홀드**한다(홀드 코드 0줄). 채보의 창 길이와는 무관하다.
 - **위치의 주인 순서**: `rolling`(구르기) > **커브 구동** > 수렴 이동. 구르기는 진입 시 커브 구동을 놓는다(구른 뒤 자리는 구르기가 정한다).
 - **⚠ `Attacker.Enemy`에서는 저작자 책임이다** — 적 칼은 예약 시점의 자리를 겨냥하므로 임팩트 시점 간격이 저작값과 다르면 빗나간다. 막지 않는 이유는 툴 프리뷰가 그 어긋남을 그대로 보여 주기 때문.
-- 저작: `Tools/Pattern Action Editor`(타임라인 `t`와 같은 축) — 기준 거리는 씬 `EnemyDirector.DuelBaseDistance()`에서 자동으로 읽고, **프리뷰는 런타임과 같이 플레이어를 움직인다**(적은 임팩트 자리 고정). 가이드: `docs/!Guides/Guide_CharacterActionTrim.md` / 상세: `docs/DuelDistanceCurve/`
+- 저작: `Pattern Studio › 3 동작`(타임라인 `t`와 같은 축) — 기준 거리는 씬 `EnemyDirector.DefaultDuelGap`(씬이 없으면 1.5)에서 자동으로 읽고, **프리뷰는 런타임과 같이 플레이어를 움직인다**(적은 임팩트 자리 고정). 가이드: `docs/!Guides/Guide_CharacterActionTrim.md` / 상세: `docs/DuelDistanceCurve/`
 
 ### 11-10. 상호 공격 — 실패하면 플레이어가 맞는 `Attacker.Player` 패턴 (PatternCounter)
 - **`Attacker.Player` 패턴에 `enemyAttack` 클립이 배선돼 있으면 적이 견제 대신 진짜 공격을 같이 휘두른다.** 두 칼이 같은 시각(`Deadline + ImpactOffset`)을 겨누고, **실패하면 적의 칼이 닿아 `OnPlayerHit`이 난다** — 즉 §6의 "`Attacker.Player`면 피격 자체가 없다"의 **유일한 예외**다.
@@ -655,7 +660,7 @@ Assets/
   - **⚠ `OnEnemyReacted`는 `Evade`로 보낸다.** 넉백 0이라 그냥 두면 `Parry`로 읽히는데 적은 막은 게 아니라 **벴다**. `Attacker.Player`에서 `Evade`의 뜻이 이미 "플레이어가 맞았다"라 저작 규칙이 안 늘어난다(§7-4).
 - **⚠ 견제의 `minFeintWindow` 가드를 물려받지 않는다.** 견제는 창이 짧으면 깜빡임이라 안 거는 편이 나았지만, 상호 공격은 **안 걸면 실패해도 안 맞는다**(규칙 자체가 사라진다). 창이 짧으면 `AssignAttack`이 시작 시점에 남은 시간으로 배속을 재계산해 스스로 벌충한다.
 - **`PlayerHealth`·`CameraDirector`·`PatternHandler`는 한 줄도 안 고쳤다** — `OnPlayerHit` 하나에 체력 감소와 `PatternMiss` 카메라 큐가 이미 매달려 있다(§7-6).
-- 저작: `Tools/Pattern Action Editor`의 **적 보조 슬롯 → `Attack`**(ImpactTime을 플레이어와 같은 `t = 0`에 찍는다) · `Tools/Pattern Chart Tool`의 **`상호 공격 · 실패 시 피격`** 배지.
+- 저작: `Pattern Studio › 3 동작`의 **적 보조 슬롯 → `Attack`**(ImpactTime을 플레이어와 같은 `t = 0`에 찍는다) · `Pattern Studio › 6 채보 배치`의 **`상호 공격 · 실패 시 피격`** 배지.
 - 상세: `docs/PatternCounter/`
 
 ### 11-4. 견제 — 표적이 된 순간부터 임팩트까지 (EnemyFeint)
@@ -667,7 +672,7 @@ Assets/
 - **트림 0.8초 이하가 기준이다.** 실측(`Dreamer_Lv10`, 86엔트리): `W`는 min 0.50 / p50 1.30 / max 2.10초이고, 0.8초 클립이 배속 없이 들어가는 비율이 **97%**다(2초짜리는 23%). 원본이 긴 공격 모션이면 가장 읽히는 0.8초만 잘라 쓴다.
 - **창이 `minFeintWindow`(0.35초)보다 짧으면 아예 안 건다** — 너무 짧은 재생은 동작이 아니라 깜빡임으로 보인다. 배속 클램프는 견제에서 **경고하지 않는다**(정렬이 깨질 것이 없고, 넘친 구간은 성패 확정의 리액션 크로스페이드가 끊는다).
 - **클립이 없으면 기본 Idle** — 예약을 걸지 않고 자리만 잡으면 `ApplyLocomotion`이 이동 없는 상태에서 Idle을 유지한다(예전 동작 그대로).
-- 저작: `Tools/Pattern Chart Tool`이 엔트리마다 **클립 트림 길이와 그 엔트리의 실제 창을 나란히** 보여 주고(길면 경고), `Tools/Pattern Action Editor`의 적 슬롯 선택기에서 `enemyFeint`를 골라 정밀 저작한다.
+- 저작: `Pattern Studio › 6 채보 배치`이 엔트리마다 **클립 트림 길이와 그 엔트리의 실제 창을 나란히** 보여 주고(길면 경고), `Pattern Studio › 3 동작`의 적 슬롯 선택기에서 `enemyFeint`를 골라 정밀 저작한다.
 - 상세: `docs/EnemyFeint/`
 
 ### 11-5. 연계 공격 — 한 적에 짧은 패턴 여러 개 (PatternChain)
@@ -683,7 +688,7 @@ Assets/
   - **트림 0.5초 이하 권장** — 임팩트에 시작하므로 길면 다음 패턴의 견제 클립이 끊는다.
 - **중간 타격도 히트스톱이 걸린다**(§7-3). `EnemyDirector.ApplyHitStop`이 `pendingKills` 뒤에 `currentOpponent`도 얼린다. 살아 있는 적은 **절단 시각을 밀지 않는다** — 밀 절단이 없다.
 - **회피(`Evade`)는 승격하지 않았다** — 클립·후퇴 이동·무대 경계 클램프가 한 덩어리라 `ClipAlignment` 하나로 안 끝난다.
-- 저작: `Tools/Pattern Chart Tool`의 **`사슬로 굽기`**(마지막 타가 마무리, `i % N == N-1`). ⚠ 옆의 `매 N번째만 처치`는 **위상이 반대다**(`i % N == 0` — 첫 타가 마무리라 사슬을 만들려고 쓰면 첫 타에 죽는다). 엔트리 행에 `사슬 2/3 · 2타 이상 필요` 뱃지와 미마감·역할 혼재 경고가 뜬다. 리액션 클립은 `Tools/Pattern Action Editor`의 **적 보조 슬롯** 선택기(Feint/Hit/Parry)에서 저작한다.
+- 저작: `Pattern Studio › 6 채보 배치`의 **`사슬로 굽기`**(마지막 타가 마무리, `i % N == N-1`). ⚠ 옆의 `매 N번째만 처치`는 **위상이 반대다**(`i % N == 0` — 첫 타가 마무리라 사슬을 만들려고 쓰면 첫 타에 죽는다). 엔트리 행에 `사슬 2/3 · 2타 이상 필요` 뱃지와 미마감·역할 혼재 경고가 뜬다. 리액션 클립은 `Pattern Studio › 3 동작`의 **적 보조 슬롯** 선택기(Feint/Hit/Parry)에서 저작한다.
 - 상세: `docs/PatternChain/`
 
 ### 11-12. 적 체력 — 처치는 체력 0, 남으면 잔여 패턴 (EnemyHealth)
@@ -707,7 +712,7 @@ Assets/
   - **⚠ 프리웜은 배열 전체를 돈다.** 하나만 채우면 나머지 각도가 뽑힐 때 곡 도중 `Instantiate`가 나고 그 히치가 그대로 판정 손실이다(§5).
   - **패턴은 여전히 `SliceSet`을 참조하지 않는다** — 시체 프리팹에 그 적의 스켈레톤 사본이 들어 있어 세트는 적 모델을 넘나들 수 없다. 패턴이 세트를 들면 "세트는 패턴이 고르고 죽는 적은 링에서 고른다"가 되어 **엉뚱한 몸이 갈라지는 상태가 표현 가능**해진다. 소유자는 `EnemyDefinition` 그대로고 **개수만 늘었다**.
   - 패턴에 평면이 없거나 후보가 없으면 **기존 단일 필드(`deathSliceSet`) 그대로** — 어느 한쪽만 이관해도 안전하다.
-  - 저작: `Tools/Mesh Slice Baker`의 **`패턴 감사` 탭** — `스캔` 한 번이 전 패턴의 평면을 유도·기입하고 기존 세트와 매칭해 `재사용 / 굽기 필요`를 판정한다. 굽기가 필요한 것만 체크해 일괄 굽기.
+  - 저작: `Pattern Studio › 메시 절단`의 **`패턴 감사` 탭** — `스캔` 한 번이 전 패턴의 평면을 유도·기입하고 기존 세트와 매칭해 `재사용 / 굽기 필요`를 판정한다. 굽기가 필요한 것만 체크해 일괄 굽기.
 - **`Pattern.EnemyDeath`는 런타임에 재생된다.** 임팩트 프레임이 플레이어 공격과 **같은 절대 시각**(`Deadline + ImpactOffset`)에 오도록 배속을 역산한다(§6의 두 배우 규칙).
 - **절단(시체 교체·폭발)은 임팩트 프레임**이다 — 칼이 지나가는 그 순간 갈라진다. 사망 클립 유무와 무관하게 `burstTime = impactTime`이며(`EnemyView.AssignDeath`), 사망 클립은 처치 확정~임팩트 구간에만 보인다. (예전엔 트림 끝이라 쓰러지는 걸 다 본 뒤 갈라졌다.)
 - **재생은 처치 확정 즉시 시작한다.** 그보다 이른 시각은 알 수 없다(성패가 마지막 노드에서 정해진다). 그래서 임팩트까지 남는 실시간은 `goodWindow`(0.1초) + `impactOffset`뿐이고, **사망 클립의 `ImpactTime`은 트림 시작 근처에 찍어야 한다.** 죽는 모션은 원래 '맞는 순간'이 시작점이라 자연스럽게 맞는다. 뒤에 찍으면 정렬이 깨지기 전에 **쓰러지는 속도부터 빨라진다**(§6의 배속 경고).
@@ -961,3 +966,14 @@ Assets/
   - **⚠ UI 레지스트리(`UIManager`/`SubUIManager`)는 폐기됐다.** 씬의 UI 계층 6개 중 편입 대상이 하나도 없어 클라이언트가 `DialogUI` 하나뿐인 추상화였다. 특히 **`ScoreHudView`는 넣으면 안 된다** — `SubUIManager.Hide()`가 `SetActive(false)`인데 §14가 그것을 금지한다(`OnDisable`이 구독을 풀어 감춘 사이의 점수 변화를 놓친다). 새 화면(결과·일시정지·수집)도 같은 정적 접근자 4줄을 쓰고, **실제 클라이언트가 여럿 모이면 그때 레지스트리를 다시 만든다.**
 - **⚠ 아직 씬에 배선된 시퀀스가 하나도 없다.** 코드와 저작 도구만 있는 상태다. `SequenceRunner.Play()`를 부르는 것은 `SequenceZoneTrigger`(§9)이고 — **`EncounterDirector`가 아니다**(그쪽은 전투 진입만 맡는다) — 그 시퀀스의 마지막 `UnlockStep`이 다음 무대를 연다.
 - 사용법: `docs/!Guides/Guide_SequenceSystem.md` / 상세: `docs/GameFramework/`
+
+---
+
+### 17. Pattern Studio — 저작 환경 하나 (PatternStudio)
+- **패턴 저작 툴은 `Tools/Pattern Studio` 창 하나다.** 예전 창 8개(Pattern Action Editor · Slash Path Tool · Weapon Bone Bake · Key Slash Tool · Beat Clip Tool · Pattern Chart Tool · Pattern Effect Tool · Mesh Slice Baker)는 그 안의 **작업 흐름 단계**(1 클립 준비 · 2 패턴 만들기 · 3 동작 · 4 절단 · 5 이펙트 · 6 채보 배치)와 **자원**(박 라이브러리 · 키 세트 · 메시 절단 · 무기 본 굽기)이 됐고 옛 메뉴는 없다. 문서·코드의 옛 창 이름은 그 단계를 가리킨다.
+- **각 툴은 `StudioPanel`(ScriptableObject)이고 본문은 예전 `EditorWindow` 그대로다** — 베이스가 본문이 쓰던 `EditorWindow` 멤버(`position` · `Repaint` · `ShowNotification` · `hasUnsavedChanges` · `SaveChanges`)만 같은 이름으로 대신하고, `OnGUI`/`Update`/`OnFocus`는 창이 리플렉션으로 부른다. ⚠ 클래스 이름은 `…Window`로 남았다(rename은 diff만 키운다). ⚠ `EditorPrefs` 키도 그대로다(저장된 설정 유지). ⚠ 패널은 `HideFlags.DontSave`라 **리컴파일을 넘어 살아남고 비직렬화 필드만 비워진다** — 편집 상태를 패턴에서 다시 읽어야 하는 패널은 `OnEnable`에서 다시 읽는다(동작 패널이 그렇게 한다).
+- **선택한 패턴은 모든 단계가 공유한다**(`ContextPattern`/`ApplyContextPattern`). 동작 ↔ 이펙트는 스크럽 시각도 넘긴다(`ScrubTime`). 다른 툴로 보내는 버튼은 `PatternStudioWindow.Show(Page, pattern)` 하나다.
+- **점검 목록(`StudioChecks`)은 읽기만 한다** — 런타임이 실제로 하는 폴백(적 클립 없음 → 기본 반응, 커브 없음 → 1.5m, 절단면 없음 → 기본 세트 …)을 글로 보여 줄 뿐 새 규칙을 만들지 않는다. 결과는 캐시하고 패턴 변경·창 포커스·`다시 점검`에서 비운다.
+- **콤보는 동작 단계에서 노드별로 저작한다** — 노드마다 플레이어 클립 + 그 노드의 적 맞는 동작(`comboVariants[i].clip`/`.enemyClip`)이 짝으로 열리고, 자리·배속은 **런타임 `KeySlashPlayback.Resolve`/`ResolveEnemy`를 그대로 부른다**(노드 시각 = 미리보기 BPM × 노드 간격). 콤보 패턴에는 결정타·합 칸이 없다. ⚠ 콤보의 Impact 폴백은 **트림 시작**이다(키 베기 규약 — 합·결정타의 '트림 끝'과 반대). 마지막 노드 절단면은 `4 절단`이 키 세트와 **같은 함수**(`KeySlashToolWindow.BakeCuts`)로 굽는다.
+- **마크 편집 UI는 `ClipMarkEditor` 한 벌**이다(박 라이브러리 · 키 세트 · 동작이 공유). 무엇을 저장하는가는 부르는 쪽이 정한다.
+- 가이드: `docs/!Guides/Guide_PatternStudio.md` · 상세: `docs/PatternStudio/`

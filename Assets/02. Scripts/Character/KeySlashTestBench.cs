@@ -31,10 +31,150 @@ public class KeySlashTestBench : MonoBehaviour
     [Tooltip("씬 시작에 채운다(에디터: 콤보 변주가 있는 Pattern 에셋 전부). 빌드에서는 여기 넣어 둔 것만 쓴다.")]
     [SerializeField] private List<Pattern> combos = new List<Pattern>();
 
+    [Header("결투 거리")]
+    [Tooltip("플레이어–적 간격(m). 적은 제자리, 플레이어가 결투 축 위에서 움직인다(런타임과 같은 모델). " +
+             "화면 왼쪽 아래 슬라이더로도 바꾼다. 콤보 재생 중 노드 커브가 있으면 커브가 이기고, 커브가 빈 구간은 이 값이다.")]
+    [SerializeField] private float duelGap = 1.5f;
+    [SerializeField] private Vector2 duelGapRange = new Vector2(0.3f, 6f);
+
+    // 판정 창 근사(씬 PatternHandler.goodWindow 기본값) — 노드 끝 = 입력 + 판정 창 + ImpactOffset(docs/DuelDistanceCurve/Plan_NodeDuelCurve D2).
+    private const float GoodWindowApprox = 0.1f;
+
+    private Vector3 duelAxis = Vector3.forward;   // 플레이어 → 적(평면)
+    private float groundY;
+    private Pattern curvePattern;                  // 노드 커브를 구동 중인 콤보. null이면 슬라이더 간격 고정
+    private float curveImpactTime;
+    private float[] curveNodeEndRel;
+    private string curveStatus = "";
+
     // PatternHandler와 같은 규칙 — 같은 키 연속 입력만 다음 변주, 다른 키가 끼면 0.
     private int lastKey = -1;
     private int streak;
     private Coroutine comboRoutine;
+
+    [Header("이펙트 · 소리")]
+    [Tooltip("SfxManager·SoundManager가 든 Managers 프리팹. 씬에 없으면 시작할 때 띄운다(에디터는 비워도 경로로 찾는다).")]
+    [SerializeField] private GameObject managersPrefab;
+    [Tooltip("칼날 노드 이름(PlayerWeapon 앵커). 같은 이름이 2단이라 렌더러가 달린 쪽을 고른다.")]
+    [SerializeField] private string bladeNodeName = "Weapon_Katana_01_Blade";
+    [Tooltip("ImpactAnchor 앵커 높이(적 루트 기준 m). 게임에서는 씬의 칼이 지나가는 지점이다.")]
+    [SerializeField] private float impactAnchorHeight = 1.1f;
+
+    // 패턴 이펙트 큐 발사는 런타임 PatternEffectDirector를 단독 모드로 띄워 그대로 쓴다(앵커·풀·소리 경로 공유).
+    // 예약·조건 판단만 여기서 한다 — 모든 입력이 정타라 패턴 결과는 '성공'이다.
+    private PatternEffectDirector effects;
+
+    private struct Shot
+    {
+        public float time;
+        public PatternEffectCue cue;   // null이면 sfx 트리거
+        public bool impactSfx;         // 공용 임팩트음(PatternImpact) — 패턴에 소리 큐가 없을 때만
+        public bool nodeImpact;        // 다음 입력이 앞 베기를 끊으면 버린다(PatternEffectDirector와 같은 규칙)
+    }
+
+    private readonly List<Shot> shots = new List<Shot>();
+
+    void Awake()
+    {
+        // 소리: Managers가 없으면 SfxManager.Instance가 카탈로그 빈 인스턴스를 만들어 조용히 무음이 된다(CLAUDE.md §10).
+        if (FindObjectOfType<SfxManager>() == null)
+        {
+#if UNITY_EDITOR
+            if (managersPrefab == null)
+                managersPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/03. Prefabs/Managers.prefab");
+#endif
+            if (managersPrefab != null) Instantiate(managersPrefab);
+        }
+    }
+
+    /// <summary>이펙트 디렉터를 단독 모드로 띄운다 — 비활성 상태로 붙이고 설정한 뒤 켠다(OnEnable이 핸들러를 찾기 전에).</summary>
+    private void SetupEffects()
+    {
+        if (player == null || enemy == null) return;
+
+        var anchor = new GameObject("[BenchImpactAnchor]").transform;
+        anchor.SetParent(enemy.transform, false);
+        anchor.localPosition = Vector3.up * impactAnchorHeight;
+
+        Transform blade = null;
+        foreach (var t in player.GetComponentsInChildren<Transform>(true))
+        {
+            if (!t.name.Contains(bladeNodeName)) continue;
+            blade ??= t;
+            if (t.GetComponentInChildren<Renderer>() != null) { blade = t; break; }
+        }
+
+        var go = new GameObject("[BenchPatternEffects]");
+        go.SetActive(false);
+        effects = go.AddComponent<PatternEffectDirector>();
+        effects.ConfigureStandalone(player.transform, blade, anchor, enemy.transform);
+        go.SetActive(true);
+    }
+
+    void Update()
+    {
+        for (int i = shots.Count - 1; i >= 0; i--)
+        {
+            if (Time.time < shots[i].time) continue;
+            var shot = shots[i];
+            shots.RemoveAt(i);
+
+            if (shot.impactSfx) SfxManager.Instance.Play(SfxTrigger.PatternImpact);
+            else if (effects != null) effects.FireCue(shot.cue);
+        }
+    }
+
+    /// <summary>
+    /// 콤보 시작에 패턴 시각 큐(PatternStart·Node·LastNode·Impact …)를 예약한다 — 런타임 <c>HandlePatternQueued</c>와 같은 계산.
+    /// 벤치는 전부 정타라 패턴 결과가 성공이다: <c>Always</c>·<c>Success</c>만 뜬다(<c>Parry</c>·<c>Evade</c>는 실패 반응이라 안 뜬다).
+    /// </summary>
+    private void ScheduleTimedCues(Pattern combo, float[] nodeTimes)
+    {
+        float first = nodeTimes[0], last = nodeTimes[nodeTimes.Length - 1];
+        float deadline = last + GoodWindowApprox;
+
+        if (combo.EffectCues != null)
+        {
+            foreach (var cue in combo.EffectCues)
+            {
+                if (cue == null || !cue.IsUsable || cue.IsEventDriven || !cue.IsConditionValidForTiming) continue;
+                if (cue.Condition != EffectCondition.Always && cue.Condition != EffectCondition.Success) continue;
+
+                float time = cue.ResolveTime(first - ExposureApprox, first, last, deadline, nodeTimes, combo.ImpactOffset);
+                if (!cue.IsTimingValid(time, last)) continue;
+                shots.Add(new Shot { time = time, cue = cue });
+            }
+        }
+
+        // 공용 임팩트음은 패턴이 소리를 직접 들고 있지 않을 때만(§7 — 겹치면 한 소리로 뭉친다).
+        if (!combo.HasSfxCue) shots.Add(new Shot { time = deadline + combo.ImpactOffset, impactSfx = true });
+    }
+
+    // 링 노출 시간 근사(PatternHandler.exposureDuration 기본값) — PatternStart 큐의 기준점.
+    private const float ExposureApprox = 0.5f;
+
+    /// <summary>
+    /// 노드 입력 하나의 이펙트·소리 — 런타임과 같은 규칙: 판정음(정타 = Perfect), 합 큐(NodeHit, 마지막 노드 제외)는 지금,
+    /// 칼 닿는 순간 큐(NodeImpact)는 그 칼의 <paramref name="impactAt"/>에. 앞 입력의 아직 안 뜬 NodeImpact는 버린다(그 베기는 끊겼다).
+    /// </summary>
+    private void FireNodeEffects(KeySlashInfo info, float impactAt)
+    {
+        shots.RemoveAll(s => s.nodeImpact);
+        SfxManager.Instance.Play(SfxTrigger.Perfect);
+
+        var cues = info.Template != null ? info.Template.EffectCues : null;
+        if (cues == null || effects == null) return;
+
+        foreach (var cue in cues)
+        {
+            if (cue == null || !cue.IsUsable || !cue.IsConditionValidForTiming || !cue.AppliesToNode(info.NodePosition)) continue;
+
+            if (cue.Timing == EffectTiming.NodeHit && !info.IsLastNode && !cue.NeedsOutcome)
+                effects.FireCue(cue);
+            else if (cue.Timing == EffectTiming.NodeImpact && cue.MatchesNode(true) && !float.IsNaN(impactAt))
+                shots.Add(new Shot { time = impactAt + cue.TimeOffset, cue = cue, nodeImpact = true });
+        }
+    }
 
     void OnEnable()
     {
@@ -50,6 +190,15 @@ public class KeySlashTestBench : MonoBehaviour
 
     void Start()
     {
+        SetupEffects();
+
+        if (player != null && enemy != null)
+        {
+            Vector3 toEnemy = Vector3.ProjectOnPlane(enemy.transform.position - player.transform.position, Vector3.up);
+            if (toEnemy.sqrMagnitude > 1e-6f) duelAxis = toEnemy.normalized;
+            groundY = player.transform.position.y;
+        }
+
 #if UNITY_EDITOR
         combos.Clear();
         // 콤보 폴더만 본다(ComboFinder.ComboFolder와 같은 경로) — 전체를 읽으면 다른 패턴들의 OnValidate 경고가 쏟아진다.
@@ -84,24 +233,101 @@ public class KeySlashTestBench : MonoBehaviour
     {
         if (comboRoutine != null) StopCoroutine(comboRoutine);
         comboRoutine = null;
+        curvePattern = null;
+        shots.Clear();   // 끊긴 콤보의 남은 이펙트·임팩트음이 뒤늦게 뜨지 않게
+    }
+
+    /// <summary>콤보 노드 간격(앞 노드 트림 길이 / 배속) — 재생 루프와 커브 구동이 같은 값을 쓴다.</summary>
+    private float NodeInterval(Pattern combo, int node)
+    {
+        var variant = combo.ComboVariantAt(node);
+        return variant != null ? variant.clip.ResolvedDuration / variant.clip.Speed : 60f / Mathf.Max(bpm, 1f);
     }
 
     private IEnumerator PlayCombo(Pattern combo)
     {
         int nodes = combo.AllData.Count;
+
+        // 노드 시각 — 아래 루프가 치는 순간과 같다. 커브·패턴 시각 큐·마지막 노드 정렬이 같이 쓴다.
+        var nodeTimes = new float[nodes];
+        float at = Time.time;
+        for (int i = 0; i < nodes; i++) { nodeTimes[i] = at; at += NodeInterval(combo, i); }
+        float deadline = nodeTimes[nodes - 1] + GoodWindowApprox;
+
+        shots.Clear();
+        ScheduleTimedCues(combo, nodeTimes);
+
+        // 노드별 거리·높이 커브 구동. 커브가 없으면 슬라이더 간격 고정.
+        if (combo.HasDuelDistanceCurve || combo.HasDuelHeightCurve)
+        {
+            curvePattern = combo;
+            curveNodeEndRel = DuelGap.NodeEndRelOf(nodeTimes);
+            curveImpactTime = nodeTimes[nodes - 1] + GoodWindowApprox + combo.ImpactOffset;
+        }
+
         for (int node = 0; node < nodes; node++)
         {
-            var variant = combo.ComboVariantAt(node);
-            float interval = variant != null ? variant.clip.ResolvedDuration / variant.clip.Speed : 60f / Mathf.Max(bpm, 1f);
+            float interval = NodeInterval(combo, node);
             bool last = node == nodes - 1;
             int key = combo.AllData[node].index;
 
             // BPM 0 + 다음 노트 = 트림 끝 → 저작 배속 그대로 재생된다(KeySlashPlayback.Window).
-            Slash(new KeySlashInfo(key, NextPressCount(key), KeySlashKind.Matched, combo, node, false, float.NaN,
+            // 마지막 노드는 런타임처럼 절단 순간(Deadline + ImpactOffset)에 칼이 닿도록 정렬한다 — Impact 이펙트·임팩트음과 같은 순간.
+            Slash(new KeySlashInfo(key, NextPressCount(key), KeySlashKind.Matched, combo, node, last, last ? deadline : float.NaN,
                                    0f, last ? float.NaN : Time.time + interval));
             if (!last) yield return new WaitForSeconds(interval);
         }
         comboRoutine = null;
+    }
+
+    /// <summary>
+    /// 플레이어 자리를 매 프레임 정한다 — 적은 제자리, 플레이어만 결투 축 위에서(런타임 PlayerCombatMover와 같은 모델).
+    /// LateUpdate인 이유: 클립·다른 컴포넌트가 같은 프레임에 위치를 건드려도 이 값이 이긴다.
+    /// </summary>
+    void LateUpdate()
+    {
+        if (player == null || enemy == null) return;
+
+        float gap = duelGap;
+        float height = 0f;
+        curveStatus = "";
+
+        if (curvePattern != null)
+        {
+            float rel = Time.time - curveImpactTime;
+            gap = curvePattern.DuelGapAt(rel, duelGap, curveNodeEndRel);
+            height = curvePattern.DuelHeightAt(rel, curveNodeEndRel);
+            int owner = DuelGap.OwnerOf(curveNodeEndRel, rel);
+            curveStatus = $"커브 구동: {curvePattern.name} 노드 {owner} (노드 기준 {rel - curveNodeEndRel[owner]:+0.00;-0.00;0.00}s) · 높이 {height:0.00}m";
+
+            // 커브가 끝나면 끝 값에 홀드된 채 남는다 — 다음 입력·재생이 슬라이더 간격으로 되돌린다.
+            if (comboRoutine == null && rel > curvePattern.DuelCurveEndTime(curveNodeEndRel) + 0.5f) curveStatus += " · 종료(홀드)";
+        }
+
+        Vector3 position = enemy.transform.position - duelAxis * gap;
+        position.y = groundY + height;
+        player.transform.position = position;
+        lastGap = gap;
+    }
+
+    private float lastGap;
+
+    void OnGUI()
+    {
+        // 화면 높이 1080 기준으로 키운다 — 씬 Canvas UI(800×150 드롭다운)와 비슷한 크기로 보이게.
+        float scale = Screen.height / 1080f;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+        float width = 900f, top = 1080f - 170f;
+
+        var label = new GUIStyle(GUI.skin.label) { fontSize = 28 };
+        GUI.Label(new Rect(20f, top, width, 40f),
+                  $"결투 거리 {duelGap:0.00}m (지금 {lastGap:0.00}m)" + (curveStatus.Length > 0 ? "" : " — 키 1~9 · 콤보 재생 모두 이 간격"), label);
+
+        float picked = GUI.HorizontalSlider(new Rect(20f, top + 50f, width, 40f), duelGap, duelGapRange.x, duelGapRange.y);
+        duelGap = Mathf.Round(picked * 20f) / 20f;   // 0.05m 단위
+
+        if (curveStatus.Length > 0)
+            GUI.Label(new Rect(20f, top + 95f, 1600f, 40f), curveStatus, label);
     }
 
     private int NextPressCount(int key)
@@ -119,14 +345,18 @@ public class KeySlashTestBench : MonoBehaviour
         var variant = keySlashSet.Resolve(info);
         var hitClip = keySlashSet.HitClipOf(variant);
         string tag = info.Template != null ? $"[{info.Template.name} 노드 {info.NodePosition}] " : "";
-        if (enemy == null || hitClip == null || variant?.clip == null || !variant.clip.IsUsable)
+
+        float now = Time.time;
+        bool hasClip = variant?.clip != null && variant.clip.IsUsable;
+        var play = hasClip ? KeySlashPlayback.Resolve(variant.clip, info, now, Time.deltaTime) : default;
+        FireNodeEffects(info, hasClip ? play.ImpactAt : float.NaN);
+
+        if (enemy == null || hitClip == null || !hasClip)
         {
             Debug.Log($"[KeySlashTestBench] {tag}키 {info.PointIndex + 1} #{info.PressCount}: 적 클립 없음", this);
             return;
         }
 
-        float now = Time.time;
-        var play = KeySlashPlayback.Resolve(variant.clip, info, now, Time.deltaTime);
         KeySlashPlayback.ResolveEnemy(hitClip, play, now, out float speed, out float skip, out float delay);
         enemy.PlayKeyReaction(hitClip, speed, skip, delay);
 

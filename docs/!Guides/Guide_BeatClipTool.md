@@ -1,6 +1,9 @@
-# Guide — 박 클립 툴 (`Tools/Beat Clip Tool`)
+# Guide — 박 클립 툴 (`Pattern Studio › 박 라이브러리`)
 
-애니메이션 클립마다 **몇 박인지** 모으고, 원하는 박 수와 **속성(공격/수비)**을 지정하는 툴. 여기서 정리한 클립을 `Tools/Pattern Action Editor`의 합 칸과 밀림 세트 인스펙터가 골라 쓴다. 설계: `docs/DuelStandoff/Plan_DuelStandoff_1_BeatClip.md`.
+> **이 툴은 이제 `Tools/Pattern Studio` 창 안에 있다 — 박 라이브러리(자원).** 창 사용법과 콤보 저작 순서는 `Guide_PatternStudio.md`. 아래 본문의 옛 창 이름은 그 단계를 가리킨다.
+
+
+애니메이션 클립마다 **몇 박인지** 모으고, 원하는 박 수와 **속성(공격/수비)**을 지정하는 툴. 여기서 정리한 클립을 `Pattern Studio › 3 동작`의 합 칸과 밀림 세트 인스펙터가 골라 쓴다. 설계: `docs/DuelStandoff/Plan_DuelStandoff_1_BeatClip.md`.
 
 ---
 

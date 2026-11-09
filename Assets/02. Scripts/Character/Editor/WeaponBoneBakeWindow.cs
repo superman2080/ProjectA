@@ -10,7 +10,7 @@ using UnityEngine;
 ///
 /// 상세: docs/WeaponBoneBake/
 /// </summary>
-public class WeaponBoneBakeWindow : EditorWindow
+public class WeaponBoneBakeWindow : StudioPanel
 {
     [SerializeField] private GameObject characterPrefab;
     [SerializeField] private AnimationClip referenceClip;  // 그립 오프셋을 역산할 정상 클립
@@ -36,12 +36,6 @@ public class WeaponBoneBakeWindow : EditorWindow
 
     private Vector2 scroll;
     private string report = "";
-
-    [MenuItem("Tools/Weapon Bone Bake")]
-    private static void Open()
-    {
-        GetWindow<WeaponBoneBakeWindow>("Weapon Bone Bake").minSize = new Vector2(420f, 360f);
-    }
 
     private void OnGUI()
     {

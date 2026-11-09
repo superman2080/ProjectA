@@ -5,13 +5,13 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// <c>Tools/Slash Path Tool</c> — 폴더의 모든 클립에서 칼이 어느 방향(키패드 1~9)으로 지나가는지와 임팩트 시각을 뽑고,
+/// <c>Pattern Studio › 1 클립 준비</c> — 폴더의 모든 클립에서 칼이 어느 방향(키패드 1~9)으로 지나가는지와 임팩트 시각을 뽑고,
 /// 라벨(후보 분류)을 달고, 골라서 마크에 적용한다(docs/SlashPathAnalyzer).
 ///
 /// <para><b>검증은 눈이 한다</b> — 행마다 칼끝 경로 썸네일(플레이어 등 뒤에서 본 화면)과, 고른 행의 임팩트 프레임 프리뷰를
 /// 보여 준다. 클립 이름의 방향 표기와 기존 마크는 정답이 아니라 참고값이다.</para>
 /// </summary>
-public partial class SlashPathWindow : EditorWindow
+public partial class SlashPathWindow : StudioPanel
 {
     private const string FolderKey = "SlashPathWindow.Folder";
     private const string DefaultFolder = "Assets/05. Animations/Actions/Attack";
@@ -40,8 +40,12 @@ public partial class SlashPathWindow : EditorWindow
     private readonly ClipMarkPreview preview = new ClipMarkPreview();
     private readonly ClipMarkPreview.Actor[] actors = new ClipMarkPreview.Actor[1];
 
-    [MenuItem("Tools/Slash Path Tool")]
-    private static void Open() => GetWindow<SlashPathWindow>("Slash Path Tool").minSize = new Vector2(720f, 480f);
+    /// <summary>Pattern Studio가 단계에 맞춰 탭을 고른다 — 1 클립 준비 = 클립, 2 패턴 만들기 = 콤보.</summary>
+    public void ShowTab(bool combo)
+    {
+        int next = combo ? ComboTab : 0;
+        if (next != tab) { tab = next; preview.Playing = false; comboPlaying = false; }
+    }
 
     private void OnEnable()
     {

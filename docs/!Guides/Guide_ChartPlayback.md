@@ -59,7 +59,7 @@ BattleScene
 
 ### C. 새 곡 추가 방법
 
-1. `Tools/Pattern Chart Tool`에서 새 SongChart 에셋 생성 및 저장 (`Assets/04. Datas/Song/`)
+1. `Pattern Studio › 6 채보 배치`에서 새 SongChart 에셋 생성 및 저장 (`Assets/04. Datas/Song/`)
 2. **SongSelectScene** 열기 → Hierarchy의 `Canvas` 선택
 3. `SongSelectManager` 컴포넌트의 `Available Charts` 배열에 새 에셋 추가
 4. 새 버튼 GameObject를 복제(Ctrl+D)해 텍스트 수정, `OnClick` → `SongSelectManager.SelectChart(새 차트)` 연결

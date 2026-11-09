@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using PatternSpace;
 using UnityEngine;
 
@@ -80,6 +81,16 @@ public class CharacterActionPlayer : MonoBehaviour
     [SerializeField] private string sprintStateName = "Sprint";
     [Tooltip("base 레이어 Idle↔Sprint 포즈 블렌딩 시간(초). base가 Attack 웨이트에 가려진 동안 진행된다.")]
     [SerializeField] private float baseCrossFadeDuration = 0.2f;
+
+    [Header("Idle End Pose (docs/IdleEndPose)")]
+    [Tooltip("Idle 스테이트에 물려 있는 원본 클립(Katana_Idle). 오버라이드 키로만 쓴다.")]
+    [SerializeField] private AnimationClip baseIdleClip;
+    [Tooltip("끝 포즈가 이 클립의 첫 프레임과 같은 액션은 Release 없이 끝까지 재생한 뒤 이 클립으로 선다(Idle_Anim). 비우면 예전 동작.")]
+    [SerializeField] private AnimationClip endPoseIdleClip;
+    [Tooltip("끝 포즈가 endPoseIdleClip과 같은 클립 목록. 컨텍스트 메뉴 '끝 포즈 Idle 클립 계산'이 채운다 — 클립을 추가·수정하면 다시 누른다.")]
+    [SerializeField] private AnimationClip[] idleEndingClips;
+    [Tooltip("계산 메뉴 전용 — 휴머노이드 근육 최대 차가 이 값 이하면 같은 포즈로 본다.")]
+    [SerializeField] private float endPoseTolerance = 0.05f;
 
     [Header("Converge Locomotion")]
     [Tooltip("결투 수렴 구간에서 짧은 이동에 쓸 스테이트 이름.")]
@@ -249,6 +260,13 @@ public class CharacterActionPlayer : MonoBehaviour
     // PlaySlot이 액션 시작마다 false로 되돌리므로 정상 경로에는 영향이 없다.
     private bool releaseTriggered = true;
     private float releaseEndTime;  // Release 재생이 끝나는 시각(= 트리거 시각 + releaseDuration)
+
+    // 끝 포즈 Idle(docs/IdleEndPose). 재생 중인 클립과 트림 끝 뒤 남은 클립 초(배속 1로 재생된다).
+    private HashSet<AnimationClip> idleEndingSet;
+    private AnimationClip playingClip;
+    private float playingTailLength;
+    private bool idleEndHandled;     // 이번 액션에서 Idle_Anim으로 넘겼는가
+    private bool baseIdleOverridden; // Idle 스테이트에 Idle_Anim이 꽂혀 있는가
     private int hitIndex;         // Hit 클립 번갈아 재생용 커서
     private AnimationClip appliedQuickshiftClip; // Quickshift 자리에 지금 물려 있는 클립(전진/백스텝)
     private bool useSlotA = true; // 듀얼 슬롯 전환 플래그
@@ -309,6 +327,12 @@ public class CharacterActionPlayer : MonoBehaviour
     /// 계획의 임팩트 시각과 이 값을 대조하면 그 구간이 사라진다.</para>
     /// </summary>
     public float PlayingImpactAlignTime => playingImpactAlignTime;
+
+    /// <summary>
+    /// 지금 히트스톱으로 얼어 있는가. 결정타 예약이 없는 패턴의 거리 커브(월드 시계)가 이 동안 시계를 멈춘다 —
+    /// 안 멈추면 칼은 얼었는데 몸만 미끄러진다(§7-3, docs/PatternStudio A-3).
+    /// </summary>
+    public bool IsHitStopped => hitStopped;
 
     /// <summary>
     /// 지금 재생 중인 액션의 <b>임팩트 기준 시각</b>(초). 저작 배속 단위라 <c>Pattern Action Editor</c>의
@@ -414,6 +438,7 @@ public class CharacterActionPlayer : MonoBehaviour
     // 이번 판정 대상이 상호 공격인가(Attacker.Player인데 적도 같이 휘두른다 — Pattern.CountersOnFail).
     // 역할과 수명이 같아야 어긋나지 않으므로 같은 자리에서 캐시한다.
     private bool currentCountersOnFail;
+    private float keySlashImpactFloor = float.NaN;   // 마지막 노드 키 베기의 칼 닿는 시각(EarliestCutTime 바닥)
     private bool currentFinisher;         // 이번 판정 대상이 특별 처치로 예약됐다 — 첫 변칙타/놓친 노드에서 취소한다
 
     // 피격 예약 — 적 칼이 도착하는 시각(impactTime)에 재생한다.
@@ -602,6 +627,8 @@ public class CharacterActionPlayer : MonoBehaviour
                 // 이 호출이 실제로 실행되는 때는 <b>이미 도착해 서 있는 순간</b>뿐이다 — 그때 Sprint를 걸면
                 // 제자리에서 달린다. 콤보 사이의 달리기는 HandleDuelScheduled가 이동 속도에 맞춰 이미 걸어 두었고
                 // (Sprint/Quickshift), 그 소유권은 convergeUntil까지다. 도착 뒤 남는 구간은 서 있는 구간이다.
+                // 이 경로의 Idle은 Katana_Idle이다 — 내리기 시작하는 프레임(웨이트 1)에 되돌려 교체가 안 보인다.
+                SetBaseIdleOverride(false);
                 SwitchBaseStateUnlessConverging(idleStateHash);
                 ApplyBlendOut();
             }
@@ -609,6 +636,27 @@ public class CharacterActionPlayer : MonoBehaviour
             // 애써 건 수렴 모션이 화면에서 사라진다(아직 공격 클립은 시작 전이다).
             else if (Time.time < convergeUntil) ApplyBlendOut();
             else ApplyBlendIn();
+            return;
+        }
+
+        // 연계 X · 끝 포즈가 Idle_Anim — Release 없이 클립을 끝까지 재생하고 그 자리에서 Idle_Anim으로 선다(docs/IdleEndPose).
+        if (!releaseTriggered && EndsInIdlePose(playingClip))
+        {
+            if (!idleEndHandled)
+            {
+                // ⚠ 이미 출발했으면(보류 계획 없음 + 도착 전) 꼬리를 기다리지 않는다 — 웨이트 1이 대시를 가린다(QA BUG-3).
+                //   convergeUntil은 출발 전에 이미 세워지므로 그것만 보면 서 있는 대기도 이동으로 읽힌다.
+                bool moving = Time.time < convergeUntil && !pendingConvergePlan.HasValue;
+                if (!moving && Time.time < actionEndTime + playingTailLength)
+                {
+                    ApplyBlendIn();
+                    return;
+                }
+                idleEndHandled = true;
+                if (!moving) HandOverToIdleEndPose(); // 이동 중이면 수렴 모션이 base의 주인이다
+            }
+            SwitchBaseStateUnlessConverging(idleStateHash);
+            ApplyBlendOut();
             return;
         }
 
@@ -911,9 +959,104 @@ public class CharacterActionPlayer : MonoBehaviour
     private void SwitchBaseState(int stateHash, float fadeDuration)
     {
         if (runningLayerIndex < 0 || stateHash == currentBaseStateHash) return;
+        // Idle_Anim은 끝 포즈 경로 전용이다 — 다른 스테이트에서 Idle로 <b>돌아올 때</b> Katana_Idle로 되돌린다(docs/IdleEndPose).
+        // ⚠ 떠날 때 되돌리면 크로스페이드의 출발 포즈가 그 프레임에 바뀌어 튄다(QA BUG-4). 수렴 로코모션이
+        //   이 함수를 안 거치고 떠나도(QA BUG-2) 돌아오는 길은 여기를 지나므로 같이 덮인다.
+        if (stateHash == idleStateHash) SetBaseIdleOverride(false);
         animator.CrossFadeInFixedTime(stateHash, fadeDuration, runningLayerIndex, 0f);
         currentBaseStateHash = stateHash;
     }
+
+    // ─────────────────────────── 끝 포즈 Idle (docs/IdleEndPose) ───────────────────────────
+
+    /// <summary>클립의 마지막 프레임이 Idle_Anim 첫 프레임과 같은가. 판정은 에디터가 미리 해 둔 목록(<see cref="idleEndingClips"/>)이다.</summary>
+    private bool EndsInIdlePose(AnimationClip clip)
+    {
+        if (clip == null || endPoseIdleClip == null || baseIdleClip == null || idleEndingClips == null) return false;
+        // 지연 생성 — 플레이 중 리컴파일되면 비직렬화 필드만 비워진다(§10).
+        idleEndingSet ??= new HashSet<AnimationClip>(idleEndingClips);
+        return idleEndingSet.Contains(clip);
+    }
+
+    /// <summary>Idle 스테이트의 클립을 Idle_Anim(켜기) / Katana_Idle(끄기)로 바꾼다.</summary>
+    private void SetBaseIdleOverride(bool on)
+    {
+        if (on == baseIdleOverridden || overrideController == null || baseIdleClip == null || endPoseIdleClip == null) return;
+        overrideController[baseIdleClip] = on ? endPoseIdleClip : null;
+        baseIdleOverridden = on;
+    }
+
+    /// <summary>클립이 Idle_Anim 첫 프레임 포즈로 끝난 순간 — base를 Idle_Anim 0초부터 재생하고 Attack 레이어를 즉시 내린다(포즈가 같아 블렌드가 필요 없다).</summary>
+    private void HandOverToIdleEndPose()
+    {
+        if (runningLayerIndex < 0) return;
+        SetBaseIdleOverride(true);
+        animator.Play(idleStateHash, runningLayerIndex, 0f);
+        currentBaseStateHash = idleStateHash;
+
+        animator.SetLayerWeight(attackLayerIndex, 0f);
+        blendOutLatched = true;
+        blendOutFromWeight = 0f;
+    }
+
+#if UNITY_EDITOR
+    [ContextMenu("끝 포즈 Idle 클립 계산")]
+    private void BakeIdleEndingClips()
+    {
+        if (endPoseIdleClip == null)
+        {
+            Debug.LogError("[CharacterActionPlayer] endPoseIdleClip이 비어 있습니다.", this);
+            return;
+        }
+
+        var idleBindings = new List<UnityEditor.EditorCurveBinding>();
+        foreach (var b in UnityEditor.AnimationUtility.GetCurveBindings(endPoseIdleClip))
+            if (b.type == typeof(Animator) && !b.propertyName.StartsWith("Root") && !b.propertyName.StartsWith("Motion"))
+                idleBindings.Add(b);
+
+        float Sample(AnimationClip c, UnityEditor.EditorCurveBinding b, float t)
+        {
+            var curve = UnityEditor.AnimationUtility.GetEditorCurve(c, b);
+            return curve != null ? curve.Evaluate(t) : 0f;
+        }
+
+        var idlePose = new float[idleBindings.Count];
+        for (int i = 0; i < idlePose.Length; i++) idlePose[i] = Sample(endPoseIdleClip, idleBindings[i], 0f);
+
+        var found = new List<AnimationClip>();
+        string[] guids = UnityEditor.AssetDatabase.FindAssets("t:AnimationClip", new[] { "Assets" });
+        try
+        {
+            for (int g = 0; g < guids.Length; g++)
+            {
+                string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guids[g]);
+                UnityEditor.EditorUtility.DisplayProgressBar("끝 포즈 Idle 클립 계산", path, (float)g / guids.Length);
+                foreach (var asset in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    // 루프 클립은 끝나지 않는다(끝 프레임에서 첫 프레임으로 감긴다) — 대상이 아니다.
+                    if (asset is not AnimationClip clip || clip == endPoseIdleClip || !clip.humanMotion || clip.isLooping) continue;
+                    if (clip.name.StartsWith("__preview__") || path.Contains("/_Backup/")) continue;
+
+                    bool same = true;
+                    for (int i = 0; i < idlePose.Length && same; i++)
+                        same = Mathf.Abs(Sample(clip, idleBindings[i], clip.length) - idlePose[i]) <= endPoseTolerance;
+                    if (same && !found.Contains(clip)) found.Add(clip);
+                }
+            }
+        }
+        finally
+        {
+            UnityEditor.EditorUtility.ClearProgressBar();
+        }
+
+        UnityEditor.Undo.RecordObject(this, "끝 포즈 Idle 클립 계산");
+        idleEndingClips = found.ToArray();
+        idleEndingSet = null;
+        UnityEditor.EditorUtility.SetDirty(this);
+        Debug.Log($"[CharacterActionPlayer] 끝 포즈가 {endPoseIdleClip.name}인 클립 {found.Count}개: " +
+                  string.Join(", ", found.ConvertAll(c => c.name)), this);
+    }
+#endif
 
     /// <summary>
     /// 트림 끝에서 Release(마무리) 스테이트로 직접 넘어간다. <b>Release 진입 경로는 이 호출 하나뿐이다.</b>
@@ -928,6 +1071,7 @@ public class CharacterActionPlayer : MonoBehaviour
     private void TriggerRelease()
     {
         releaseTriggered = true;
+        SetBaseIdleOverride(false); // Release 뒤에 드러날 Idle은 Katana_Idle이다(웨이트 1에 가려진 동안 바꾼다).
 
         float length = releaseClip != null ? releaseClip.length : 0f;
         if (length <= 0f)
@@ -1079,6 +1223,10 @@ public class CharacterActionPlayer : MonoBehaviour
             bool chainClean = enemyDirector == null || enemyDirector.ChainAllMatched;
             if (!info.Finisher || !chainClean) return;
             currentFinisher = true;
+
+            // 콤보는 마지막 노드의 키 베기가 곧 결정타다 — 결정타 슬롯을 따로 예약하지 않는다(docs/PatternStudio D2).
+            // 예약이 없으므로 거리 커브는 임팩트 기준 월드 시계를 탄다(PlayerCombatMover.ResolveCurveTime).
+            if (info.Template.HasCombo) return;
         }
 
         var alignment = currentAttacker == EnemySpace.Attacker.Enemy
@@ -1156,6 +1304,10 @@ public class CharacterActionPlayer : MonoBehaviour
             if (!float.IsNaN(playingImpactAlignTime) && playingImpactAlignTime + stop > Time.time)
                 floor = playingImpactAlignTime + stop;
             if (hitStopped) floor = Mathf.Max(floor, hitStopReleaseTime);
+
+            // 마지막 노드의 키 베기 — 칼이 절단 순간(임팩트 앵커)에 닿기 전에는 다음 교전 출발이 못 끊는다(docs/PatternStudio A-5).
+            if (!float.IsNaN(keySlashImpactFloor) && keySlashImpactFloor + stop > Time.time)
+                floor = Mathf.Max(floor, keySlashImpactFloor + stop);
             return floor;
         }
     }
@@ -1621,6 +1773,10 @@ public class CharacterActionPlayer : MonoBehaviour
         PlaySlot(alignment.Clip, play.From, play.End - play.From, play.Speed, isSwing: true,
                  continuesSequence: false, crossFadeOverride: mashCrossFadeDuration);
 
+        // 마지막 노드 적중은 임팩트 앵커에 정렬돼 있다 — 그 칼이 닿기 전에 끊기지 않게 바닥으로 건다.
+        // 다른 입력이면 지운다(새 베기가 앞선 베기를 이미 끊었다).
+        keySlashImpactFloor = info.IsLastNode && info.Lands ? play.ImpactAt : float.NaN;
+
         keySlashTrailOn = true;
         SendTrailMessage("StartSwordTrail");
     }
@@ -1683,8 +1839,13 @@ public class CharacterActionPlayer : MonoBehaviour
         playingExtraSpans = null;
         extraCursor = 0;
 
+        // 트림 끝 뒤에는 배속 1로 클립 끝까지 흐른다 — 끝 포즈 경로가 그 끝을 기다린다(docs/IdleEndPose).
+        playingClip = clip;
+        playingTailLength = Mathf.Max(clip.length - (startOffset + dur), 0f);
+
         if (!continuesSequence)
         {
+            idleEndHandled = false;
             // 새 클립이 들어오면 진행 중이던 히트스톱은 의미를 잃는다(정지시킬 대상 자체가 바뀌었다).
             hitStopped = false;
 

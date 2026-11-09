@@ -54,7 +54,7 @@
 
 `WeaponTrailController`는 `Tiny.Trail`(별도 외부 에셋) 전용이라 HS 트레일 제어에는 못 쓴다. 대신 `CharacterActionPlayer`가 재생하는 클립 자체에 Animation Event를 심는다.
 
-`Tools/Pattern Action Editor`(`PatternActionEditorWindow.cs`)에 **Sword Trail Events** 섹션이 있다:
+`Pattern Studio › 3 동작`(`PatternActionEditorWindow.cs`)에 **Sword Trail Events** 섹션이 있다:
 - **Write StartSwordTrail(Start) / StopSwordTrail(End) to Clip** 버튼을 누르면, 창에서 잡은 **Start 마크 시각**에 `StartSwordTrail`, **End 마크 시각**에 `StopSwordTrail` AnimationEvent를 클립에 직접 기록한다.
 - 기존에 같은 이름으로 찍힌 이벤트는 먼저 지우고 새 마크 위치로 다시 찍는다 — 여러 번 눌러도 중복 안 쌓임.
 - 클립에 붙는 이벤트라 `CharacterActionPlayer`의 트림/배속 압축과 무관하게 항상 트림 구간의 Start/End에서 정확히 호출된다.

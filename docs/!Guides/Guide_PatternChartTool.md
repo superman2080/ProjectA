@@ -1,6 +1,9 @@
 # Guide_PatternChartTool.md — 채보 에디터(Pattern Chart Tool) 사용법
 
-이 문서는 `Tools/Pattern Chart Tool`의 실사용 가이드입니다. 설계 배경은 `Research_ChartGen.md`, 구현 계획은 `Plan_ChartGen.md`를 참고하세요.
+> **이 툴은 이제 `Tools/Pattern Studio` 창 안에 있다 — 6 채보 배치.** 창 사용법과 콤보 저작 순서는 `Guide_PatternStudio.md`. 아래 본문의 옛 창 이름은 그 단계를 가리킨다.
+
+
+이 문서는 `Pattern Studio › 6 채보 배치`의 실사용 가이드입니다. 설계 배경은 `Research_ChartGen.md`, 구현 계획은 `Plan_ChartGen.md`를 참고하세요.
 
 **툴은 창 상단 토글로 저작 방식이 갈립니다.** 두 방식은 같은 중간 표현과 같은 저장 경로를 쓰고, **그것을 채우는 방법**만 다릅니다.
 

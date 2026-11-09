@@ -11,7 +11,7 @@ using UnityEngine;
 /// <para><b>무기 본 커브가 없으면 먼저 굽는다</b>(<see cref="WeaponBoneBaker.Bake"/>) — 커브 없이는 칼이 바인드 포즈에
 /// 얼어붙어 궤적이 전부 정지로 읽힌다. 굽기 여부는 부르는 쪽이 확인 창으로 정한다(<see cref="ConfirmBake"/>).</para>
 ///
-/// <para>입구가 셋이다 — <c>Tools/Slash Path Tool</c>(폴더 일괄) · Key Slash Tool · Beat Clip Tool의 <c>자동 임팩트</c>.
+/// <para>입구가 셋이다 — <c>Pattern Studio › 1 클립 준비</c>(폴더 일괄) · Key Slash Tool · Beat Clip Tool의 <c>자동 임팩트</c>.
 /// 노브·리그·참조 클립은 여기 <see cref="EditorPrefs"/> 한 벌을 같이 쓴다.</para>
 /// </summary>
 public static class SlashPathAnalyzer
@@ -201,6 +201,54 @@ public static class SlashPathAnalyzer
         // 썸네일용 — 코어와 같은 중심(골반 + 중심 높이) 기준으로 맞춘다.
         for (int i = 0; i < n; i++) report.Path[i] -= new Vector3(0f, settings.CenterHeight, 0f);
         return report;
+    }
+
+    /// <summary>
+    /// 클립의 <paramref name="time"/>(클립 절대 초) 프레임에서 칼날 <paramref name="bladeT"/> 지점이 루트보다 얼마나 앞에 있는가(m, 루트 로컬 z).
+    /// 결투 간격의 대략값이다 — 결투 간격은 루트 사이 거리이고 적 루트는 몸 중심선이라 이 점이 적 몸을 지나가는 간격이 된다
+    /// (docs/DuelDistanceCurve/Plan_NodeDuelCurve C-5). 루트 모션은 끈다(제자리 클립이면 골반이 내딛는 포즈가 그대로 잡힌다).
+    /// 무기 본 커브가 없으면 굽지 않고 실패한다 — 굽기는 1 클립 준비에서 한다.
+    /// </summary>
+    public static bool TryMeasureReach(AnimationClip clip, float time, GameObject prefab, float bladeT, out float reach, out string error)
+    {
+        reach = 0f;
+        error = null;
+        if (clip == null) { error = "클립 없음"; return false; }
+        if (prefab == null) prefab = PlayerPrefab;
+        if (prefab == null) { error = "플레이어 프리팹 미지정"; return false; }
+        if (!WeaponBoneBaker.HasWeaponCurves(clip)) { error = "무기 본 커브 없음 — 1 클립 준비에서 굽기"; return false; }
+
+        GameObject instance = null;
+        try
+        {
+            instance = Object.Instantiate(prefab);
+            instance.hideFlags = HideFlags.HideAndDontSave;
+            instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+
+            var animator = instance.GetComponent<Animator>();
+            if (animator == null) { error = "프리팹 루트에 Animator 없음"; return false; }
+            animator.applyRootMotion = false;
+
+            Transform weapon = null;
+            foreach (var t in instance.GetComponentsInChildren<Transform>(true))
+                if (t.name == WeaponName) { weapon = t; break; }
+            if (weapon == null) { error = "add_weapon_r 본 없음"; return false; }
+
+            var blade = new BladePath(weapon);
+            if (!blade.IsValid) { error = "칼 렌더러 없음(add_weapon_r 아래)"; return false; }
+
+            using (var sampler = new WeaponBoneBaker.ClipSampler(instance, clip))
+            {
+                sampler.Sample(Mathf.Clamp(time, 0f, clip.length));
+                reach = instance.transform.InverseTransformPoint(blade.WorldPoint(bladeT)).z;
+            }
+            return true;
+        }
+        finally
+        {
+            if (AnimationMode.InAnimationMode()) AnimationMode.StopAnimationMode();
+            if (instance != null) Object.DestroyImmediate(instance);
+        }
     }
 
     /// <summary>칼끝 − 골반을 캐릭터 프레임으로 샘플링한다. 루트 모션은 끈다(인스턴스 트랜스폼이 프레임이다).</summary>

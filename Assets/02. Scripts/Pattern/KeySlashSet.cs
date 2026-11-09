@@ -21,7 +21,7 @@ namespace PatternSpace
         public class Variant
         {
             [Tooltip("플레이어 베기 클립. ImpactTime = 판정 임팩트(마지막 베기), extraImpactTimes = 그 앞의 칼질들.\n" +
-                     "beats = 이 베기가 끝나야 하는 박 수(0이면 1박). 저작은 Tools/Key Slash Tool.")]
+                     "beats = 이 베기가 끝나야 하는 박 수(0이면 1박). 저작은 Pattern Studio › 키 세트.")]
             public ClipAlignment clip = new ClipAlignment();
 
             [Tooltip("이 베기에 맞는 적의 동작(맞는 동작 · 이 베기로 처치되면 사망 동작). ImpactTime = 적이 맞는 프레임 —\n" +
@@ -29,11 +29,11 @@ namespace PatternSpace
             public ClipAlignment enemyClip = new ClipAlignment();
 
             [Tooltip("이 베기의 절단면들(적 루트 로컬, 임팩트마다 한 장). 비면 패턴의 BladePlane으로 폴백한다.\n" +
-                     "Tools/Key Slash Tool의 '적용 + 굽기'가 채운다.")]
+                     "Pattern Studio › 키 세트의 '적용 + 굽기'가 채운다.")]
             public SliceSpace.SlicePlane[] bladePlanes;
 
             [Tooltip("적 정의별 절단면(QA BUG-1). 면은 리그(골반 본)마다 달라서 정의마다 따로 유도한다 —\n" +
-                     "그 정의가 여기 없으면 위 bladePlanes(첫 정의 기준)로 폴백한다. Tools/Key Slash Tool이 채운다.")]
+                     "그 정의가 여기 없으면 위 bladePlanes(첫 정의 기준)로 폴백한다. Pattern Studio › 키 세트이 채운다.")]
             public List<DefinitionCut> definitionCuts = new List<DefinitionCut>();
 
             public bool HasBladePlanes => bladePlanes != null && bladePlanes.Length > 0;

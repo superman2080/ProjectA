@@ -29,6 +29,12 @@ namespace EnemySpace
         [Tooltip("칼이 만나는 지점. 플레이어의 자식이어야 한다 — 이게 곧 결투 지점이다.")]
         [SerializeField] private Transform duelAnchor;
 
+        [Tooltip("거리 커브가 없는 패턴의 기본 간격(m). 패턴의 duelDistanceOffset이 여기에 더해진다(docs/PatternStudio A-0).")]
+        [SerializeField, Min(0.1f)] private float defaultDuelGap = 1.5f;
+
+        /// <summary>커브가 없는 패턴의 기본 간격(m). 툴 프리뷰도 이 값을 읽는다 — 게임과 프리뷰가 같은 값을 쓴다.</summary>
+        public float DefaultDuelGap => defaultDuelGap;
+
         [Tooltip("시야 기준 카메라. 스폰을 화면 밖에 배치하는 데 쓴다(절두체 판정). 비우면 Camera.main.")]
         [SerializeField] private Camera viewCamera;
 
@@ -330,10 +336,14 @@ namespace EnemySpace
             /// <summary>이번 패턴의 템플릿. 거리 커브를 들고 있는 주체다(널일 수 있다 — 디버그 경로).</summary>
             public readonly Pattern Template;
 
+            /// <summary>노드 끝 시각들(임팩트 기준 상대초, 마지막 = 0). 노드별 거리 커브가 이것으로 자기 구간을 찾는다(docs/DuelDistanceCurve/Plan_NodeDuelCurve).</summary>
+            public readonly float[] NodeEndRel;
+
             public DuelPlan(Vector3 player, Vector3 enemy, float arriveTime, float playerArriveTime,
                             float playerDepartTime, float playerLatestDepartTime, Vector3 axis, float impactTime,
-                            Pattern template)
+                            Pattern template, float[] nodeEndRel)
             {
+                NodeEndRel = nodeEndRel;
                 PlayerPosition = player;
                 EnemyPosition = enemy;
                 ArriveTime = arriveTime;
@@ -432,6 +442,9 @@ namespace EnemySpace
             /// </summary>
             public float firstNodeTime;
 
+            /// <summary>노드 끝 시각들(임팩트 기준, 마지막 = 0) — 노드 입력 시각끼리의 차이. 노드별 거리 커브가 읽는다.</summary>
+            public float[] nodeEndRel;
+
             /// <summary>
             /// 포커스 링 묶음이 둘러쌀 적(docs/KeySlashCombat D12). 큐 시점에 예측하고 배정 시점에 실제 상대로 바꾼다 —
             /// 링은 판정 대상이 되기 0.5초 전에 뜨는데 상대는 앞 패턴이 끝나야 정해지기 때문이다.
@@ -452,6 +465,12 @@ namespace EnemySpace
 
             /// <summary>배정 시점에 특별 처치(플레이어 단독 연출)로 잡혔다 — 적은 견제·합 없이 가드로 선다.</summary>
             public bool finisherSolo;
+
+            /// <summary>
+            /// 특별 처치인데 패턴이 콤보다 — 콤보의 마지막 노드가 곧 결정타라 적은 노드마다 맞고(교전 적 전원)
+            /// 그 변주의 사망 클립·절단면으로 갈라진다(docs/PatternStudio D2). 견제를 끄는 것은 특별 처치 그대로다.
+            /// </summary>
+            public bool SoloFinisherClip => finisherSolo && (template == null || !template.HasCombo);
         }
 
         private sealed class Debris
@@ -530,6 +549,9 @@ namespace EnemySpace
 
         /// <summary>정타 한 타의 대미지. 사슬 HP(<c>ChartPlayer</c>)와 잔여 노트 수가 이 값으로 환산된다 — 복제하지 않는다.</summary>
         public int MatchDamage => Mathf.Max(matchDamage, 1);
+
+        /// <summary>키 베기 클립 세트 — 노드 칼 닿는 순간 이펙트(<c>PatternEffectDirector</c>)가 같은 변주를 고르려고 읽는다(docs/NodeImpactEffect D5).</summary>
+        public KeySlashSet KeySlashSet => keySlashSet;
 
         // 지금 사슬이 처음부터 정타만 쳤는가(docs/KeySlashCombat Step 4). 사슬 첫머리 배정에서 true로,
         // 변칙타·놓친 노드(OnJudgeTargetFirstMiss)에서 false로. 패턴 단위 AllCorrect로는 사슬 앞 엔트리의 흠을 못 본다.
@@ -770,7 +792,7 @@ namespace EnemySpace
         /// 플레이어 위치. 배치·표적 선택·결투 배치가 "플레이어에게서 얼마나 먼가"를 재는 데 쓴다.
         ///
         /// <para><b>⚠ 앵커가 아니라 앵커의 부모(플레이어 루트)다.</b> 앵커의 역할은
-        /// <see cref="DuelBaseDistance"/>가 읽는 <b>기준 간격을 정하는 것</b>이지 플레이어의 자리가 아니다.
+        /// 예전에 <b>기준 간격을 정하는 것</b>(지금 기준 간격은 <see cref="DefaultDuelGap"/>)이지 플레이어의 자리가 아니다.
         /// 앵커를 위치로 쓰면 그 자리가 <b>플레이어보다 기준 간격만큼 앞</b>(적 쪽)이라,
         /// <b>현재 간격이 그 값보다 좁아지는 순간 <c>BuildDuelPlan</c>의 <c>toEnemy</c>가 부호를 뒤집어</b>
         /// 목표 자리가 적 <b>반대편</b>에 잡힌다 — 물러나야 할 때 적을 관통해 건너가는 그림이 된다.</para>
@@ -1440,12 +1462,12 @@ namespace EnemySpace
 
         private void AssignStandby(Reservation r, DuelPlan plan, float window)
         {
-            standbyEnd = plan.EnemyPosition - plan.Axis * DuelDistanceOf(r.template, CurveEndTime);
+            standbyEnd = plan.EnemyPosition - plan.Axis * DuelDistanceOf(r.template, CurveEndTime, r.nodeEndRel);
             standbyEnd.y = Center.y;
             standbyLaneA = plan.PlayerPosition;
             standbyLaneB = plan.EnemyPosition;
 
-            float gap = DuelBaseDistance();
+            float gap = defaultDuelGap;
             float lo = standbyDistance;
             float hi = Mathf.Max(standbyMaxDistance, lo);
             standbyRange = Mathf.Clamp(cruiseSpeed * Mathf.Max(window, 0f) + gap, lo, hi);
@@ -1734,29 +1756,15 @@ namespace EnemySpace
         }
 
         /// <summary>
-        /// 이번 패턴에서 둘이 유지할 간격(m). <b>앵커가 기준 거리의 단일 출처다</b> —
-        /// 앵커는 플레이어 자식이므로 플레이어까지의 평면 거리가 곧 기본 간격이고, 패턴이 리치만큼 보정한다.
-        /// 툴(<c>짝 에디터</c>·<c>슬라이서</c>)의 `기준 결투 거리`에 같은 값을 넣어야 그림이 일치한다.
+        /// 이번 패턴에서 둘이 유지할 간격(m). 커브가 있으면 커브 값(절대 m), 없으면 <see cref="defaultDuelGap"/> + 패턴 보정.
+        /// 툴은 <see cref="DefaultDuelGap"/>을 읽어 같은 값으로 프리뷰한다.
         /// </summary>
-        private float DuelDistanceOf(Pattern template, float relTime)
+        private float DuelDistanceOf(Pattern template, float relTime, float[] nodeEndRel)
         {
-            float baseDistance = DuelBaseDistance();
+            // 커브가 없을 때의 기준은 고정 기본 간격이다(docs/PatternStudio A-0) — 커브 값은 절대 m라 기준을 안 쓴다.
+            float baseDistance = defaultDuelGap;
 
-            return template != null ? template.DuelGapAt(relTime, baseDistance) : baseDistance;
-        }
-
-        /// <summary>
-        /// 앵커가 정하는 기준 간격(m). <b>기준 거리의 단일 출처</b>이며 툴(<c>짝 에디터</c>)이
-        /// 씬에서 같은 식으로 읽어 간다 — 두 곳이 다르면 프리뷰와 게임이 어긋난다.
-        /// </summary>
-        public float DuelBaseDistance()
-        {
-            // 앵커가 없으면 툴 기본값과 같은 1m로 본다.
-            float baseDistance = duelAnchor != null && duelAnchor.parent != null
-                ? Vector3.ProjectOnPlane(duelAnchor.position - duelAnchor.parent.position, Vector3.up).magnitude
-                : 1f;
-
-            return baseDistance < 0.1f ? 1f : baseDistance;
+            return template != null ? template.DuelGapAt(relTime, baseDistance, nodeEndRel) : baseDistance;
         }
 
         /// <summary>
@@ -1771,7 +1779,7 @@ namespace EnemySpace
         /// <c>EnemyView.EarliestArrival</c>이 막는다(빨리 가서 서고 플레이어를 바라본다).</para>
         /// </summary>
         private DuelPlan BuildDuelPlan(EnemyView opponent, Pattern template, float arriveTime, float playerArriveTime,
-                                       float departTime, float impactTime, float firstNodeTime)
+                                       float departTime, float impactTime, float firstNodeTime, float[] nodeEndRel)
         {
             Vector3 player = PlayerPosition;
 
@@ -1779,10 +1787,10 @@ namespace EnemySpace
             // 그 시각까지 도착해야 이음매가 연속이다. 도착 시각(= 클립 시작/임팩트)으로 재면
             // 접근이 끝난 자리와 커브 첫 키가 달라 커브가 열리는 순간 그 차이만큼 순간이동한다.
             float baseRelTime = template != null && template.HasDuelDistanceCurve
-                ? template.DuelCurveStartTime
+                ? template.DuelCurveStartTime(nodeEndRel)
                 : arriveTime - impactTime;
 
-            float distance = DuelDistanceOf(template, baseRelTime);
+            float distance = DuelDistanceOf(template, baseRelTime, nodeEndRel);
 
             // 커브가 열리기 전에 도착을 끝낸다. 앞당기는 것은 언제나 안전하다(EarliestArrival과 같은 규율).
             // ⚠ 커브 키가 실제로 오는 시각은 impact + rel이 아니다 — 정지 예산 F만큼 이르다(결정타 이전 시계의 정의).
@@ -1804,7 +1812,7 @@ namespace EnemySpace
                 float idleArrive = ResolvePlayerArrival(playerArriveTime, 0f, departTime);
                 return new DuelPlan(player, player + Vector3.forward * distance, arriveTime,
                                     idleArrive, departTime, LatestDepart(idleArrive),
-                                    Vector3.forward, impactTime, template);
+                                    Vector3.forward, impactTime, template, nodeEndRel);
             }
 
             // '지금 위치'가 아니라 '갈 곳'으로 잡는다 — 배정 순간 적이 이동 중이면(후퇴 등)
@@ -1819,7 +1827,7 @@ namespace EnemySpace
 
             Vector3 meet = player + toEnemy * playerShare;
             Vector3 playerTarget = meet - dir * (distance * playerShare);
-            // ⚠ 플레이어의 '지금' Y를 쓰면 안 된다 - duelHeightCurve가 띄운 높이가 계획에 실린다.
+            // ⚠ 플레이어의 '지금' Y를 쓰면 안 된다 - 노드 높이 커브가 띄운 높이가 계획에 실린다.
             // 그 계획은 교전 자리(EngageSlots.Resolve는 원점 Y를 보존한다)와 기습 자리(DodgeDirector.PlaceAround)로
             // 그대로 흘러가 적들이 같이 떠오른다. 무대 원 안은 평면이라(CLAUDE.md 13) 지면은 Center.y 하나다.
             // 플레이어 본인은 이 값을 안 읽는다 - PlayerCombatMover가 자기 Y로 덮는다(이동은 평면에서만).
@@ -1832,7 +1840,7 @@ namespace EnemySpace
             float arrive = ResolvePlayerArrival(playerArriveTime, travel, departTime);
             return new DuelPlan(playerTarget, playerTarget + dir * distance, arriveTime,
                                 arrive, departTime, LatestDepart(arrive),
-                                dir, impactTime, template);
+                                dir, impactTime, template, nodeEndRel);
         }
 
         /// <summary>
@@ -1949,6 +1957,7 @@ namespace EnemySpace
                 impactTime = impactTime,
                 startTime = info.StartTime,
                 firstNodeTime = info.FirstNodeTime,
+                nodeEndRel = DuelGap.NodeEndRelOf(info.NodeTimes),
 
                 // 적이 공격자일 때만 적 클립을 재생한다. 플레이어가 공격자면 적은 무방비로 서 있는다.
                 attack = info.Template != null && info.Template.Attacker == Attacker.Enemy
@@ -2004,6 +2013,17 @@ namespace EnemySpace
             if (r.template != null && (r.template.IsMash || r.template.HasExchange))
                 arriveTime = Mathf.Min(arriveTime, r.firstNodeTime);
 
+            // 키 베기 공격 패턴(결정타 예약 없음)도 첫 노드부터 칼이 나간다 — 달리면서 베지 않게 그 전에 선다(docs/PatternStudio D3).
+            // 결정타가 예약되는 패턴(특별 처치)은 아래 finalStart가 마감을 정하므로 여기서 묻지 않는다.
+            // ⚠ "결정타가 예약되는가"는 finisherSolo와 같은 식이어야 한다(특별 처치 && 사슬 전체 정타) — finisher만 보면
+            //   변칙타로 깨진 특별 처치 사슬이 예약 없이도 이 마감을 못 받는다(QA BUG-2). finisherSolo는 아래에서 정해지고
+            //   사슬 첫머리면 정타 추적이 새로 열리므로 그 경우를 같이 본다.
+            bool chainHead = r.cue != null && !r.cue.isResidual && r.cue.chainHealth > 0;
+            bool finisherReserved = r.cue != null && r.cue.finisher && (chainAllMatched || chainHead)
+                                    && r.template != null && !r.template.HasCombo;
+            if (r.template != null && AttackerOf(r.template) == Attacker.Player && !r.template.IsMash && !finisherReserved)
+                arriveTime = Mathf.Min(arriveTime, r.firstNodeTime);
+
             // ⚠ 마감을 적 클립만으로 잡으면 안 된다 — Attacker.Player 패턴에는 r.attack이 없어 마감이
             // 임팩트 그 자체가 되고, 플레이어 베기는 임팩트보다 와인드업만큼 먼저 시작하므로
             // <b>자기 클립이 도는 내내 미끄러진다</b>(= 애니메이션 재생 도중 다음 적에게 접근).
@@ -2056,7 +2076,7 @@ namespace EnemySpace
 
             var plan = BuildDuelPlan(opponent, r.template, arriveTime,
                                      ResolvePlayerArriveTime(arriveTime, departTime, reapproach),
-                                     departTime, r.impactTime, r.firstNodeTime);
+                                     departTime, r.impactTime, r.firstNodeTime, r.nodeEndRel);
             lastPlan = plan;
             OnDuelScheduled?.Invoke(plan);
 
@@ -2167,7 +2187,10 @@ namespace EnemySpace
                 engagedOpponents.Add(extra);
             }
 
-            float gap = Vector3.ProjectOnPlane(plan.EnemyPosition - plan.PlayerPosition, Vector3.up).magnitude;
+            // 원점은 '임팩트 순간의 플레이어 자리'다 — 배치 오프셋의 정의(EngageSlots)이자 에디터 패드의 원점이다.
+            // plan.PlayerPosition은 커브 첫 키의 자리라, 첫 키 간격 ≠ 임팩트 간격이면 적들이 그 차이만큼 밀려 선다(docs/PatternStudio A-7).
+            float gap = DuelDistanceOf(r.template, 0f, r.nodeEndRel);
+            Vector3 origin = plan.EnemyPosition - Vector3.ProjectOnPlane(plan.Axis, Vector3.up).normalized * gap;
             var offsets = r.template != null ? r.template.EngageOffsets : null;
 
             for (int i = 0; i < engagedOpponents.Count; i++)
@@ -2175,7 +2198,7 @@ namespace EnemySpace
                 var view = engagedOpponents[i];
                 if (view == null) continue;
 
-                Vector3 slot = EngageSlots.Resolve(offsets, i, plan.PlayerPosition, plan.Axis, gap);
+                Vector3 slot = EngageSlots.Resolve(offsets, i, origin, plan.Axis, gap);
                 AssignEngageClip(view, r, plan, slot);
             }
         }
@@ -2352,7 +2375,7 @@ namespace EnemySpace
             if (currentOpponent == null || keySlashSet == null || info.Template == null) return;
             if (info.Kind == KeySlashKind.Mash || info.Template.IsMash) return;
             if (AttackerOf(info.Template) != Attacker.Player) return;   // 방어 — 적이 휘두르는 중이다
-            if (head.finisherSolo && chainAllMatched) return;            // 특별 처치 — 적은 가드로 선다
+            if (head.SoloFinisherClip && chainAllMatched) return;        // 특별 처치(결정타 단독) — 적은 가드로 선다
 
             var variant = head.lastVariant;
             var hitClip = keySlashSet.HitClipOf(variant);
@@ -2379,7 +2402,7 @@ namespace EnemySpace
         /// <summary>마지막 노드를 친 키 베기의 변주(적 클립이 있을 때만). 특별 처치면 null — 그쪽은 패턴 클립 그대로다.</summary>
         private KeySlashSet.Variant LastNodeVariant(Reservation r)
         {
-            if (keySlashSet == null || r.finisherSolo || !r.lastNodeLanded || r.lastVariant == null) return null;
+            if (keySlashSet == null || r.SoloFinisherClip || !r.lastNodeLanded || r.lastVariant == null) return null;
 
             var variant = r.lastVariant;
             return variant.HasEnemyClip ? variant : null;
@@ -2388,7 +2411,7 @@ namespace EnemySpace
         /// <summary>마지막 노드를 친 키 베기에서 적이 맞는 동작 — 변주에 적 클립이 없으면 세트의 기본 클립. 특별 처치면 null.</summary>
         private ClipAlignment LastNodeHitClip(Reservation r)
         {
-            if (keySlashSet == null || r.finisherSolo || !r.lastNodeLanded || r.lastVariant == null) return null;
+            if (keySlashSet == null || r.SoloFinisherClip || !r.lastNodeLanded || r.lastVariant == null) return null;
             return keySlashSet.HitClipOf(r.lastVariant);
         }
 
@@ -2427,7 +2450,7 @@ namespace EnemySpace
             if (head == null || head.template != info.Template) return;
 
             // 특별 처치 중이면 적은 합을 받지 않는다 — 플레이어 혼자 연출한다. 정타가 깨지면 예전처럼 받는다.
-            if (head.finisherSolo && chainAllMatched) return;
+            if (head.SoloFinisherClip && chainAllMatched) return;
 
             // 그 노드에 키 반응(맞는 동작)이 이미 나갔다 — 반응이 이긴다(docs/KeySlashTool D18).
             if (info.NodePosition == head.keyReactionNode) return;
@@ -2582,7 +2605,7 @@ namespace EnemySpace
                     //
                     // ⚠ 성패를 안 본다. 사슬(killOnSuccess = false)의 성공도 상대가 살아남아 증상이 같다.
                     //    처치 분기에는 안 넣는다 - 상대가 바뀌면 BuildDuelPlan이 이미 previousAxis를 비운다.
-                    if (opponent == duelAxisOwner && r.template != null && r.template.DuelCurveEndsBehind)
+                    if (opponent == duelAxisOwner && r.template != null && r.template.DuelCurveEndsBehind(r.nodeEndRel))
                         duelAxis = -duelAxis;
                 }
             }
@@ -2684,7 +2707,7 @@ namespace EnemySpace
             var definition = r.opponent.Definition;
 
             // 마지막 키 베기가 마무리였으면 그 변주의 평면으로 고른다. 특별 처치는 결정타(패턴의 평면) 그대로다.
-            var keyVariant = !r.finisherSolo ? r.lastVariant : null;
+            var keyVariant = !r.SoloFinisherClip ? r.lastVariant : null;
             var keyPlanes = keyVariant?.PlanesFor(definition);
             var set = keyPlanes != null
                 ? MatchDeathSet(definition, keyPlanes)

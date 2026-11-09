@@ -19,20 +19,27 @@ using UnityEngine;
 /// 저장 경로에 변환이 없다 — 조용히 어긋날 코드가 존재하지 않는다. 산술은 전부
 /// <see cref="DuetTimeline"/>(테스트됨)에 있다.</para>
 /// </summary>
-public class PatternActionEditorWindow : EditorWindow
+public class PatternActionEditorWindow : StudioPanel
 {
     private const float PreviewHeight = 340f;
     private const string WeaponBoneName = "add_weapon_r";
 
-    [MenuItem("Tools/Pattern Action Editor")]
-    private static void Open() => GetWindow<PatternActionEditorWindow>("Pattern Action Editor");
+    /// <summary>패턴을 지정해 연다(Pattern Studio › 3 동작). 채보 단계에서 넘어올 때 쓴다.</summary>
+    public static void Open(Pattern pattern) => PatternStudioWindow.Show(PatternStudioWindow.Page.Action, pattern);
 
-    /// <summary>패턴을 지정해 연다. 굽기 툴(<c>Pattern Chart Tool</c>)이 프리뷰에서 넘어올 때 쓴다.</summary>
-    public static void Open(Pattern pattern)
+    public override Pattern ContextPattern => targetPattern;
+
+    public override float ScrubTime { get => t; set => t = value; }
+
+    /// <summary>창이 고른 패턴으로 갈아탄다 — 이 패널의 패턴 선택기와 같은 경로(저장 안 된 변경 확인 포함).</summary>
+    public override void ApplyContextPattern(Pattern pattern)
     {
-        var window = GetWindow<PatternActionEditorWindow>("Pattern Action Editor");
-        window.targetPattern = pattern;
-        window.LoadFromPattern();
+        if (pattern == targetPattern || !ConfirmBeforeReload()) return;
+
+        targetPattern = pattern;
+        playerSlotKind = PlayerSlotKind.Anchor;
+        playerSlotIndex = 0;
+        LoadFromPattern();
     }
 
     /// <summary>배우 하나의 저작 상태. <b>전부 클립 절대시간</b>이라 저장 시 변환이 없다.</summary>
@@ -63,6 +70,18 @@ public class PatternActionEditorWindow : EditorWindow
 
         /// <summary>합 원소일 때 몇 번째 노드인가. 타임라인 자리(<see cref="tOffset"/>)를 정한다.</summary>
         public int exchangeNode;
+
+        /// <summary>
+        /// 콤보 변주(<c>comboVariants[i]</c>)의 클립인가(docs/PatternStudio C-1). 자리·배속은 런타임 <c>KeySlashPlayback</c>이 정한다.
+        /// Impact를 안 찍으면 트림 <b>시작</b>이 임팩트다(키 베기의 폴백 — 합·결정타의 '트림 끝'과 반대).
+        /// </summary>
+        public bool isCombo;
+
+        /// <summary>콤보일 때 몇 번째 노드인가.</summary>
+        public int comboNode;
+
+        /// <summary>콤보 클립이 실제로 재생을 시작하는 t(입력 순간, 적은 그 지연만큼 뒤). 그 전에는 이 배우가 화면을 맡지 않는다.</summary>
+        public float activeFrom;
 
         /// <summary>
         /// 이 클립의 앵커(<see cref="clipImpact"/>)가 놓이는 t. 정렬 클립은 0이고, 합 원소는
@@ -117,7 +136,7 @@ public class PatternActionEditorWindow : EditorWindow
 
     // 입력
     private Pattern targetPattern;
-    private float duelBaseDistance = 1f;
+    private float duelBaseDistance = 1.5f;   // 씬에 EnemyDirector가 없을 때 — 런타임 기본 간격(defaultDuelGap)과 같은 값
     private float duelDistanceOffset;
     private bool lockRootPosition = true;
 
@@ -164,7 +183,10 @@ public class PatternActionEditorWindow : EditorWindow
         Exchange,
 
         /// <summary>연타 타격 클립. <b>정렬 대상이 아니지만 ImpactTime은 의미가 있다</b> — 재생 시작점이다.</summary>
-        MashHit
+        MashHit,
+
+        /// <summary>콤보 노드 i의 변주(플레이어 클립 + 적 맞는 동작). 정타일 때 키 베기 대신 나간다(docs/ComboPattern).</summary>
+        Combo
     }
 
     private PlayerSlotKind playerSlotKind = PlayerSlotKind.Anchor;
@@ -173,9 +195,17 @@ public class PatternActionEditorWindow : EditorWindow
     private int playerSlotIndex;
 
     /// <summary>합 칸 수 = 노드 수 − 1(마지막 노드는 결정타). 연타는 0.</summary>
-    private int ExchangeCount => targetPattern != null && !targetPattern.IsMash
+    private int ExchangeCount => targetPattern != null && !targetPattern.IsMash && !targetPattern.HasCombo
         ? Mathf.Max(targetPattern.AllData.Count - 1, 0)
         : 0;
+
+    /// <summary>
+    /// 콤보 노드 칸 수 = 노드 수. 콤보 패턴은 합을 쓰지 않는다 — 플레이어 쪽 합은 키 베기가 대신하고(§6-1),
+    /// 적 쪽은 노드마다 맞는 동작이 이긴다. 그래서 콤보면 <see cref="ExchangeCount"/>가 0이다.
+    /// </summary>
+    private int ComboCount => IsComboTarget ? targetPattern.AllData.Count : 0;
+
+    private bool IsComboTarget => targetPattern != null && targetPattern.HasCombo && !targetPattern.IsMash;
 
     // 합 미리보기 — 곡을 모르는 창이라 BPM과 노드 간격을 손으로 넣는다(저장하지 않는다).
     private float previewBpm = 120f;
@@ -248,14 +278,17 @@ public class PatternActionEditorWindow : EditorWindow
 
     private float bladeGap = float.NaN;
 
-    /// <summary>패턴이 커브를 저작하는 중인지. 창의 커브가 진실의 원천이다(에셋 저장 전 상태를 프리뷰에 반영).</summary>
-    private AnimationCurve duelDistanceCurve = new AnimationCurve();
+    /// <summary>
+    /// 노드별 거리·높이 커브(원소 i = 노드 i, 키 시간 = 그 노드가 끝나는 시각 기준).
+    /// 창의 것이 진실의 원천이다(에셋 저장 전 상태를 프리뷰에 반영).
+    /// </summary>
+    private readonly List<NodeDuelCurve> nodeCurves = new List<NodeDuelCurve>();
 
     /// <summary>기준 거리를 씬 앵커에서 읽었는가. 못 읽으면 수동 입력이 그대로 산다.</summary>
     private bool duelBaseFromScene;
 
-    /// <summary>높이 커브(창의 것이 진실의 원천 — 저장 전 상태를 프리뷰에 반영한다).</summary>
-    private AnimationCurve duelHeightCurve = new AnimationCurve();
+    /// <summary>노드별 거리 목록을 펼쳤는가.</summary>
+    private bool nodeCurvesFoldout = true;
 
     /// <summary>
     /// 이 패턴이 상대하는 적들의 자리(임팩트 시점 플레이어 기준 결투 축 로컬 평면, m).
@@ -275,9 +308,26 @@ public class PatternActionEditorWindow : EditorWindow
     /// <summary>배치 패드에서 지금 끌고 있는 점. -1이면 없음.</summary>
     private int padDragIndex = -1;
 
-    private bool HasCurve => duelDistanceCurve != null && duelDistanceCurve.length > 0;
+    private bool HasCurve => DuelGap.HasDistance(nodeCurves);
 
-    private bool HasHeightCurve => duelHeightCurve != null && duelHeightCurve.length > 0;
+    private bool HasHeightCurve => DuelGap.HasHeight(nodeCurves);
+
+    /// <summary>노드 끝 시각들(임팩트 기준) — 미리보기 BPM × 노드 간격 근사. 런타임은 채보의 실제 입력 시각으로 같은 값을 만든다.</summary>
+    private float[] NodeEndRel()
+    {
+        int count = targetPattern != null ? Mathf.Max(targetPattern.AllData.Count, 1) : 1;
+        return DuelGap.EvenNodeEndRel(count, Mathf.Max(nodeGapBeats, 0f) * BeatClip.BeatSeconds(previewBpm));
+    }
+
+    /// <summary>노드 i의 커브 칸(없으면 만든다 — 노드 수만큼 맞춘다).</summary>
+    private NodeDuelCurve NodeCurve(int node)
+    {
+        while (nodeCurves.Count <= node) nodeCurves.Add(new NodeDuelCurve());
+        var c = nodeCurves[node] ??= new NodeDuelCurve();
+        c.distance ??= new AnimationCurve();
+        c.height ??= new AnimationCurve();
+        return c;
+    }
 
     /// <summary>이 패턴이 동시에 상대하는 적 수. <b>배치 리스트의 길이가 곧 인원이다.</b></summary>
     private int EngagedCount => EngageSlots.CountOf(engageOffsets);
@@ -286,7 +336,7 @@ public class PatternActionEditorWindow : EditorWindow
     /// <paramref name="time"/>에서의 플레이어 높이(m, 지면 기준). <b>런타임 <see cref="DuelGap.HeightAt"/>과 같은 식</b>이며
     /// 커브만 창의 것을 쓴다 — 저장 전에도 프리뷰가 편집 중인 값을 보여 줘야 한다.
     /// </summary>
-    private float HeightAt(float time) => DuelGap.HeightAt(duelHeightCurve, time);
+    private float HeightAt(float time) => DuelGap.HeightAt(nodeCurves, NodeEndRel(), time);
 
     /// <summary>임팩트 시점(t = 0)의 간격. 적 배치와 카메라 폴백이 이 값을 쓴다.</summary>
     private float DuelDistance => GapAt(0f);
@@ -296,9 +346,7 @@ public class PatternActionEditorWindow : EditorWindow
     /// <b>런타임 <see cref="Pattern.DuelGapAt"/>과 같은 식</b>이며, 커브만 창의 것을 쓴다 —
     /// 저장 전에도 프리뷰가 지금 편집 중인 값을 보여 줘야 하기 때문이다.
     /// </summary>
-    private float GapAt(float time) => HasCurve
-        ? duelDistanceCurve.Evaluate(time)
-        : Mathf.Max(duelBaseDistance + duelDistanceOffset, 0.1f);
+    private float GapAt(float time) => DuelGap.At(nodeCurves, NodeEndRel(), time, duelBaseDistance, duelDistanceOffset);
 
     private void OnEnable()
     {
@@ -308,6 +356,9 @@ public class PatternActionEditorWindow : EditorWindow
         // 기본 프리뷰 배우 — 비어 있을 때만 채운다(인스펙터에서 바꾼 값은 그대로 둔다).
         if (player.prefab == null) player.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(DefaultPlayerPrefabPath);
         if (enemy.prefab == null) enemy.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(DefaultEnemyPrefabPath);
+
+        // 패널은 리컴파일을 넘어 살아남는다(Pattern Studio) — 직렬화 안 되는 편집 상태(배우·타임라인 뷰)를 패턴에서 다시 읽는다.
+        if (targetPattern != null) EditorApplication.delayCall += () => { if (this != null && targetPattern != null) LoadFromPattern(); };
     }
 
     private const string DefaultPlayerPrefabPath = "Assets/03. Prefabs/Char_School_Katana_FullBody-Magica cloth2.prefab";
@@ -379,6 +430,12 @@ public class PatternActionEditorWindow : EditorWindow
     /// </summary>
     private void DrawPlayerSlotSelector()
     {
+        if (IsComboTarget)
+        {
+            DrawComboSlotSelector();
+            return;
+        }
+
         int leadIn = ExchangeCount;
         int mash = IsMashTarget ? MashClipCount : 0;
 
@@ -412,6 +469,232 @@ public class PatternActionEditorWindow : EditorWindow
 
         if (IsMashTarget) DrawMashClipTools(mash);
         else DrawExchangeTools();
+    }
+
+    /// <summary>적 보조 슬롯(견제·상호 공격·피격·패링·합) 선택과 설명.</summary>
+    private void DrawEnemyAuxSlot()
+    {
+        bool enemyIsAttacker = targetPattern.Attacker == EnemySpace.Attacker.Enemy;
+
+        EditorGUI.BeginChangeCheck();
+        enemyAuxSlot = (EnemyAuxSlot)EditorGUILayout.EnumPopup(
+            new GUIContent("적 보조 슬롯", "적 한 명의 다른 시각 구간이라 배우를 늘리지 않고 슬롯만 바꾼다.\n" +
+                                      "Feint = 표적이 된 순간~임팩트 / Attack = 상호 공격(같은 구간, 닿는다) / " +
+                                      "Hit = 맞았는데 안 죽음(사슬 중간) / Parry = 막아냄 / Exchange = 노드 i의 적 합."),
+            enemyAuxSlot);
+        if (EditorGUI.EndChangeCheck()) LoadFromPattern();
+
+        if (enemyAuxSlot == EnemyAuxSlot.Exchange)
+        {
+            int count = ExchangeCount;
+            var names = Enumerable.Range(0, count).Select(i => $"적 합 [노드 {i}]").ToArray();
+
+            if (count == 0)
+            {
+                EditorGUILayout.HelpBox("이 패턴은 합을 쓸 수 없습니다(연타이거나 노드가 하나뿐).", MessageType.Info);
+            }
+            else
+            {
+                EditorGUI.BeginChangeCheck();
+                int picked = EditorGUILayout.Popup("적 합 노드", Mathf.Clamp(enemyExchangeIndex, 0, count - 1), names);
+                if (EditorGUI.EndChangeCheck() && picked != enemyExchangeIndex && ConfirmBeforeReload())
+                {
+                    enemyExchangeIndex = picked;
+                    if (playerSlotKind == PlayerSlotKind.Exchange) playerSlotIndex = picked; // 짝은 같은 노드끼리 편집한다
+                    LoadFromPattern();
+                }
+
+                EditorGUILayout.HelpBox(
+                    targetPattern.Attacker == EnemySpace.Attacker.Enemy
+                        ? "방어 패턴 — 적이 노드마다 칩니다(속성: 공격). 적의 결정타(enemyAttack)가 시작하면 그 뒤 합은 버려집니다."
+                        : "공격 패턴 — 적이 노드마다 플레이어의 칼을 받습니다(속성: 수비). 플레이어 합과 같은 노드 자리에 그려집니다.",
+                    MessageType.Info);
+            }
+        }
+
+        if (enemyAuxSlot == EnemyAuxSlot.Hit || enemyAuxSlot == EnemyAuxSlot.Parry)
+        {
+            EditorGUILayout.HelpBox(
+                "피격·패링은 임팩트에 시작합니다 — ImpactTime을 찍지 않으면 t = 0이 클립 시작입니다.\n" +
+                "⚠ 트림 0.5초 이하 권장: 길면 다음 패턴의 견제 클립이 끊습니다.",
+                MessageType.Info);
+        }
+
+        if (!enemyIsAttacker && enemyAuxSlot == EnemyAuxSlot.Attack)
+        {
+            EditorGUILayout.HelpBox(
+                "상호 공격 — 적이 견제 대신 진짜 공격을 같이 휘두릅니다. 클립을 배선하면 이 패턴은 " +
+                "실패 시 플레이어가 대미지를 입습니다(비우면 견제 경로로 돌아갑니다).\n" +
+                "ImpactTime은 플레이어 공격과 같은 t = 0에 찍습니다 — 두 칼이 같은 시각을 겨눕니다.\n" +
+                "성공하면 enemyHit(또는 enemyDeath)이 이 클립을 임팩트 직전에 끊습니다.",
+                MessageType.Info);
+        }
+
+        if (!enemyIsAttacker && enemyAuxSlot == EnemyAuxSlot.Feint && feint.HasClip)
+        {
+            EditorGUILayout.HelpBox(
+                $"적은 한 줄로 진행합니다 — 견제 → (t = {-HandoffLead:0.00}s에서 처치 확정) → 사망.\n" +
+                "그 시각을 기준으로 프리뷰의 적이 두 클립을 이어서 재생하므로, 견제 끝 포즈와 사망 시작 포즈가 이어지는지 볼 수 있습니다.\n" +
+                "견제는 닿지 않는 동작이라 ImpactTime을 찍지 않는 것이 기본입니다(트림 끝이 t = 0에 옵니다).",
+                MessageType.Info);
+        }
+    }
+
+    /// <summary>
+    /// 콤보 패턴의 슬롯 선택기 — 노드마다 한 칸(플레이어 클립 + 그 노드의 적 맞는 동작이 짝으로 열린다).
+    /// 결정타 칸은 없다 — 콤보는 마지막 노드의 키 베기가 곧 결정타다(docs/PatternStudio D2).
+    /// </summary>
+    private void DrawComboSlotSelector()
+    {
+        int count = ComboCount;
+        var names = new string[count];
+        for (int i = 0; i < count; i++)
+            names[i] = $"콤보 [노드 {i}] — 키 {targetPattern.AllData[i].index + 1}{(i == count - 1 ? " (마지막 · 결정타)" : "")}";
+
+        int current = Mathf.Clamp(playerSlotIndex, 0, Mathf.Max(count - 1, 0));
+        EditorGUI.BeginChangeCheck();
+        int picked = EditorGUILayout.Popup(
+            new GUIContent("콤보 노드", "정타로 그 노드를 치면 키 베기 대신 이 클립이 나간다.\n" +
+                                     "적 칸은 그 노드에서 적이 맞는 동작이다 — 비면 키 세트의 기본 반응(미리보기에도 그것이 보인다).\n" +
+                                     "마지막 노드의 적 클립은 처치될 때 사망 클립이 된다."),
+            current, names);
+        if (EditorGUI.EndChangeCheck() && picked != current && ConfirmBeforeReload())
+        {
+            playerSlotKind = PlayerSlotKind.Combo;
+            playerSlotIndex = picked;
+            LoadFromPattern();
+        }
+
+        // 이 노드의 거리·높이 커브 — 아래 '노드별 거리 · 높이 커브' 목록의 같은 칸이다(Plan_NodeDuelCurve C-1).
+        if (count > 0)
+        {
+            int node = Mathf.Clamp(playerSlotIndex, 0, count - 1);
+            DrawNodeCurve(node, count, NodeEndRel());
+            if (node < count - 1) WarnBoundaryStep(node, NodeEndRel());
+        }
+
+        EditorGUILayout.HelpBox(
+            "노드 시각은 미리보기 BPM × 노드 간격(박)입니다. 각 노드는 그 시각(입력 순간)에 Start부터 재생되고, " +
+            "배속은 런타임과 같은 함수(KeySlashPlayback)가 정합니다. 마지막 노드는 칼이 t = 0(절단 순간)에 닿도록 시작점을 역산합니다.",
+            MessageType.None);
+    }
+
+    // ── 콤보 미리보기(docs/PatternStudio C-2·C-3) ──
+    private readonly List<Actor> comboPlayerViews = new List<Actor>();
+    private readonly List<Actor> comboEnemyViews = new List<Actor>();
+    private KeySlashSet comboKeySet;
+
+    private KeySlashSet ComboKeySet
+    {
+        get
+        {
+            if (comboKeySet == null)
+            {
+                string guid = AssetDatabase.FindAssets("t:KeySlashSet").FirstOrDefault();
+                if (guid != null) comboKeySet = AssetDatabase.LoadAssetAtPath<KeySlashSet>(AssetDatabase.GUIDToAssetPath(guid));
+            }
+            return comboKeySet;
+        }
+    }
+
+    private void LoadComboViews(SerializedObject so)
+    {
+        comboPlayerViews.Clear();
+        comboEnemyViews.Clear();
+
+        for (int i = 0; i < ComboCount; i++)
+        {
+            var pv = new Actor { isCombo = true, comboNode = i, slotPath = $"comboVariants.Array.data[{i}].clip" };
+            var ev = new Actor { isCombo = true, comboNode = i, slotPath = $"comboVariants.Array.data[{i}].enemyClip" };
+            LoadActor(so, pv);
+            LoadActor(so, ev);
+
+            // 적 클립이 비면 런타임처럼 키 세트의 기본 반응을 보인다(보기 전용 — 뷰는 저장하지 않는다).
+            if (!ev.HasClip) LoadDefaultReaction(ev);
+
+            PlaceComboPair(pv, ev, i);
+            comboPlayerViews.Add(pv);
+            comboEnemyViews.Add(ev);
+        }
+    }
+
+    private void LoadDefaultReaction(Actor view)
+    {
+        var fallback = ComboKeySet != null ? ComboKeySet.HitClipOf(new KeySlashSet.Variant()) : null;   // 빈 변주 = 세트의 기본 반응
+        if (fallback == null || fallback.Clip == null) return;
+
+        view.clip = fallback.Clip;
+        view.clipStart = fallback.StartOffset;
+        view.clipEnd = fallback.StartOffset + fallback.ResolvedDuration;
+        view.clipImpact = fallback.ImpactTime > 0f ? fallback.ImpactTime : fallback.StartOffset;
+        view.speed = fallback.Speed;
+    }
+
+    /// <summary>편집 중인 값으로 만든 임시 정렬 값 — 런타임 함수(<c>KeySlashPlayback</c>)에 넘긴다.</summary>
+    private static ClipAlignment ToAlignment(Actor a)
+    {
+        if (!a.HasClip) return null;
+        var alignment = new ClipAlignment();
+        alignment.EditorAssign(a.clip, a.clipStart, a.Duration, a.clipImpact, a.speed, a.beats);
+        return alignment;
+    }
+
+    /// <summary>노드 i의 입력을 런타임 페이로드로 — 정타, 마지막 노드면 임팩트가 t = 0에 오도록 Deadline을 준다.</summary>
+    private KeySlashInfo ComboInfo(int node)
+    {
+        int last = targetPattern.AllData.Count - 1;
+        bool isLast = node == last;
+        return new KeySlashInfo(targetPattern.AllData[node].index, 0, KeySlashKind.Matched, targetPattern, node, isLast,
+                                isLast ? -targetPattern.ImpactOffset : float.NaN,
+                                previewBpm, isLast ? float.NaN : NodeRelTime(node + 1));
+    }
+
+    /// <summary>
+    /// 노드 i의 짝(플레이어 클립 · 적 맞는 동작)을 타임라인에 놓는다. 자리·배속은 <b>런타임과 같은 함수</b>가 정한다 —
+    /// <c>KeySlashPlayback.Resolve</c>(플레이어) · <c>ResolveEnemy</c>(적 — 두 임팩트가 같은 순간).
+    /// </summary>
+    private void PlaceComboPair(Actor playerActor, Actor enemyActor, int node)
+    {
+        var p = ToAlignment(playerActor);
+        if (p == null || !p.IsUsable) return;
+
+        float now = NodeRelTime(node);
+        var play = KeySlashPlayback.Resolve(p, ComboInfo(node), now, 1f / 60f);
+        if (play.IsEmpty) return;
+
+        playerActor.tOffset = play.ImpactAt;
+        playerActor.playRate = play.Speed / Mathf.Max(playerActor.speed, 0.01f);
+        playerActor.activeFrom = now;
+
+        var e = enemyActor != null ? ToAlignment(enemyActor) : null;
+        if (e == null || !e.IsUsable) return;
+
+        KeySlashPlayback.ResolveEnemy(e, play, now, out float speed, out _, out float delay);
+        enemyActor.tOffset = play.ImpactAt;
+        enemyActor.playRate = speed / Mathf.Max(enemyActor.speed, 0.01f);
+        enemyActor.activeFrom = now + delay;
+    }
+
+    /// <summary>편집 중인 짝을 다시 놓는다(마크·BPM·노드 간격이 바뀌면).</summary>
+    private void PlaceEditedCombo()
+    {
+        if (!player.isCombo) return;
+        PlaceComboPair(player, feint.HasClip ? feint : null, player.comboNode);
+
+        // 편집 중인 적 칸이 비었으면 그 노드의 기본 반응 뷰를 지금 플레이어 값에 다시 맞춘다.
+        int node = player.comboNode;
+        if (!feint.HasClip && node < comboEnemyViews.Count) PlaceComboPair(player, comboEnemyViews[node], node);
+    }
+
+    /// <summary>지금 t에 이미 시작한 마지막 콤보 노드의 배우(편집 중인 칸은 편집 배우가 이긴다).</summary>
+    private Actor ComboAt(List<Actor> views, Actor edited)
+    {
+        for (int i = views.Count - 1; i >= 0; i--)
+        {
+            var a = edited.isCombo && edited.comboNode == i && edited.HasClip ? edited : views[i];
+            if (a != null && a.HasClip && t >= a.activeFrom) return a;
+        }
+        return null;
     }
 
     /// <summary>연타 타격 리스트 편집 + 이 슬롯의 뜻을 한 줄로 설명한다.</summary>
@@ -517,7 +800,7 @@ public class PatternActionEditorWindow : EditorWindow
         }
 
         if (beatLibrary == null)
-            EditorGUILayout.HelpBox("Beat Clip Library가 없습니다 — Tools/Beat Clip Tool에서 만드세요.", MessageType.Info);
+            EditorGUILayout.HelpBox("Beat Clip Library가 없습니다 — Pattern Studio › 박 라이브러리에서 만드세요.", MessageType.Info);
 
         DrawMissSetField();
 
@@ -529,7 +812,7 @@ public class PatternActionEditorWindow : EditorWindow
 
         int drift = BeatClipAssign.SlotsOf(targetPattern).Count(slot => BeatClipSync.DriftOf(beatLibrary, slot).HasValue);
         if (drift > 0)
-            EditorGUILayout.HelpBox($"라이브러리와 어긋난 칸 {drift}개 — 칸을 열어 [동기화]하거나 Tools/Beat Clip Tool에서 모두 동기화하세요.",
+            EditorGUILayout.HelpBox($"라이브러리와 어긋난 칸 {drift}개 — 칸을 열어 [동기화]하거나 Pattern Studio › 박 라이브러리에서 모두 동기화하세요.",
                 MessageType.Warning);
     }
 
@@ -629,6 +912,7 @@ public class PatternActionEditorWindow : EditorWindow
         if (player.isExchange) PlaceExchangeActor(player);
         if (feint.isExchange) PlaceExchangeActor(feint);
         RebuildTimelineViews();
+        PlaceEditedCombo();
         Repaint();
     }
 
@@ -649,6 +933,7 @@ public class PatternActionEditorWindow : EditorWindow
         LoadActor(so, playerAnchorView);
         LoadExchangeViews(so, playerExchangeViews, "playerExchangeClips");
         LoadExchangeViews(so, enemyExchangeViews, "enemyExchangeClips");
+        LoadComboViews(so);
     }
 
     private void LoadExchangeViews(SerializedObject so, List<Actor> views, string listPath)
@@ -688,6 +973,7 @@ public class PatternActionEditorWindow : EditorWindow
     private Actor ActivePlayerActor()
     {
         if (playerSlotKind == PlayerSlotKind.MashHit) return player;
+        if (IsComboTarget) return ComboAt(comboPlayerViews, player) ?? player;
 
         var anchor = playerSlotKind == PlayerSlotKind.Anchor ? player : playerAnchorView;
         if (anchor.HasClip && t >= StartT(anchor)) return anchor;
@@ -780,68 +1066,8 @@ public class PatternActionEditorWindow : EditorWindow
 
         DrawPlayerSlotSelector();
 
-        EditorGUI.BeginChangeCheck();
-        enemyAuxSlot = (EnemyAuxSlot)EditorGUILayout.EnumPopup(
-            new GUIContent("적 보조 슬롯", "적 한 명의 다른 시각 구간이라 배우를 늘리지 않고 슬롯만 바꾼다.\n" +
-                                      "Feint = 표적이 된 순간~임팩트 / Attack = 상호 공격(같은 구간, 닿는다) / " +
-                                      "Hit = 맞았는데 안 죽음(사슬 중간) / Parry = 막아냄 / Exchange = 노드 i의 적 합."),
-            enemyAuxSlot);
-        if (EditorGUI.EndChangeCheck()) LoadFromPattern();
-
-        if (enemyAuxSlot == EnemyAuxSlot.Exchange)
-        {
-            int count = ExchangeCount;
-            var names = Enumerable.Range(0, count).Select(i => $"적 합 [노드 {i}]").ToArray();
-
-            if (count == 0)
-            {
-                EditorGUILayout.HelpBox("이 패턴은 합을 쓸 수 없습니다(연타이거나 노드가 하나뿐).", MessageType.Info);
-            }
-            else
-            {
-                EditorGUI.BeginChangeCheck();
-                int picked = EditorGUILayout.Popup("적 합 노드", Mathf.Clamp(enemyExchangeIndex, 0, count - 1), names);
-                if (EditorGUI.EndChangeCheck() && picked != enemyExchangeIndex && ConfirmBeforeReload())
-                {
-                    enemyExchangeIndex = picked;
-                    if (playerSlotKind == PlayerSlotKind.Exchange) playerSlotIndex = picked; // 짝은 같은 노드끼리 편집한다
-                    LoadFromPattern();
-                }
-
-                EditorGUILayout.HelpBox(
-                    targetPattern.Attacker == EnemySpace.Attacker.Enemy
-                        ? "방어 패턴 — 적이 노드마다 칩니다(속성: 공격). 적의 결정타(enemyAttack)가 시작하면 그 뒤 합은 버려집니다."
-                        : "공격 패턴 — 적이 노드마다 플레이어의 칼을 받습니다(속성: 수비). 플레이어 합과 같은 노드 자리에 그려집니다.",
-                    MessageType.Info);
-            }
-        }
-
-        if (enemyAuxSlot == EnemyAuxSlot.Hit || enemyAuxSlot == EnemyAuxSlot.Parry)
-        {
-            EditorGUILayout.HelpBox(
-                "피격·패링은 임팩트에 시작합니다 — ImpactTime을 찍지 않으면 t = 0이 클립 시작입니다.\n" +
-                "⚠ 트림 0.5초 이하 권장: 길면 다음 패턴의 견제 클립이 끊습니다.",
-                MessageType.Info);
-        }
-
-        if (!enemyIsAttacker && enemyAuxSlot == EnemyAuxSlot.Attack)
-        {
-            EditorGUILayout.HelpBox(
-                "상호 공격 — 적이 견제 대신 진짜 공격을 같이 휘두릅니다. 클립을 배선하면 이 패턴은 " +
-                "실패 시 플레이어가 대미지를 입습니다(비우면 견제 경로로 돌아갑니다).\n" +
-                "ImpactTime은 플레이어 공격과 같은 t = 0에 찍습니다 — 두 칼이 같은 시각을 겨눕니다.\n" +
-                "성공하면 enemyHit(또는 enemyDeath)이 이 클립을 임팩트 직전에 끊습니다.",
-                MessageType.Info);
-        }
-
-        if (!enemyIsAttacker && enemyAuxSlot == EnemyAuxSlot.Feint && feint.HasClip)
-        {
-            EditorGUILayout.HelpBox(
-                $"적은 한 줄로 진행합니다 — 견제 → (t = {-HandoffLead:0.00}s에서 처치 확정) → 사망.\n" +
-                "그 시각을 기준으로 프리뷰의 적이 두 클립을 이어서 재생하므로, 견제 끝 포즈와 사망 시작 포즈가 이어지는지 볼 수 있습니다.\n" +
-                "견제는 닿지 않는 동작이라 ImpactTime을 찍지 않는 것이 기본입니다(트림 끝이 t = 0에 옵니다).",
-                MessageType.Info);
-        }
+        // 콤보는 적 칸이 노드 선택과 짝으로 열린다(맞는 동작) — 보조 슬롯은 쓰지 않는다.
+        if (!IsComboTarget) DrawEnemyAuxSlot();
 
         EditorGUILayout.BeginHorizontal();
         player.prefab = (GameObject)EditorGUILayout.ObjectField("플레이어 프리팹", player.prefab, typeof(GameObject), false);
@@ -863,8 +1089,7 @@ public class PatternActionEditorWindow : EditorWindow
                 : $"기준 {duelBaseDistance:0.00}m — 수동 입력 (씬에 EnemyDirector가 없습니다)",
             EditorStyles.miniLabel);
 
-        DrawDuelCurve();
-        DrawHeightCurve();
+        DrawNodeCurves();
         DrawEngagePad();
 
         lockRootPosition = EditorGUILayout.Toggle(
@@ -1133,94 +1358,221 @@ public class PatternActionEditorWindow : EditorWindow
     }
 
     /// <summary>
-    /// 높이 커브 저작 줄. <b>거리 커브와 같은 축·같은 시계</b>라 필드 하나만 얹으면 된다 —
-    /// 새 저작 화면이 0개다(docs/PatternMultiTarget).
+    /// 노드별 거리·높이 커브 저작(docs/DuelDistanceCurve/Plan_NodeDuelCurve C-1~C-5). <b>지점 찍기·끌기·탄젠트는 Unity 커브 에디터가 처리한다</b> —
+    /// 여기서는 노드마다 필드 둘과 현재 <c>t</c>의 값 · 경계 단차 · 리치 추정만 보여 준다.
     /// </summary>
-    private void DrawHeightCurve()
+    private void DrawNodeCurves()
     {
-        EditorGUI.BeginChangeCheck();
-        duelHeightCurve = EditorGUILayout.CurveField(
-            new GUIContent("높이 커브",
-                "키 시간 = 임팩트 기준 상대초(거리 커브와 같은 축), 값 = 지면 기준 절대 높이(m).\n" +
-                "비우면 0 = 지면이라 기존 동작 그대로다. 도약·낙하 참격이 이 커브로 표현된다.\n" +
-                "⚠ 적 높이가 아니다 - 움직이는 것은 플레이어뿐이다."),
-            duelHeightCurve);
-        if (EditorGUI.EndChangeCheck()) Repaint();
+        if (targetPattern == null) return;
 
-        if (!HasHeightCurve)
-        {
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField(" ", "커브 없음 — 지면(0m)", EditorStyles.miniLabel);
+        int count = Mathf.Max(targetPattern.AllData.Count, 1);
+        var ends = NodeEndRel();
+        int owner = DuelGap.OwnerOf(ends, t);
 
-            if (GUILayout.Button("+ 커브 만들기", GUILayout.Width(110f)))
-            {
-                // 지면에서 시작해 지면으로 끝난다 — 만들자마자 그림이 바뀌면 무엇이 바뀐 건지 알 수 없다.
-                duelHeightCurve = AnimationCurve.Linear(CurveDriveStart, 0f, 0f, 0f);
-            }
-            EditorGUILayout.EndHorizontal();
-            return;
-        }
+        nodeCurvesFoldout = EditorGUILayout.Foldout(nodeCurvesFoldout,
+            new GUIContent("노드별 거리 · 높이 커브",
+                "노드마다 커브 하나. 키 시간 = 그 노드가 끝나는 시각 기준 상대초(0 = 노드 입력 + 판정 창 + ImpactOffset, 마지막 노드면 임팩트).\n" +
+                "노드 i는 앞 노드가 끝난 뒤부터 자기가 끝날 때까지(음수 구간)를 그린다. 마지막 노드는 그 뒤 꼬리(양수)도 그린다.\n" +
+                "빈 칸은 앞 노드 커브를 이어 쓰고, 전부 비면 상수 간격. 노드 경계의 단차는 런타임이 0.1초에 잇는다."),
+            true);
 
-        EditorGUILayout.BeginHorizontal();
         EditorGUILayout.LabelField(" ",
-            $"높이 t={t:+0.00;-0.00;0.00}s : {HeightAt(t):0.00}m" +
-            (Mathf.Abs(duelHeightCurve[duelHeightCurve.length - 1].value) > 0.01f
-                ? "   ⚠ 끝 키가 지면이 아니다 — 착지가 안 되면 발이 떠 있다"
-                : string.Empty),
+            $"t={t:+0.00;-0.00;0.00}s → 노드 {owner} 기준 {t - ends[Mathf.Max(owner, 0)]:+0.00;-0.00;0.00}s : " +
+            $"간격 {GapAt(t):0.00}m{(GapAt(t) < 0f ? " (지나침)" : string.Empty)} · 높이 {HeightAt(t):0.00}m" +
+            (HasCurve ? string.Empty : $"   (커브 없음 — 상수 {Mathf.Max(duelBaseDistance + duelDistanceOffset, DuelGap.MinConstantGap):0.00}m)"),
             EditorStyles.miniLabel);
 
-        bool remove = GUILayout.Button("커브 삭제", GUILayout.Width(110f));
-        EditorGUILayout.EndHorizontal();
+        if (!nodeCurvesFoldout) return;
 
-        // 비우면 지면(0m) — 저장 전까지는 창 안에서만 바뀐다.
-        if (remove) duelHeightCurve = new AnimationCurve();
+        EditorGUI.indentLevel++;
+        for (int i = 0; i < count; i++)
+        {
+            DrawNodeCurve(i, count, ends);
+            if (i < count - 1) WarnBoundaryStep(i, ends);
+        }
+        EditorGUI.indentLevel--;
     }
 
-    /// <summary>
-    /// 결투 거리 커브 저작 줄. <b>지점 찍기·끌기·탄젠트는 Unity 커브 에디터가 전부 처리한다</b> —
-    /// 여기서는 필드 하나와 현재 <c>t</c>의 간격만 보여 준다.
-    /// </summary>
-    private void DrawDuelCurve()
+    /// <summary>노드 i 커브의 구간 시작(그 노드 기준 상대초) — 앞 노드가 끝나는 순간. 노드 0은 구동 시작(없으면 한 간격 앞).</summary>
+    private float SegmentStart(int node, float[] ends)
     {
+        if (node > 0) return ends[node - 1] - ends[node];
+        float gap = ends.Length > 1 ? ends[1] - ends[0] : Mathf.Max(nodeGapBeats, 0f) * BeatClip.BeatSeconds(previewBpm);
+        return Mathf.Min(CurveDriveStart - ends[0], -Mathf.Max(gap, 0.1f));
+    }
+
+    private void DrawNodeCurve(int node, int count, float[] ends)
+    {
+        var c = NodeCurve(node);
+        int key = node < targetPattern.AllData.Count ? targetPattern.AllData[node].index + 1 : 0;
+        float start = SegmentStart(node, ends);
+        // 구간이 열리는 순간의 지금 값 — 새로 만드는 커브가 이 값에서 시작하면 경계에 단차가 안 생긴다.
+        float boundary = ends[node] + start;
+
+        EditorGUILayout.LabelField($"노드 {node} (키 {key}) — 구간 {start:0.00} ~ {(node == count - 1 ? "꼬리" : "0")}s",
+            EditorStyles.boldLabel);
+
         EditorGUI.BeginChangeCheck();
-        duelDistanceCurve = EditorGUILayout.CurveField(
-            new GUIContent("결투 거리 커브",
-                "키 시간 = 임팩트 기준 상대초(0 = 임팩트), 값 = 절대 간격(m).\n" +
-                "음수면 플레이어가 적을 지나쳐 뒤로 간다. 비우면 위의 상수 거리를 쓴다.\n" +
-                "구동 구간은 플레이어 클립 재생 구간이며, 그 밖은 끝 키 값으로 홀드된다."),
-            duelDistanceCurve);
+        DrawCurveRow(c, false, start, GapAt(boundary), "거리",
+            "값 = 절대 간격(m). 음수면 플레이어가 적을 지나쳐 뒤로 간다.");
+        DrawCurveRow(c, true, start, HeightAt(boundary), "높이",
+            "값 = 지면 기준 절대 높이(m). ⚠ 적 높이가 아니다 - 움직이는 것은 플레이어뿐이다.");
+        DrawReachRow(c, node, start, GapAt(boundary));
         if (EditorGUI.EndChangeCheck()) Repaint();
 
-        if (!HasCurve)
-        {
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField(" ", $"커브 없음 — 상수 {DuelDistance:0.00}m", EditorStyles.miniLabel);
+        // 노드 구간은 t ≤ 0이다 — 키가 전부 양수면 그 커브는 다음 노드 구간에 놓여 끝 값 홀드만 남는다(빈 필드를 누르면 Unity가 0 → 1 램프를 준다).
+        // 키 하나는 상수 홀드라 시각이 의미 없다 — 둘 이상일 때만 본다.
+        if (node < count - 1 && DuelGap.Has(c.distance) && c.distance.length > 1 && c.distance[0].time >= -1e-3f)
+            EditorGUILayout.HelpBox("거리 키가 전부 이 노드가 끝난 뒤(t ≥ 0)입니다 — 이 노드의 구간은 t ≤ 0이라 첫 키 값만 홀드됩니다.", MessageType.Warning);
+        if (node == 0 && DuelGap.Has(c.distance) && c.distance[0].time + ends[0] < CurveDriveStart - 1e-3f)
+            EditorGUILayout.HelpBox($"구동 시작(t = {CurveDriveStart:0.00}s)보다 이른 키가 있습니다 — 그 구간은 아직 수렴 이동 중이라 커브가 안 보입니다.", MessageType.Info);
+        if (node == count - 1 && DuelGap.Has(c.height) && Mathf.Abs(c.height[c.height.length - 1].value) > 0.01f)
+            EditorGUILayout.LabelField(" ", "끝 높이 키가 지면이 아니다 — 착지가 안 되면 발이 떠 있다", EditorStyles.miniLabel);
+    }
 
+    private static void DrawCurveRow(NodeDuelCurve c, bool height, float start, float startValue, string label, string tooltip)
+    {
+        EditorGUILayout.BeginHorizontal();
+        var curve = height ? c.height : c.distance;
+        curve = EditorGUILayout.CurveField(new GUIContent(label, tooltip), curve);
+
+        if (!DuelGap.Has(curve))
+        {
+            // 지금 값과 같은 직선으로 시작한다 — 만들자마자 그림이 바뀌면 무엇이 바뀐 건지 알 수 없다.
             if (GUILayout.Button("+ 커브 만들기", GUILayout.Width(110f)))
-            {
-                float gap = Mathf.Max(duelBaseDistance + duelDistanceOffset, 0.1f);
-
-                // 지금 상수와 같은 직선으로 시작한다 — 만들자마자 그림이 바뀌면 무엇이 바뀐 건지 알 수 없다.
-                duelDistanceCurve = AnimationCurve.Linear(CurveDriveStart, gap, 0f, gap);
-            }
-            EditorGUILayout.EndHorizontal();
-            return;
+                curve = AnimationCurve.Linear(start, startValue, 0f, startValue);
         }
-
-        EditorGUILayout.LabelField(" ",
-            $"간격 t={t:+0.00;-0.00;0.00}s : {GapAt(t):0.00}m" +
-            (GapAt(t) < 0f ? "  (지나침)" : string.Empty) +
-            $"   ·   구동 시작 t={CurveDriveStart:0.00}s (플레이어 클립 시작)",
-            EditorStyles.miniLabel);
-
-        if (GUILayout.Button("커브 삭제", GUILayout.Width(110f)))
+        else if (GUILayout.Button("삭제", GUILayout.Width(110f)))
         {
-            // 비우면 상수 거리 경로로 돌아간다 — 저장 전까지는 창 안에서만 바뀐다.
-            duelDistanceCurve = new AnimationCurve();
+            curve = new AnimationCurve();
+        }
+        EditorGUILayout.EndHorizontal();
+
+        if (height) c.height = curve;
+        else c.distance = curve;
+    }
+
+    /// <summary>경계 단차 경고 — 런타임이 0.1초에 잇지만 의도한 단차인지 저작자가 알아야 한다(D5).</summary>
+    private void WarnBoundaryStep(int node, float[] ends)
+    {
+        float gap = DuelGap.BoundaryStep(nodeCurves, ends, node, false, duelBaseDistance, duelDistanceOffset);
+        float height = DuelGap.BoundaryStep(nodeCurves, ends, node, true, 0f, 0f);
+        if (gap <= DuelGap.StepWarnThreshold && height <= DuelGap.StepWarnThreshold) return;
+
+        EditorGUILayout.HelpBox(
+            $"노드 {node} → {node + 1} 경계 단차: 거리 {gap:0.00}m · 높이 {height:0.00}m (미리보기 간격 기준) — " +
+            $"런타임은 {DuelGap.NodeBlendDuration:0.0}초 동안 이어 줍니다. 다음 노드 커브의 첫 키를 이 노드의 끝 값에 맞추면 사라집니다.",
+            MessageType.Warning);
+    }
+
+    // ─────────────── 리치 추정(C-5) ───────────────
+
+    /// <summary>칼날에서 적 몸 중심선을 지나가게 할 지점(0 = 손잡이, 1 = 칼끝).</summary>
+    private const float ReachBladeT = 0.75f;
+
+    private readonly Dictionary<(AnimationClip, float), (bool ok, float reach, string error)> reachCache =
+        new Dictionary<(AnimationClip, float), (bool, float, string)>();
+
+    /// <summary>
+    /// 노드 i에서 나갈 클립과 칼이 닿는 프레임(클립 절대 초). 콤보 = 그 노드 변주(편집 중이면 창의 값),
+    /// 마지막 노드 + 결정타 슬롯 = 그것, 그 외 = 키 세트의 그 노드 키 변주 0번(근사).
+    /// </summary>
+    private bool TryNodeClip(int node, out AnimationClip clip, out float impact, out string source)
+    {
+        clip = null; impact = 0f; source = null;
+
+        if (IsComboTarget)
+        {
+            if (player.isCombo && player.comboNode == node && player.HasClip)
+            {
+                clip = player.clip;
+                impact = player.clipImpact > player.clipStart ? player.clipImpact : player.clipStart;
+                source = "편집 중인 콤보 클립";
+                return true;
+            }
+            var v = targetPattern.ComboVariantAt(node);
+            if (v != null) return FromAlignment(v.clip, "콤보 변주", out clip, out impact, out source);
+        }
+
+        int last = targetPattern.AllData.Count - 1;
+        if (node == last && targetPattern.Attacker == EnemySpace.Attacker.Player
+            && targetPattern.PlayerAttack != null && targetPattern.PlayerAttack.IsUsable)
+            return FromAlignment(targetPattern.PlayerAttack, "결정타", out clip, out impact, out source);
+
+        var set = ComboKeySet;
+        var variant = set != null && node <= last ? set.Resolve(targetPattern.AllData[node].index, 0) : null;
+        if (variant != null) return FromAlignment(variant.clip, "키 세트 변주 0", out clip, out impact, out source);
+
+        source = "이 노드에 쓸 클립이 없습니다";
+        return false;
+    }
+
+    private static bool FromAlignment(ClipAlignment a, string label, out AnimationClip clip, out float impact, out string source)
+    {
+        clip = a != null ? a.Clip : null;
+        impact = a != null ? (a.ImpactTime > 0f ? a.ImpactTime : a.StartOffset) : 0f;
+        source = label;
+        return clip != null;
+    }
+
+    private void DrawReachRow(NodeDuelCurve c, int node, float start, float startValue)
+    {
+        EditorGUILayout.BeginHorizontal();
+
+        bool ok = false;
+        float reach = 0f;
+        string text;
+        if (TryNodeClip(node, out var clip, out float impact, out string source))
+        {
+            var cacheKey = (clip, Mathf.Round(impact * 1000f) / 1000f);
+            if (!reachCache.TryGetValue(cacheKey, out var hit))
+            {
+                bool measured = SlashPathAnalyzer.TryMeasureReach(clip, impact, player.prefab, ReachBladeT, out float r, out string error);
+                hit = (measured, r, error);
+                reachCache[cacheKey] = hit;
+            }
+            ok = hit.ok;
+            reach = hit.reach;
+            text = ok
+                ? $"리치 추정 {reach:0.00}m ({source} '{clip.name}' @ {impact:0.00}s) · t=0 지금 {NodeValueAtEnd(c):0.00}m"
+                : $"리치 추정 불가 — {hit.error} ({clip.name})";
+        }
+        else text = $"리치 추정 불가 — {source}";
+
+        EditorGUILayout.LabelField(" ", text, EditorStyles.miniLabel);
+
+        using (new EditorGUI.DisabledScope(!ok))
+        {
+            if (GUILayout.Button(new GUIContent("리치로 채우기", "이 노드 커브의 t = 0 키를 리치 추정값으로. 커브가 없으면 구간 시작(지금 값) → t = 0(리치)으로 만든다."),
+                    GUILayout.Width(110f)))
+                FillReach(c, start, startValue, reach);
+        }
+        EditorGUILayout.EndHorizontal();
+    }
+
+    /// <summary>이 노드 커브의 t = 0 값(없으면 지금 그 시각의 간격).</summary>
+    private float NodeValueAtEnd(NodeDuelCurve c) => DuelGap.Has(c.distance) ? c.distance.Evaluate(0f) : float.NaN;
+
+    private static void FillReach(NodeDuelCurve c, float start, float startValue, float reach)
+    {
+        if (!DuelGap.Has(c.distance))
+        {
+            c.distance = AnimationCurve.Linear(start, startValue, 0f, reach);
             return;
         }
 
-        WarnCurveOutsideDriveWindow();
+        var curve = new AnimationCurve(c.distance.keys);
+        for (int i = 0; i < curve.length; i++)
+        {
+            if (Mathf.Abs(curve[i].time) > 1e-3f) continue;
+            var k = curve[i];
+            k.value = reach;
+            curve.MoveKey(i, k);
+            c.distance = curve;
+            return;
+        }
+        curve.AddKey(0f, reach);
+        c.distance = curve;
     }
 
     /// <summary>
@@ -1238,45 +1590,17 @@ public class PatternActionEditorWindow : EditorWindow
                 ? -DuetTimeline.LeadOf(player.clipStart, player.clipImpact, player.speed)
                 : -0.5f;
 
+            // 콤보는 결정타가 없다 — 첫 노드부터 칼이 나가고 커브는 월드 시계로 돈다(docs/PatternStudio A-2·C-4).
+            if (IsComboTarget) return NodeRelTime(0);
+
             float authored = ClipSequence.AuthoredImpactSpan(AnchorAlignment);
             return authored > 0f ? -authored : -0.5f;
         }
     }
 
     /// <summary>
-    /// 키가 구동 구간 밖에 있으면 알린다. <b>이 창에서 가장 흔한 실수가 여기다</b> —
-    /// 빈 커브 필드를 직접 누르면 Unity가 <c>0 → 1</c> 기본 램프를 주는데,
-    /// 이 축은 <b>음수가 과거</b>라 그 키들은 전부 임팩트 <b>이후</b>다.
-    /// 결과는 "시작 거리만 멀어지고 아무 일도 안 일어남"(첫 키 값이 계속 홀드된다).
-    /// </summary>
-    private void WarnCurveOutsideDriveWindow()
-    {
-        float start = CurveDriveStart;
-        bool allAfterImpact = true;
-        bool anyBeforeStart = false;
-
-        for (int i = 0; i < duelDistanceCurve.length; i++)
-        {
-            float key = duelDistanceCurve[i].time;
-            if (key < -1e-3f) allAfterImpact = false;
-            if (key < start - 1e-3f) anyBeforeStart = true;
-        }
-
-        if (allAfterImpact)
-            EditorGUILayout.HelpBox(
-                $"키가 전부 임팩트 이후(t ≥ 0)입니다 — 클립이 재생되는 구간은 t = {start:0.00}s ~ 0s입니다.\n" +
-                "그 구간에는 키가 없어 첫 키 값이 그대로 홀드되므로 화면에서는 '시작 거리만 멀어지고 안 움직임'이 됩니다.\n" +
-                "지나가며 베려면 임팩트 앞 구간에 키를 찍고, t = 0의 값이 칼이 닿는 간격이 되게 하세요.",
-                MessageType.Warning);
-        else if (anyBeforeStart)
-            EditorGUILayout.HelpBox(
-                $"클립 시작(t = {start:0.00}s)보다 이른 키가 있습니다 — 그 구간은 아직 수렴 이동 중이라 커브가 안 보입니다.",
-                MessageType.Info);
-    }
-
-    /// <summary>
     /// 씬에 <c>EnemyDirector</c>가 있으면 기준 거리를 거기서 읽는다 — <b>런타임과 같은 함수</b>
-    /// (<c>EnemyDirector.DuelBaseDistance</c>)를 부르므로 손으로 맞출 값이 하나 사라진다.
+    /// (<c>EnemyDirector.DefaultDuelGap</c>)을 읽으므로 손으로 맞출 값이 하나 사라진다.
     /// 씬이 없어도 툴은 그대로 돌아간다(수동 입력 유지).
     /// </summary>
     private void PullDuelBaseFromScene()
@@ -1284,7 +1608,7 @@ public class PatternActionEditorWindow : EditorWindow
         var director = Object.FindObjectOfType<EnemySpace.EnemyDirector>();
         if (director == null) { duelBaseFromScene = false; return; }
 
-        duelBaseDistance = director.DuelBaseDistance();
+        duelBaseDistance = director.DefaultDuelGap;
         duelBaseFromScene = true;
     }
 
@@ -1310,6 +1634,7 @@ public class PatternActionEditorWindow : EditorWindow
         {
             PlayerSlotKind.Exchange => ExchangeCount,
             PlayerSlotKind.MashHit => IsMashTarget ? MashClipCount : 0,
+            PlayerSlotKind.Combo => ComboCount,
             _ => 0
         };
         if (playerSlotKind != PlayerSlotKind.Anchor && (playerSlotIndex < 0 || playerSlotIndex >= slotCount))
@@ -1317,6 +1642,11 @@ public class PatternActionEditorWindow : EditorWindow
             playerSlotKind = PlayerSlotKind.Anchor;
             playerSlotIndex = 0;
         }
+
+        // 콤보 패턴은 결정타 칸이 없다 — 첫 노드부터 연다. 콤보가 아니면 콤보 칸을 닫는다.
+        if (IsComboTarget && playerSlotKind != PlayerSlotKind.Combo) { playerSlotKind = PlayerSlotKind.Combo; playerSlotIndex = 0; }
+        if (!IsComboTarget && playerSlotKind == PlayerSlotKind.Combo) { playerSlotKind = PlayerSlotKind.Anchor; playerSlotIndex = 0; }
+        player.isCombo = feint.isCombo = false;
 
         string anchorPath = enemyIsAttacker ? "playerParry" : "playerAttack";
 
@@ -1331,6 +1661,16 @@ public class PatternActionEditorWindow : EditorWindow
                                $"{BeatClipAssign.RoleLabel(BeatClipAssign.RoleFor(BeatSlotKind.PlayerExchange, targetPattern.Attacker))})";
                 player.tOffset = 0f; // 로드 뒤 PlaceExchangeActor가 잡는다
                 player.kind = BeatSlotKind.PlayerExchange;
+                break;
+
+            case PlayerSlotKind.Combo:
+                player.isExchange = false;
+                player.isCombo = true;
+                player.comboNode = playerSlotIndex;
+                player.slotPath = $"comboVariants.Array.data[{playerSlotIndex}].clip";
+                player.label = $"플레이어 — 콤보 [노드 {playerSlotIndex}] (키 {targetPattern.AllData[playerSlotIndex].index + 1})";
+                player.tOffset = 0f; // 로드 뒤 PlaceComboPair가 잡는다
+                player.kind = BeatSlotKind.PlayerAttack;
                 break;
 
             case PlayerSlotKind.MashHit:
@@ -1358,7 +1698,17 @@ public class PatternActionEditorWindow : EditorWindow
         enemy.kind = enemyIsAttacker ? BeatSlotKind.EnemyAttack : BeatSlotKind.EnemyDeath;
         enemy.label = enemyIsAttacker ? "적 — enemyAttack" : "적 — enemyDeath (사망)";
 
-        if (playerSlotKind == PlayerSlotKind.MashHit)
+        if (playerSlotKind == PlayerSlotKind.Combo)
+        {
+            // 콤보 노드를 고르면 그 노드의 적 맞는 동작이 짝으로 열린다(연타 타격과 같은 관용구).
+            feint.isExchange = false;
+            feint.isCombo = true;
+            feint.comboNode = playerSlotIndex;
+            feint.slotPath = $"comboVariants.Array.data[{playerSlotIndex}].enemyClip";
+            feint.label = $"적 — 콤보 맞는 동작 [노드 {playerSlotIndex}]{(playerSlotIndex == ComboCount - 1 ? " (처치면 사망 클립)" : "")} — 비면 키 세트 기본 반응";
+            feint.kind = BeatSlotKind.EnemyHit;
+        }
+        else if (playerSlotKind == PlayerSlotKind.MashHit)
         {
             // 연타 타격을 고르면 <b>그 쌍의 적 리액션</b>이 자동으로 같이 열린다 —
             // 둘은 짝이고, 짝을 나란히 보는 것이 이 슬롯 저작의 전부다(보조 슬롯 팝업을 덮는다).
@@ -1406,10 +1756,20 @@ public class PatternActionEditorWindow : EditorWindow
         if (player.isExchange) PlaceExchangeActor(player);
         if (feint.isExchange) PlaceExchangeActor(feint);
         RebuildTimelineViews();
+        PlaceEditedCombo();
 
         duelDistanceOffset = so.FindProperty("duelDistanceOffset")?.floatValue ?? 0f;
-        duelDistanceCurve = so.FindProperty("duelDistanceCurve")?.animationCurveValue ?? new AnimationCurve();
-        duelHeightCurve = so.FindProperty("duelHeightCurve")?.animationCurveValue ?? new AnimationCurve();
+        nodeCurves.Clear();
+        var nodeCurvesProp = so.FindProperty("nodeDuelCurves");
+        for (int i = 0; nodeCurvesProp != null && i < nodeCurvesProp.arraySize; i++)
+        {
+            var element = nodeCurvesProp.GetArrayElementAtIndex(i);
+            nodeCurves.Add(new NodeDuelCurve
+            {
+                distance = element.FindPropertyRelative("distance")?.animationCurveValue ?? new AnimationCurve(),
+                height = element.FindPropertyRelative("height")?.animationCurveValue ?? new AnimationCurve()
+            });
+        }
 
         engageOffsets.Clear();
         var offsetsProp = so.FindProperty("engageOffsets");
@@ -1448,7 +1808,8 @@ public class PatternActionEditorWindow : EditorWindow
 
         // 미오서링(0 이하)이면 런타임 폴백과 같게 트림 끝에 세운다.
         float impact = so.FindProperty($"{actor.slotPath}.impactTime")?.floatValue ?? 0f;
-        actor.clipImpact = impact > 0f ? impact : actor.clipEnd;
+        // 콤보(키 베기)는 반대로 트림 시작이 폴백이다(KeySlashPlayback).
+        actor.clipImpact = impact > 0f ? impact : (actor.isCombo ? actor.clipStart : actor.clipEnd);
 
         actor.extraImpacts.Clear();
         var extras = so.FindProperty($"{actor.slotPath}.extraImpactTimes");
@@ -1503,6 +1864,9 @@ public class PatternActionEditorWindow : EditorWindow
     /// </summary>
     private Actor ActiveEnemyActor()
     {
+        // 콤보 — 노드마다 그 노드의 맞는 동작(마지막 노드의 것이 처치면 사망 클립이다, D2). 시작 전에는 사망 슬롯 첫 포즈.
+        if (IsComboTarget) return ComboAt(comboEnemyViews, feint) ?? enemy;
+
         // 합 구간 — 적 결정타(방어 패턴의 enemyAttack 시작 / 공격 패턴의 처치 확정)가 오기 전까지 그 노드의 적 합.
         if (playerSlotKind != PlayerSlotKind.MashHit && targetPattern != null)
         {
@@ -1882,8 +2246,16 @@ public class PatternActionEditorWindow : EditorWindow
             max = Mathf.Max(max, player.tOffset);
         }
 
+        // 편집 중인 칸의 꼬리도 담는다 — 앞 노드를 고르면 그 클립 끝이 범위 밖으로 잘렸다.
+        if (player.HasClip && !Mathf.Approximately(player.tOffset, 0f))
+            max = Mathf.Max(max, player.tOffset + DuetTimeline.TailOf(player.clipImpact, player.clipEnd, player.EffectiveSpeed));
+
         // 결정타를 보고 있어도 첫 노드부터 훑을 수 있어야 한다(합이 이어지는지가 저작의 판단점이다).
-        if (ExchangeCount > 0) min = Mathf.Min(min, NodeRelTime(0));
+        if (ExchangeCount > 0 || IsComboTarget) min = Mathf.Min(min, NodeRelTime(0));
+
+        // 콤보는 노드마다 짝이 따로 놓인다 — 편집 중이 아닌 노드의 클립도 범위에 넣어야 긴 패턴의 뒤쪽이 안 잘린다.
+        for (int i = 0; i < comboPlayerViews.Count; i++) ExtendRange(comboPlayerViews[i], ref min, ref max);
+        for (int i = 0; i < comboEnemyViews.Count; i++) ExtendRange(comboEnemyViews[i], ref min, ref max);
 
         if (feint.HasClip)
         {
@@ -1894,13 +2266,50 @@ public class PatternActionEditorWindow : EditorWindow
         // 거리 커브는 트림 끝보다 뒤까지 뻗을 수 있다(지나쳐 나가는 구간은 임팩트 '이후'다).
         // 범위에 안 넣으면 정작 그 연출을 스크럽할 수 없다 — 클립은 트림이 끝나도 계속 재생되므로
         // 런타임에는 그 구간이 실제로 존재한다.
-        if (HasCurve)
+        if (HasCurve || HasHeightCurve)
         {
-            min = Mathf.Min(min, duelDistanceCurve[0].time);
-            max = Mathf.Max(max, duelDistanceCurve[duelDistanceCurve.length - 1].time);
+            var ends = NodeEndRel();
+            if (HasCurve) min = Mathf.Min(min, DuelGap.StartTime(nodeCurves, ends));
+            max = Mathf.Max(max, DuelGap.EndTime(nodeCurves, ends));
         }
 
         return (min, max);
+    }
+
+    private static void ExtendRange(Actor a, ref float min, ref float max)
+    {
+        if (a == null || !a.HasClip) return;
+        min = Mathf.Min(min, a.tOffset - DuetTimeline.LeadOf(a.clipStart, a.clipImpact, a.EffectiveSpeed));
+        max = Mathf.Max(max, a.tOffset + DuetTimeline.TailOf(a.clipImpact, a.clipEnd, a.EffectiveSpeed));
+    }
+
+    /// <summary>t가 속한 노드 — 그 노드 입력 시각을 지난 마지막 노드. 첫 노드 전이면 −1.</summary>
+    private int NodeAtTime(float time)
+    {
+        int count = targetPattern != null ? targetPattern.AllData.Count : 0;
+        for (int i = count - 1; i >= 0; i--)
+            if (time >= NodeRelTime(i)) return i;
+        return -1;
+    }
+
+    /// <summary>슬라이더 위 한 줄 — 노드마다 번호를 그 자리에 찍고, 지금 t가 속한 노드를 강조한다.</summary>
+    private void DrawNodeLabels(float min, float max)
+    {
+        int count = targetPattern != null ? targetPattern.AllData.Count : 0;
+        Rect row = GUILayoutUtility.GetRect(10f, 16f, GUILayout.ExpandWidth(true));
+        if (count == 0 || max - min <= 0f) return;
+
+        int current = NodeAtTime(t);
+        var style = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter };
+        for (int i = 0; i < count; i++)
+        {
+            float t01 = Mathf.InverseLerp(min, max, NodeRelTime(i));
+            float x = Mathf.Lerp(row.x + 4f, row.xMax - 4f, t01);
+            bool on = i == current;
+            style.fontStyle = on ? FontStyle.Bold : FontStyle.Normal;
+            style.normal.textColor = on ? new Color(1f, 0.85f, 0.2f) : new Color(0.75f, 0.75f, 0.75f);
+            GUI.Label(new Rect(x - 14f, row.y, 28f, row.height), i.ToString(), style);
+        }
     }
 
     private void DrawTimeline()
@@ -1917,10 +2326,14 @@ public class PatternActionEditorWindow : EditorWindow
             if (GUILayout.Button("t = 0", GUILayout.Width(50f))) { isPlaying = false; t = 0f; }
 
             GUILayout.FlexibleSpace();
-            EditorGUILayout.LabelField($"t = {t:+0.000;-0.000;0.000}s  (impact 기준, {frameRate:0}fps)",
-                EditorStyles.boldLabel, GUILayout.Width(260f));
+            int node = NodeAtTime(t);
+            int nodeCount = targetPattern.AllData.Count;
+            string nodeText = node < 0 ? $"첫 노드 전 / {nodeCount}" : $"노드 {node} / {nodeCount}";
+            // 폭을 고정하지 않는다 — 창이 좁을 때 고정 폭 라벨이 버튼과 함께 오른쪽 밖으로 밀려 잘렸다.
+            GUILayout.Label($"{nodeText}   t = {t:+0.000;-0.000;0.000}s  ({frameRate:0}fps)", EditorStyles.boldLabel);
         }
 
+        DrawNodeLabels(min, max);
         Rect sliderRect = GUILayoutUtility.GetRect(10f, 22f, GUILayout.ExpandWidth(true));
         DrawTimelineMarkers(sliderRect, min, max);
 
@@ -1944,6 +2357,14 @@ public class PatternActionEditorWindow : EditorWindow
         // 노드 자리 — 합이 시작하는 지점. 플레이어 합과 적 합이 같은 자리에 위아래로 붙는다.
         for (int i = 0; i < ExchangeCount + (ExchangeCount > 0 ? 1 : 0); i++)
             DrawMarker(rect, Mathf.InverseLerp(min, max, NodeRelTime(i)), new Color(1f, 1f, 1f, 0.35f), 1f);
+
+        // 콤보 — 노드 자리(입력 순간)와 그 노드의 칼이 닿는 순간(청록).
+        for (int i = 0; i < comboPlayerViews.Count; i++)
+        {
+            var a = player.isCombo && player.comboNode == i ? player : comboPlayerViews[i];
+            DrawMarker(rect, Mathf.InverseLerp(min, max, NodeRelTime(i)), new Color(1f, 1f, 1f, 0.35f), 1f);
+            if (a.HasClip) DrawMarker(rect, Mathf.InverseLerp(min, max, a.tOffset), new Color(0.3f, 0.9f, 0.95f), 2f);
+        }
 
         // 처치 확정 — 견제가 사망으로 넘어가는 지점. 여기가 이어지는지가 저작의 판단점이다.
         if (feint.HasClip && enemy.HasClip)
@@ -1998,12 +2419,10 @@ public class PatternActionEditorWindow : EditorWindow
             return;
         }
 
-        using (new EditorGUILayout.HorizontalScope())
-        {
-            if (GUILayout.Button("Mark Start")) actor.clipStart = CurrentClipTime(actor);
-            if (GUILayout.Button("Mark Impact")) MarkImpact(actor);
-            if (GUILayout.Button("Mark End")) actor.clipEnd = CurrentClipTime(actor);
-        }
+        var marks = new ClipMarkEditor.Marks(actor.clipStart, actor.clipImpact, actor.clipEnd);
+        ClipMarkEditor.DrawButtons(ref marks, CurrentClipTime(actor), onImpact: () => MarkImpact(actor));
+        actor.clipStart = marks.Start;
+        actor.clipEnd = marks.End;   // Impact는 MarkImpact가 actor에 직접 쓴다(정렬 슬롯의 추가 처리 포함)
 
         // 입력 필드는 클립 시간이다 — 에셋에 들어갈 숫자를 그대로 보여 인스펙터와 눈으로 대조할 수 있게.
         actor.clipStart = Mathf.Max(EditorGUILayout.FloatField("Start (clip s)", actor.clipStart), 0f);
@@ -2015,6 +2434,10 @@ public class PatternActionEditorWindow : EditorWindow
         actor.clipEnd = EditorGUILayout.FloatField("End (clip s)", actor.clipEnd);
 
         if (usesBeats) DrawBeatsField(actor);
+
+        // 콤보 노드는 클립·마크가 바뀌면 자리(activeFrom·tOffset·배속)를 다시 잡아야 프리뷰가 바로 따라온다 —
+        // 합은 아래 PlaceExchangeActor가 매번 하는데 콤보는 로드·BPM 변경 때만 해서 새 클립이 옛 자리에 붙어 있었다.
+        if (actor.isCombo) PlaceEditedCombo();
 
         if (actor.isExchange)
         {
@@ -2223,6 +2646,14 @@ public class PatternActionEditorWindow : EditorWindow
     private void MarkImpact(Actor actor)
     {
         actor.clipImpact = CurrentClipTime(actor);
+
+        // 콤보 노드의 임팩트는 원점이 아니다 — 그 노드의 칼 닿는 순간으로 다시 놓고 그리로 간다.
+        if (actor.isCombo)
+        {
+            PlaceEditedCombo();
+            t = actor.tOffset;
+            return;
+        }
         t = 0f;
     }
 
@@ -2298,7 +2729,51 @@ public class PatternActionEditorWindow : EditorWindow
         var so = new SerializedObject(targetPattern);
         return ActorSynced(so, player) && ActorSynced(so, enemy) && ActorSynced(so, feint)
                && Mathf.Approximately(so.FindProperty("duelDistanceOffset")?.floatValue ?? 0f, duelDistanceOffset)
-               && CurveSynced(so);
+               && NodeCurvesSynced(so)
+               && OffsetsSynced(so);
+    }
+
+    /// <summary>노드 커브가 에셋과 같은가. 빈 칸만 남은 꼬리는 없는 것과 같다(저장할 때 잘라낸다).</summary>
+    private bool NodeCurvesSynced(SerializedObject so)
+    {
+        var prop = so.FindProperty("nodeDuelCurves");
+        int stored = prop != null ? prop.arraySize : 0;
+        int edited = TrimmedNodeCurveCount();
+        if (stored != edited) return false;
+
+        for (int i = 0; i < stored; i++)
+        {
+            var element = prop.GetArrayElementAtIndex(i);
+            var c = nodeCurves[i];
+            if (!CurveEquals(element.FindPropertyRelative("distance")?.animationCurveValue, c?.distance)) return false;
+            if (!CurveEquals(element.FindPropertyRelative("height")?.animationCurveValue, c?.height)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>저장할 칸 수 — 뒤쪽의 빈 칸은 버린다(빈 칸 = 앞 노드 커브 이어 쓰기라 없는 것과 같다).</summary>
+    private int TrimmedNodeCurveCount()
+    {
+        int count = nodeCurves.Count;
+        while (count > 0)
+        {
+            var c = nodeCurves[count - 1];
+            if (c != null && (DuelGap.Has(c.distance) || DuelGap.Has(c.height))) break;
+            count--;
+        }
+        return count;
+    }
+
+    /// <summary>교전 배치가 에셋과 같은가. 빠지면 배치만 고치고 패턴을 바꿀 때 경고 없이 버려진다(docs/PatternStudio B-6).</summary>
+    private bool OffsetsSynced(SerializedObject so)
+    {
+        var prop = so.FindProperty("engageOffsets");
+        int stored = prop != null ? prop.arraySize : 0;
+        if (stored != engageOffsets.Count) return false;
+
+        for (int i = 0; i < stored; i++)
+            if (prop.GetArrayElementAtIndex(i).vector2Value != engageOffsets[i]) return false;
+        return true;
     }
 
     /// <summary>
@@ -2334,18 +2809,17 @@ public class PatternActionEditorWindow : EditorWindow
     }
 
     /// <summary>창의 커브와 에셋의 커브가 같은가. 키 개수·시각·값만 본다(탄젠트는 값이 같으면 같은 그림이다).</summary>
-    private bool CurveSynced(SerializedObject so)
+    private static bool CurveEquals(AnimationCurve stored, AnimationCurve edited)
     {
-        var stored = so.FindProperty("duelDistanceCurve")?.animationCurveValue;
         int storedLength = stored?.length ?? 0;
-        int windowLength = duelDistanceCurve?.length ?? 0;
+        int windowLength = edited?.length ?? 0;
 
         if (storedLength != windowLength) return false;
 
         for (int i = 0; i < storedLength; i++)
         {
-            if (!Mathf.Approximately(stored[i].time, duelDistanceCurve[i].time)) return false;
-            if (!Mathf.Approximately(stored[i].value, duelDistanceCurve[i].value)) return false;
+            if (!Mathf.Approximately(stored[i].time, edited[i].time)) return false;
+            if (!Mathf.Approximately(stored[i].value, edited[i].value)) return false;
         }
 
         return true;
@@ -2361,6 +2835,7 @@ public class PatternActionEditorWindow : EditorWindow
         float imp = so.FindProperty($"{actor.slotPath}.impactTime")?.floatValue ?? 0f;
         // 합은 Impact를 안 찍으면 0으로 저장되고 창은 트림 끝을 앵커로 쓴다 — 그 경우는 같은 것으로 본다.
         if (actor.isExchange && imp <= 0f) imp = actor.clipEnd;
+        if (actor.isCombo && imp <= 0f) imp = actor.clipStart;
 
         float beats = so.FindProperty($"{actor.slotPath}.beats")?.floatValue ?? 0f;
         string linked = so.FindProperty($"{actor.slotPath}.libraryEntryId")?.stringValue;
@@ -2387,11 +2862,18 @@ public class PatternActionEditorWindow : EditorWindow
         var offsetProp = so.FindProperty("duelDistanceOffset");
         if (offsetProp != null) offsetProp.floatValue = duelDistanceOffset;
 
-        var curveProp = so.FindProperty("duelDistanceCurve");
-        if (curveProp != null) curveProp.animationCurveValue = duelDistanceCurve ?? new AnimationCurve();
-
-        var heightProp = so.FindProperty("duelHeightCurve");
-        if (heightProp != null) heightProp.animationCurveValue = duelHeightCurve ?? new AnimationCurve();
+        var nodeCurvesProp = so.FindProperty("nodeDuelCurves");
+        if (nodeCurvesProp != null)
+        {
+            int count = TrimmedNodeCurveCount();
+            nodeCurvesProp.arraySize = count;
+            for (int i = 0; i < count; i++)
+            {
+                var element = nodeCurvesProp.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative("distance").animationCurveValue = nodeCurves[i]?.distance ?? new AnimationCurve();
+                element.FindPropertyRelative("height").animationCurveValue = nodeCurves[i]?.height ?? new AnimationCurve();
+            }
+        }
 
         var offsetsProp = so.FindProperty("engageOffsets");
         if (offsetsProp != null)
@@ -2411,8 +2893,7 @@ public class PatternActionEditorWindow : EditorWindow
         Debug.Log(
             $"[PatternActionEditor] '{targetPattern.name}' 저장 — " +
             $"{Describe(player)} / {Describe(feint)} / {Describe(enemy)} / 거리보정 {duelDistanceOffset:+0.00;-0.00;0.00}m" +
-            (HasCurve ? $" / 거리커브 키 {duelDistanceCurve.length}개" : string.Empty) +
-            (HasHeightCurve ? $" / 높이커브 키 {duelHeightCurve.length}개" : string.Empty) +
+            (HasCurve || HasHeightCurve ? $" / 노드 커브 {TrimmedNodeCurveCount()}칸" : string.Empty) +
             (engageOffsets.Count > 0 ? $" / 교전 {engageOffsets.Count}명" : string.Empty),
             targetPattern);
     }
@@ -2476,6 +2957,8 @@ public class PatternActionEditorWindow : EditorWindow
         durProp.floatValue = actor.Duration;
 
         // 합은 Impact가 트림 끝이면(안 찍었으면) 0으로 둔다 — 런타임 폴백과 같고 라이브러리 값과도 맞는다.
+        // ⚠ 콤보는 트림 시작에 찍힌 Impact도 그대로 쓴다 — 0으로 바꾸면 런타임은 같게 읽지만(트림 시작 폴백)
+        //   절단 유도(TryDeriveImpactPlanes)가 'Impact 없음'으로 보고 굽기를 막는다(QA BUG-5).
         impProp.floatValue = actor.isExchange && Mathf.Approximately(actor.clipImpact, actor.clipEnd) ? 0f : actor.clipImpact;
 
         var speedProp = so.FindProperty($"{actor.slotPath}.speed");

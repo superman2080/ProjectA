@@ -589,7 +589,7 @@ namespace ChartGen
         /// <summary>
         /// 교전 인원이 씬의 동시 인원 상한을 넘보는지 경고한다.
         ///
-        /// <para><b>⚠ 툴은 씬 값을 모른다</b>(짝 에디터가 <c>DuelBaseDistance</c>를 읽는 것과 달리 여기는
+        /// <para><b>⚠ 툴은 씬 값을 모른다</b>(짝 에디터가 <c>EnemyDirector.DefaultDuelGap</c>을 읽는 것과 달리 여기는
         /// 씬을 열지 않는다) → <b>기본값을 복제해 두고 가정한 숫자를 메시지에 찍는다</b> —
         /// <c>MinEntryGap</c>·<c>GoodWindowApprox</c>가 이미 쓰는 방식이고, 어긋남을 눈으로 보게 하는 유일한 방어다.</para>
         ///

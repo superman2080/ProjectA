@@ -98,6 +98,16 @@ public class PatternEffectDirector : MonoBehaviour
     private readonly List<AlignedEffect> aligned = new List<AlignedEffect>();
     private readonly List<CanvasEffectView> active = new List<CanvasEffectView>();
 
+    // 노드 칼 닿는 순간 큐(EffectTiming.NodeImpact). 결과(정타·변칙타)가 입력 순간에 정해지므로 런·결과 칸이 필요 없어
+    // 시각 큐 예약(reservations)과 따로 든다. 다음 입력이 앞 베기를 끊으면 통째로 버린다(docs/NodeImpactEffect D4).
+    private struct NodeImpactShot
+    {
+        public PatternEffectCue cue;
+        public float fireTime;
+    }
+
+    private readonly List<NodeImpactShot> nodeImpacts = new List<NodeImpactShot>();
+
     // 프리팹별 뷰 풀. EffectManager와 같은 구현을 공유한다.
     private CanvasEffectPool pool;
     private int nextToken;
@@ -115,6 +125,34 @@ public class PatternEffectDirector : MonoBehaviour
     void Awake()
     {
         EnsurePool();
+    }
+
+    // ── 단독 실행(테스트 벤치) ────────────────────────────────────────────────
+
+    // PatternHandler·EnemyDirector 없이 돈다 — 핸들러 미배선 에러를 내지 않고, 상대 앵커는 이것을 쓴다.
+    private bool standalone;
+    private Transform opponentOverride;
+
+    /// <summary>
+    /// <c>KeySlashTestBench</c>처럼 <c>PatternHandler</c> 없는 씬에서 쓴다. <b>비활성 오브젝트에 붙인 뒤 활성화 전에</b> 부른다
+    /// (활성화하면 <c>OnEnable</c>이 핸들러를 찾는다). 발사는 <see cref="FireCue"/> — 예약·조건 판단은 부르는 쪽이 한다.
+    /// </summary>
+    public void ConfigureStandalone(Transform player, Transform weapon, Transform impact, Transform opponent)
+    {
+        standalone = true;
+        playerRoot = player;
+        playerWeapon = weapon;
+        impactAnchor = impact;
+        opponentOverride = opponent;
+        pool = null;   // 칼날 경로를 새 무기로 다시 만든다
+    }
+
+    /// <summary>큐 하나를 지금 발사한다(앵커·풀·소리 전부 런타임 경로 그대로). 테스트 벤치 전용 진입점.</summary>
+    public void FireCue(PatternEffectCue cue)
+    {
+        if (cue == null || !cue.IsUsable) return;
+        EnsurePool();
+        Fire(cue);
     }
 
     /// <summary>
@@ -149,8 +187,9 @@ public class PatternEffectDirector : MonoBehaviour
             handler.OnAllPatternsCleared += HandleAllCleared;
             handler.OnMashHit += HandleMashHit;
             handler.OnExchangeCue += HandleExchangeCue;
+            handler.OnKeySlash += HandleKeySlash;
         }
-        else
+        else if (!standalone)
         {
             Debug.LogError("[PatternEffectDirector] handler가 배선되지 않았습니다 — 이펙트가 뜨지 않습니다.", this);
         }
@@ -167,6 +206,7 @@ public class PatternEffectDirector : MonoBehaviour
             handler.OnAllPatternsCleared -= HandleAllCleared;
             handler.OnMashHit -= HandleMashHit;
             handler.OnExchangeCue -= HandleExchangeCue;
+            handler.OnKeySlash -= HandleKeySlash;
         }
 
         if (enemyDirector != null) enemyDirector.OnEnemyReacted -= HandleEnemyReacted;
@@ -194,6 +234,7 @@ public class PatternEffectDirector : MonoBehaviour
             // ⚠ 사건에 붙는 큐(연타 타격)는 예약하지 않는다 — 시각이 없으므로 ResolveTime이
             // 뜻 없는 숫자를 돌려주고, 그대로 두면 타격과 무관한 때에 한 번 더 뜬다.
             if (cue.IsEventDriven) continue;
+            if (!cue.IsConditionValidForTiming) continue;   // 노드 결과 조건은 시각 큐에서 뜻이 없다(툴·검증이 경고한다)
 
             float fireTime = cue.ResolveTime(
                 info.StartTime, info.FirstNodeTime, info.LastNodeTime, info.Deadline,
@@ -302,7 +343,7 @@ public class PatternEffectDirector : MonoBehaviour
         {
             var cue = cues[i];
             if (cue == null || !cue.IsUsable) continue;
-            if (cue.Timing != EffectTiming.MashHit || cue.NeedsOutcome) continue;
+            if (cue.Timing != EffectTiming.MashHit || cue.NeedsOutcome || !cue.IsConditionValidForTiming) continue;
 
             mashCueScratch.Add(cue);
         }
@@ -330,15 +371,51 @@ public class PatternEffectDirector : MonoBehaviour
         for (int i = 0; i < cues.Count; i++)
         {
             var cue = cues[i];
-            if (cue == null || !cue.IsUsable || cue.Timing != EffectTiming.NodeHit || cue.NeedsOutcome) continue;
+            if (cue == null || !cue.IsUsable || cue.Timing != EffectTiming.NodeHit || cue.NeedsOutcome || !cue.IsConditionValidForTiming) continue;
             if (cue.NodeIndex >= 0 && cue.NodeIndex != info.NodePosition) continue;
 
             Fire(cue);
         }
     }
 
+    /// <summary>
+    /// 노드 입력 하나 — 적중이면 그 칼이 닿는 순간에 <see cref="EffectTiming.NodeImpact"/> 큐를 예약한다(docs/NodeImpactEffect).
+    ///
+    /// <para><b>시각은 플레이어 베기·적 맞는 동작과 같은 함수·같은 입력</b>(<c>KeySlashSet.Resolve(info)</c> →
+    /// <c>KeySlashPlayback.Resolve(...).ImpactAt</c>)이라 세 그림이 같은 프레임에 맞는다. 마지막 노드는 절단 순간에 정렬된다.</para>
+    ///
+    /// <para><b>⚠ 먼저 앞 예약을 버린다</b> — 새 입력은 플레이어의 앞 베기를 끊어 그 칼이 안 닿는다
+    /// (<c>EnemyDirector.HandleKeySlash</c>가 적 반응을 지우는 것과 같은 규칙). 헛손질도 베기를 끊으므로 거르기 전에 버린다.</para>
+    /// </summary>
+    private void HandleKeySlash(KeySlashInfo info)
+    {
+        nodeImpacts.Clear();
+
+        if (!effectsEnabled || !info.Lands || info.Kind == KeySlashKind.Mash || info.Template == null) return;
+
+        var cues = info.Template.EffectCues;
+        var set = enemyDirector != null ? enemyDirector.KeySlashSet : null;
+        if (cues == null || set == null) return;
+
+        var variant = set.Resolve(info);
+        if (variant?.clip == null || !variant.clip.IsUsable) return;
+
+        float impactAt = KeySlashPlayback.Resolve(variant.clip, info, Time.time, Time.deltaTime).ImpactAt;
+        bool matched = info.Kind == KeySlashKind.Matched;
+
+        for (int i = 0; i < cues.Count; i++)
+        {
+            var cue = cues[i];
+            if (cue == null || !cue.IsUsable || cue.Timing != EffectTiming.NodeImpact) continue;
+            if (!cue.IsConditionValidForTiming || !cue.AppliesToNode(info.NodePosition) || !cue.MatchesNode(matched)) continue;
+
+            nodeImpacts.Add(new NodeImpactShot { cue = cue, fireTime = impactAt + cue.TimeOffset });
+        }
+    }
+
     private void HandleAllCleared()
     {
+        nodeImpacts.Clear();
         reservations.Clear();
         runs.Clear();
 
@@ -353,6 +430,15 @@ public class PatternEffectDirector : MonoBehaviour
         if (frozen && Time.time >= freezeUntil) Unfreeze();
 
         float now = Time.time;
+
+        for (int i = nodeImpacts.Count - 1; i >= 0; i--)
+        {
+            if (now < nodeImpacts[i].fireTime) continue;
+
+            var cue = nodeImpacts[i].cue;
+            nodeImpacts.RemoveAt(i);
+            Fire(cue);
+        }
 
         for (int i = reservations.Count - 1; i >= 0; i--)
         {
@@ -477,7 +563,7 @@ public class PatternEffectDirector : MonoBehaviour
             case EffectAnchor.PlayerWeapon: return playerWeapon;
             case EffectAnchor.Opponent:
                 var opponent = enemyDirector != null ? enemyDirector.CurrentOpponent : null;
-                return opponent != null ? opponent.transform : null;
+                return opponent != null ? opponent.transform : opponentOverride;
             default: return impactAnchor;
         }
     }

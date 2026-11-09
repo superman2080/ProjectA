@@ -15,7 +15,7 @@ namespace ChartGen
     ///
     /// <para>Loop 모드의 저작 화면은 <c>PatternChartWindow.Loop.cs</c>에 있다.</para>
     /// </summary>
-    public partial class PatternChartWindow : EditorWindow
+    public partial class PatternChartWindow : StudioPanel
     {
         private class ChartEntryDraft
         {
@@ -57,12 +57,6 @@ namespace ChartGen
                 projectile = source.projectile,
                 elite = source.elite
             };
-        }
-
-        [MenuItem("Tools/Pattern Chart Tool")]
-        private static void Open()
-        {
-            GetWindow<PatternChartWindow>("Pattern Chart Tool");
         }
 
         private AudioClip clip;

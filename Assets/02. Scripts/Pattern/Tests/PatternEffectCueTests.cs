@@ -35,6 +35,59 @@ namespace PatternSpace.Tests
         private static float Resolve(PatternEffectCue cue, float impactOffset = 0f) =>
             cue.ResolveTime(Start, First, Last, Deadline, NodeTimes, impactOffset);
 
+        /// <summary>노드 결과 조건은 NodeImpact에서만, NodeImpact는 Always·노드 결과만(docs/NodeImpactEffect D2).</summary>
+        [Test]
+        public void NodeConditionsPairOnlyWithNodeImpact()
+        {
+            Assert.IsTrue(Make(EffectTiming.NodeImpact, condition: EffectCondition.Always).IsConditionValidForTiming);
+            Assert.IsTrue(Make(EffectTiming.NodeImpact, condition: EffectCondition.Matched).IsConditionValidForTiming);
+            Assert.IsTrue(Make(EffectTiming.NodeImpact, condition: EffectCondition.OffKey).IsConditionValidForTiming);
+            Assert.IsFalse(Make(EffectTiming.NodeImpact, condition: EffectCondition.Success).IsConditionValidForTiming);
+            Assert.IsFalse(Make(EffectTiming.NodeImpact, condition: EffectCondition.Parry).IsConditionValidForTiming);
+            Assert.IsFalse(Make(EffectTiming.Impact, condition: EffectCondition.Matched).IsConditionValidForTiming);
+            Assert.IsFalse(Make(EffectTiming.NodeHit, condition: EffectCondition.OffKey).IsConditionValidForTiming);
+            Assert.IsTrue(Make(EffectTiming.Impact, condition: EffectCondition.Success).IsConditionValidForTiming);
+        }
+
+        /// <summary>노드 결과 조건은 패턴 결과를 기다리지 않는다 — 입력 순간에 정해진다.</summary>
+        [Test]
+        public void NodeConditionsDoNotNeedPatternOutcome()
+        {
+            var matched = Make(EffectTiming.NodeImpact, condition: EffectCondition.Matched);
+            Assert.IsFalse(matched.NeedsOutcome);
+            Assert.IsTrue(matched.IsNodeCondition);
+            Assert.IsTrue(matched.IsEventDriven);
+            Assert.IsTrue(Make(EffectTiming.Impact, condition: EffectCondition.Evade).NeedsOutcome);
+        }
+
+        /// <summary>Always = 적중 전부, Matched = 정타만, OffKey = 변칙타만. 패턴 결과 조건은 노드에서 안 뜬다.</summary>
+        [Test]
+        public void MatchesNodeFollowsNodeResult()
+        {
+            var always = Make(EffectTiming.NodeImpact, condition: EffectCondition.Always);
+            Assert.IsTrue(always.MatchesNode(true));
+            Assert.IsTrue(always.MatchesNode(false));
+
+            var matched = Make(EffectTiming.NodeImpact, condition: EffectCondition.Matched);
+            Assert.IsTrue(matched.MatchesNode(true));
+            Assert.IsFalse(matched.MatchesNode(false));
+
+            var offKey = Make(EffectTiming.NodeImpact, condition: EffectCondition.OffKey);
+            Assert.IsFalse(offKey.MatchesNode(true));
+            Assert.IsTrue(offKey.MatchesNode(false));
+
+            Assert.IsFalse(Make(EffectTiming.NodeImpact, condition: EffectCondition.Success).MatchesNode(true));
+        }
+
+        /// <summary>노드 번호가 음수면 모든 노드, 아니면 그 노드만.</summary>
+        [Test]
+        public void AppliesToNodeHonorsIndex()
+        {
+            Assert.IsTrue(Make(EffectTiming.NodeImpact, nodeIndex: -1).AppliesToNode(3));
+            Assert.IsTrue(Make(EffectTiming.NodeImpact, nodeIndex: 2).AppliesToNode(2));
+            Assert.IsFalse(Make(EffectTiming.NodeImpact, nodeIndex: 2).AppliesToNode(1));
+        }
+
         [Test]
         public void PatternStartUsesQueueTime()
         {

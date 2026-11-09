@@ -75,7 +75,7 @@ public class EngageSlotsTests
     [Test]
     public void SlotHeightNeverComesFromTheOffsets()
     {
-        // 오프셋은 평면이다. 높이는 duelHeightCurve가 드는 독립 축이라 여기서 나오면 안 된다.
+        // 오프셋은 평면이다. 높이는 노드 높이 커브가 드는 독립 축이라 여기서 나오면 안 된다.
         var offsets = new List<Vector2> { new Vector2(3f, 4f) };
         Vector3 origin = new Vector3(0f, 5f, 0f);
 

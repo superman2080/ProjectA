@@ -69,7 +69,7 @@ namespace PatternSpace
     }
 
     /// <summary>
-    /// 박 클립 라이브러리 — 애니메이션 클립마다 트림·자연 박·지정 박·속성을 모은 에셋(<c>Tools/Beat Clip Tool</c>이 채운다).
+    /// 박 클립 라이브러리 — 애니메이션 클립마다 트림·자연 박·지정 박·속성을 모은 에셋(<c>Pattern Studio › 박 라이브러리</c>이 채운다).
     ///
     /// <para><b>패턴은 값을 복사해 가되 연결된 채로 남는다</b>(<see cref="ClipAlignment.LibraryEntryId"/>).
     /// 런타임은 패턴 안의 값만 읽으므로 이 에셋을 참조하지 않는다 — 연결과 동기화는 에디터 전용이다

@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// <c>Tools/Beat Clip Tool</c> — 애니메이션 클립마다 "몇 박인가"를 모으고, 원하는 박 수와 속성(공격/수비)을 지정한다(Plan 1).
+/// <c>Pattern Studio › 박 라이브러리</c> — 애니메이션 클립마다 "몇 박인가"를 모으고, 원하는 박 수와 속성(공격/수비)을 지정한다(Plan 1).
 ///
 /// <para><b>지정 박은 최대 박으로 클램프한다</b> — 배속 ≥ 1 원칙이 입력 단계에서 강제된다.
 /// 박은 패턴에 살고 BPM은 곡이 정하므로 <b>곡 검사</b>가 "이 박 수가 성립하지 않는 곡"을 센다.</para>
@@ -17,7 +17,7 @@ using UnityEngine;
 /// 찍은 마크는 라이브러리 원소에 저장되고, <c>Pattern Action Editor</c>는 클립 대신 이 데이터를 골라 패턴에 넣는다.
 /// 노드마다 같은 클립의 마크를 다시 찍는 반복이 없어지는 것이 이 툴의 목적이다.</para>
 /// </summary>
-public class BeatClipToolWindow : EditorWindow
+public class BeatClipToolWindow : StudioPanel
 {
     private const string LibraryPath = "Assets/04. Datas/BeatClips/BeatClipLibrary.asset";
 
@@ -76,9 +76,6 @@ public class BeatClipToolWindow : EditorWindow
             usersCache[id] = n + 1;
         }
     }
-
-    [MenuItem("Tools/Beat Clip Tool")]
-    private static void Open() => GetWindow<BeatClipToolWindow>("Beat Clip Tool");
 
     private void OnEnable()
     {
@@ -558,7 +555,7 @@ public class BeatClipToolWindow : EditorWindow
             var role = (BeatClipRole)EditorGUILayout.MaskField((int)entry.Role, new[] { "공격", "수비" }, GUILayout.Width(70f))
                        & BeatClipRole.Both;
             // 트림은 Pattern Action Editor가 한다 — 여기서는 트림에서 나온 박 값만 보인다(트림이 바뀌면 따라 바뀐다).
-            GUILayout.Label(new GUIContent(natural.ToString("0.00"), $"트림 {seconds:0.00}s @ {library.ReferenceBpm:0} BPM — 트림은 Tools/Pattern Action Editor"),
+            GUILayout.Label(new GUIContent(natural.ToString("0.00"), $"트림 {seconds:0.00}s @ {library.ReferenceBpm:0} BPM — 트림은 Pattern Studio › 3 동작"),
                             GUILayout.Width(50f));
             GUILayout.Label(BeatClipAssign.FormatBeats(max), GUILayout.Width(50f));
 
@@ -636,28 +633,25 @@ public class BeatClipToolWindow : EditorWindow
             if (preview.DrawView(PreviewHeight, actors, "프리뷰 리그(플레이어·적 프리팹)를 지정하면 포즈가 보입니다.")) Repaint();
             preview.DrawScrubber(clip, editStart, editImpact, editEnd);
 
-            using (new EditorGUILayout.HorizontalScope())
+            var marks = new ClipMarkEditor.Marks(editStart, editImpact, editEnd);
+            bool auto = false;
+            ClipMarkEditor.DrawButtons(ref marks, preview.Scrub, extraButtons: () =>
             {
-                if (GUILayout.Button("Mark Start")) editStart = preview.Scrub;
-                if (GUILayout.Button("Mark Impact")) editImpact = preview.Scrub;
-                if (GUILayout.Button("Mark End")) editEnd = preview.Scrub;
-                if (GUILayout.Button("Impact 지우기", GUILayout.Width(100f))) editImpact = 0f;
-                if (GUILayout.Button("자동 임팩트", GUILayout.Width(90f))) { AutoImpact(clip); GUIUtility.ExitGUI(); }
-            }
+                if (GUILayout.Button("Impact 지우기", GUILayout.Width(100f))) marks.Impact = 0f;
+                if (GUILayout.Button("자동 임팩트", GUILayout.Width(90f))) auto = true;
+            });
+            editStart = marks.Start; editImpact = marks.Impact; editEnd = marks.End;
+            if (auto) { AutoImpact(clip); GUIUtility.ExitGUI(); }
             if (!string.IsNullOrEmpty(autoImpactMessage)) EditorGUILayout.HelpBox(autoImpactMessage, MessageType.None);
 
-            editStart = Mathf.Clamp(EditorGUILayout.FloatField("Start (clip s)", editStart), 0f, clip.length);
-            editImpact = Mathf.Max(EditorGUILayout.FloatField("Impact (clip s, 0 = 없음)", editImpact), 0f);
-            editEnd = Mathf.Clamp(EditorGUILayout.FloatField("End (clip s)", editEnd), 0f, clip.length);
+            ClipMarkEditor.DrawFields(ref marks, clip.length);
+            editStart = marks.Start; editImpact = marks.Impact; editEnd = marks.End;
 
             float seconds = (editEnd - editStart) / Mathf.Max(entry.Alignment.Speed, 0.01f);
             EditorGUILayout.LabelField("길이",
                 $"{editEnd - editStart:0.000}s · 자연 박 {BeatClip.NaturalBeats(seconds, library.ReferenceBpm):0.00} @ {library.ReferenceBpm:0} BPM");
 
-            if (editEnd <= editStart)
-                EditorGUILayout.HelpBox("End가 Start보다 뒤여야 합니다.", MessageType.Warning);
-            if (editImpact > 0f && (editImpact < editStart || editImpact > editEnd))
-                EditorGUILayout.HelpBox("Impact가 Start~End 밖입니다 — 쓰는 슬롯에서 트림 끝으로 폴백합니다.", MessageType.Warning);
+            ClipMarkEditor.DrawRangeWarnings(marks);
 
             int users = usersCache != null && usersCache.TryGetValue(entry.Id, out int count) ? count : 0;
 
@@ -673,7 +667,7 @@ public class BeatClipToolWindow : EditorWindow
 
     /// <summary>
     /// 칼끝 궤적으로 임팩트를 추정해 편집 중 값만 채운다(저장은 Apply). 추가 칼질은 슬롯 소유라 여기 없다 —
-    /// 결과 줄에 보이기만 한다. 분석은 플레이어 리그로 한다(<c>Tools/Slash Path Tool</c>과 같은 설정).
+    /// 결과 줄에 보이기만 한다. 분석은 플레이어 리그로 한다(<c>Pattern Studio › 1 클립 준비</c>과 같은 설정).
     /// </summary>
     private void AutoImpact(AnimationClip clip)
     {

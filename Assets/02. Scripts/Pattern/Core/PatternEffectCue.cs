@@ -17,7 +17,17 @@ namespace PatternSpace
         Parry,
 
         /// <summary>적이 물러났다(<c>evadeStateName</c>). <c>Attacker.Enemy</c>에서는 플레이어 피격이다.</summary>
-        Evade
+        Evade,
+
+        /// <summary>
+        /// <b>그 노드</b>를 정타(링이 가리키는 키)로 쳤다. <see cref="EffectTiming.NodeImpact"/>에서만 유효한 노드 결과다 —
+        /// 위 셋(패턴 전체 결과)과 섞지 않는다(docs/NodeImpactEffect D2).
+        /// <para><b>⚠ 노드 결과 값은 enum 끝에 있어야 한다</b>(서수가 직렬화 키).</para>
+        /// </summary>
+        Matched,
+
+        /// <summary><b>그 노드</b>를 변칙타(창 안 + 다른 키)로 쳤다. <see cref="EffectTiming.NodeImpact"/>에서만 유효하다.</summary>
+        OffKey
     }
 
     /// <summary>이펙트 시각의 기준점. 전부 패턴 진행상의 지점이며 <b>새 시계를 만들지 않는다</b>.</summary>
@@ -63,7 +73,17 @@ namespace PatternSpace
         /// <para><b>⚠ 조건은 <see cref="EffectCondition.Always"/>만 유효하다</b> — 그 순간 성패가 아직 안 정해졌다.
         /// <b>⚠ enum 끝에 있어야 한다</b>(서수가 직렬화 키).</para>
         /// </summary>
-        NodeHit
+        NodeHit,
+
+        /// <summary>
+        /// 노드 입력이 <b>적중(정타·변칙타)</b>했을 때 그 입력의 <b>칼이 닿는 순간</b>(docs/NodeImpactEffect).
+        /// 시각은 플레이어 베기·적 맞는 동작과 같은 함수(<c>KeySlashPlayback.Resolve(...).ImpactAt</c>)가 정하고,
+        /// 다음 입력이 그 베기를 끊으면 발사하지 않는다. <see cref="PatternEffectCue.NodeIndex"/>가 0 이상이면 그 노드만, 음수면 모든 노드.
+        ///
+        /// <para>조건은 노드 결과(<see cref="EffectCondition.Always"/> = 적중 전부 · <see cref="EffectCondition.Matched"/> ·
+        /// <see cref="EffectCondition.OffKey"/>)만 유효하다. <b>⚠ enum 끝에 있어야 한다</b>(서수가 직렬화 키).</para>
+        /// </summary>
+        NodeImpact
     }
 
     /// <summary>이펙트가 붙는 기준 Transform. 실제 배선은 <c>PatternEffectDirector</c>가 든다.</summary>
@@ -206,14 +226,47 @@ namespace PatternSpace
         /// </summary>
         public bool IsUsable => prefab != null || sfx != null;
 
-        /// <summary>성패가 정해져야만 뜰 수 있는 큐인가.</summary>
-        public bool NeedsOutcome => condition != EffectCondition.Always;
+        /// <summary>
+        /// <b>패턴 전체</b> 성패가 정해져야만 뜰 수 있는 큐인가(<c>Success</c>·<c>Parry</c>·<c>Evade</c>).
+        /// 노드 결과 조건(<see cref="IsNodeCondition"/>)은 여기 들지 않는다 — 입력 순간에 이미 정해진다.
+        /// </summary>
+        public bool NeedsOutcome => condition != EffectCondition.Always && !IsNodeCondition;
+
+        /// <summary>노드 결과 조건(정타·변칙타)인가. <see cref="EffectTiming.NodeImpact"/>에서만 유효하다.</summary>
+        public bool IsNodeCondition => condition == EffectCondition.Matched || condition == EffectCondition.OffKey;
+
+        /// <summary>
+        /// 타이밍과 조건의 짝이 맞는가. <see cref="EffectTiming.NodeImpact"/>는 <c>Always</c>·노드 결과만,
+        /// 나머지 타이밍은 노드 결과를 못 쓴다(패턴 결과와 노드 결과를 섞지 않는다, docs/NodeImpactEffect D2).
+        /// 사건 타이밍(<c>MashHit</c>·<c>NodeHit</c>)의 '<c>Always</c>만' 규칙은 별도로 <see cref="NeedsOutcome"/>이 잡는다.
+        /// </summary>
+        public bool IsConditionValidForTiming => timing == EffectTiming.NodeImpact
+            ? condition == EffectCondition.Always || IsNodeCondition
+            : !IsNodeCondition;
+
+        /// <summary>
+        /// 이 노드 입력 결과에서 뜨는가(<see cref="EffectTiming.NodeImpact"/> 전용). <c>Always</c> = 적중 전부.
+        /// <paramref name="matched"/> = 정타(아니면 변칙타). 헛손질은 호출하는 쪽이 이미 거른다.
+        /// </summary>
+        public bool MatchesNode(bool matched)
+        {
+            switch (condition)
+            {
+                case EffectCondition.Always: return true;
+                case EffectCondition.Matched: return matched;
+                case EffectCondition.OffKey: return !matched;
+                default: return false;
+            }
+        }
+
+        /// <summary>이 큐가 노드 <paramref name="node"/>에 걸리는가 — <see cref="NodeIndex"/>가 음수면 모든 노드.</summary>
+        public bool AppliesToNode(int node) => nodeIndex < 0 || nodeIndex == node;
 
         /// <summary>
         /// 이 큐가 <b>시각이 아니라 사건에 붙는가</b>. true면 <see cref="ResolveTime"/>이 의미를 갖지 않으므로
         /// 예약을 만들면 안 된다 — 발사는 그 사건이 일어날 때 직접 한다.
         /// </summary>
-        public bool IsEventDriven => timing == EffectTiming.MashHit || timing == EffectTiming.NodeHit;
+        public bool IsEventDriven => timing == EffectTiming.MashHit || timing == EffectTiming.NodeHit || timing == EffectTiming.NodeImpact;
 
         /// <summary><see cref="BladeT"/>가 의미를 갖는가. 다른 앵커에서는 인스펙터·툴이 이 값을 감춘다.</summary>
         public bool UsesBlade => anchor == EffectAnchor.PlayerWeapon;

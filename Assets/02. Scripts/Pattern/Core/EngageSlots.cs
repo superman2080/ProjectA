@@ -12,7 +12,7 @@ namespace PatternSpace
     /// <b>결투 축 로컬 평면</b> 좌표(m)다 — <c>y</c>가 축 방향(앞), <c>x</c>가 그 오른쪽.
     /// 적은 고정이고 플레이어만 움직이므로(CLAUDE.md 11-9) 임팩트 순간이 둘의 유일한 공통 기준이다.</para>
     ///
-    /// <para><b>비율이 아니라 절대 미터다</b> — 리치는 모션의 성질이라 씬 값(<c>DuelBaseDistance</c>)에
+    /// <para><b>비율이 아니라 절대 미터다</b> — 리치는 모션의 성질이라 기본 간격(<c>EnemyDirector.DefaultDuelGap</c>)에
     /// 따라 흔들리면 안 된다.</para>
     ///
     /// <para>계산이 <c>Pattern</c> 에셋 밖에 사는 이유는 하나다: 여기가 asmdef 안이라 테스트할 수 있다.</para>

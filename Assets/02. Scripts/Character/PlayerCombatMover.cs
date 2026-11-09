@@ -147,11 +147,13 @@ public class PlayerCombatMover : MonoBehaviour
     private bool IsCurveDriving()
     {
         if (curveTemplate == null || actionPlayer == null || rolling) return false;
-        if (!Mathf.Approximately(actionPlayer.PlayingImpactAlignTime, curveImpactTime)) return false;
 
-        float relTime = actionPlayer.DuelCurveTime;
+        // 결정타 예약이 없는 패턴은 월드 시계로 돈다 — 그 꼬리도 인수인계 보류 대상이다(docs/PatternStudio A-4).
+        float relTime = UsesWorldClock() ? WorldCurveTime()
+            : Mathf.Approximately(actionPlayer.PlayingImpactAlignTime, curveImpactTime) ? actionPlayer.DuelCurveTime
+            : float.NaN;
 
-        return !float.IsNaN(relTime) && relTime < curveTemplate.DuelCurveEndTime;
+        return !float.IsNaN(relTime) && relTime < curveTemplate.DuelCurveEndTime(curveNodeEndRel);
     }
 
     private void ApplyPlan(EnemyDirector.DuelPlan plan)
@@ -165,7 +167,9 @@ public class PlayerCombatMover : MonoBehaviour
         curveSuspended = false; // 새 계획이 커브를 통째로 갈아끼우므로 재워 둔 것을 되살릴 이유가 없다
 
         Vector3 target = plan.PlayerPosition;
-        target.y = transform.position.y; // 앵커 높이가 실려 붕 뜨지 않게 — 이동은 평면에서만 한다.
+        // 높이는 계획의 지면(EnemyDirector가 무대 중심 Y로 박는다)이다 — 지금 Y를 쓰면 앞 패턴 높이 커브가 착지 전에
+        // 인수인계됐을 때 남은 높이가 새 지면이 되어 패턴마다 누적된다(QA_NodeDuelCurve BUG-1). 접근 이동이 그 높이를 내려놓는다.
+        target.y = plan.PlayerPosition.y;
 
         Vector3 facing = Vector3.ProjectOnPlane(plan.EnemyPosition - target, Vector3.up);
         Quaternion rotation = facing.sqrMagnitude < 1e-6f ? transform.rotation : Quaternion.LookRotation(facing);
@@ -196,6 +200,7 @@ public class PlayerCombatMover : MonoBehaviour
     /// </summary>
     private float curveGroundY;
     private float curveImpactTime;   // 이 커브가 속한 패턴의 임팩트 절대시각(= 주인을 대조하는 신분증)
+    private float[] curveNodeEndRel; // 노드 끝 시각들(임팩트 기준) — 노드별 커브가 자기 구간을 찾는다
     private bool curveSuspended;     // 구르는 동안만 재워 둔다. 끝나면 축을 다시 잡고 이어받는다
 
     /// <summary>
@@ -221,16 +226,41 @@ public class PlayerCombatMover : MonoBehaviour
         if (logDuelCurve)
             Debug.Log($"[DuelCurve] {plan.Template.name} 계획 — 배치간격 " +
                       $"{Vector3.ProjectOnPlane(plan.EnemyPosition - playerTarget, Vector3.up).magnitude:F2}m, " +
-                      $"커브 t {plan.Template.DuelCurveStartTime:F3}~{plan.Template.DuelCurveEndTime:F3}, " +
+                      $"커브 t {plan.Template.DuelCurveStartTime(plan.NodeEndRel):F3}~{plan.Template.DuelCurveEndTime(plan.NodeEndRel):F3}, " +
                       $"도착까지 {plan.PlayerArriveTime - Time.time:F3}s, 임팩트까지 {plan.ImpactTime - Time.time:F3}s");
 
         curveTemplate = plan.Template;
         curveEnemyPosition = plan.EnemyPosition;
         curveAxis = plan.Axis;
         curveImpactTime = plan.ImpactTime;
-        curveBaseDistance = Vector3.ProjectOnPlane(plan.EnemyPosition - playerTarget, Vector3.up).magnitude;
-        curveGroundY = transform.position.y;
+        curveNodeEndRel = plan.NodeEndRel;
+        // 상수 구간(커브가 아직 없는 노드)의 기준 — 배치 간격에는 패턴 보정이 이미 들어 있어 DuelGapAt이 한 번 더 더하지 않게 뺀다(BUG-4).
+        curveBaseDistance = Vector3.ProjectOnPlane(plan.EnemyPosition - playerTarget, Vector3.up).magnitude
+                            - plan.Template.DuelDistanceOffset;
+        curveGroundY = playerTarget.y;
+        curveFrozen = 0f;
     }
+
+    /// <summary>
+    /// 이 커브의 패턴에 결정타(정렬 액션)가 걸려 있지 않은가 — 예약도 재생도 이 임팩트의 것이 아니다.
+    /// 키 베기 공격 패턴(특별 처치 아님 · 콤보)이 여기다. 그때 커브는 <see cref="WorldCurveTime"/>을 탄다.
+    /// ⚠ 연타는 제외 — 마무리 일격 예약이 있고, 결정타 이전 구간을 구동하지 않는 규칙(§2-1)이 그대로다.
+    /// </summary>
+    private bool UsesWorldClock() =>
+        !curveTemplate.IsMash
+        && !Mathf.Approximately(actionPlayer.PlayingImpactAlignTime, curveImpactTime)
+        && !Mathf.Approximately(actionPlayer.PendingImpactAlignTime, curveImpactTime);
+
+    /// <summary>
+    /// 임팩트 기준 월드 시계(docs/PatternStudio A-2) — <c>Time.time − 임팩트 − 정지 누적</c>.
+    /// 계획(<c>CharacterActionPlayer.CurveRelToWorld</c>: 슬롯이 비면 <c>impact + rel</c>)·에디터의 <c>t</c>와 같은 축이고,
+    /// 마지막 노드 키 베기가 같은 임팩트에 정렬돼 있어 <c>t = 0</c>의 리치가 맞는다.
+    /// 시계가 계획 자신의 임팩트에서 파생되므로 '직전 헤드로 튀는' 부류가 생기지 않는다.
+    /// </summary>
+    private float WorldCurveTime() => Time.time - curveImpactTime - curveFrozen;
+
+    /// <summary>히트스톱으로 얼어 있던 시간의 합. 월드 시계가 그만큼 뒤로 간다(칼이 언 동안 몸이 안 미끄러지게).</summary>
+    private float curveFrozen;
 
     /// <summary>
     /// 커브가 그리는 간격대로 축 위에서 플레이어를 민다. <b>결정타 재생 중 시각은 재생 헤드에서 온다</b>
@@ -246,12 +276,12 @@ public class PlayerCombatMover : MonoBehaviour
         if (float.IsNaN(relTime)) return;
         if (preFinal) logPreFinalFrames++;
 
-        float gap = curveTemplate.DuelGapAt(relTime, curveBaseDistance);
+        float gap = curveTemplate.DuelGapAt(relTime, curveBaseDistance, curveNodeEndRel);
 
         Vector3 position = curveEnemyPosition - curveAxis * gap;
 
         // 높이는 간격과 <b>같은 시계·다른 축</b>이다. 커브가 없으면 0이라 지면에 붙는다(예전 동작).
-        position.y = curveGroundY + curveTemplate.DuelHeightAt(relTime);
+        position.y = curveGroundY + curveTemplate.DuelHeightAt(relTime, curveNodeEndRel);
         transform.position = position;
 
         logDriveFrames++;
@@ -288,6 +318,12 @@ public class PlayerCombatMover : MonoBehaviour
             return actionPlayer.PendingDuelCurveTime;
         }
 
+        if (UsesWorldClock())
+        {
+            if (actionPlayer.IsHitStopped) curveFrozen += Time.deltaTime;
+            return WorldCurveTime();
+        }
+
         logBlockedGate++;
         return float.NaN;
     }
@@ -309,7 +345,7 @@ public class PlayerCombatMover : MonoBehaviour
         if (!logDuelCurve || curveTemplate == null) return;
 
         Debug.Log($"[DuelCurve] {curveTemplate.name} 인수인계({reason}) — " +
-                  $"구동 {logDriveFrames}F(결정타 이전 {logPreFinalFrames}F), t {logMinRel:F3}~{logMaxRel:F3} (커브 {curveTemplate.DuelCurveStartTime:F3}~{curveTemplate.DuelCurveEndTime:F3}), " +
+                  $"구동 {logDriveFrames}F(결정타 이전 {logPreFinalFrames}F), t {logMinRel:F3}~{logMaxRel:F3} (커브 {curveTemplate.DuelCurveStartTime(curveNodeEndRel):F3}~{curveTemplate.DuelCurveEndTime(curveNodeEndRel):F3}), " +
                   $"gap {logMinGap:F2}~{logMaxGap:F2}m, 차단 gate {logBlockedGate} / NaN {logBlockedNaN} / moving {logBlockedMoving}");
     }
 
@@ -417,13 +453,13 @@ public class PlayerCombatMover : MonoBehaviour
         // 안 되돌리면 클립이 시작하는 프레임에 그 차이만큼 순간이동한다(Step 10과 같은 이음매 규율).
         // ⚠ 합 구간에서 구르면 커브가 이미 돌고 있다 — 첫 키로 가면 거기로 튀었다가 다음 프레임 현재 값으로
         //   또 튄다. 그때는 '이동이 끝나는 시각의 커브 값'으로 간다(결정타 이전 시계는 월드 시계라 미리 구할 수 있다).
-        float startRel = curveTemplate.DuelCurveStartTime;
+        float startRel = curveTemplate.DuelCurveStartTime(curveNodeEndRel);
         // 시계는 어느 쪽이든 쓴다 — 결정타가 이미 시작한 뒤에 구르기가 끝나도 첫 키로 튀면 안 된다. NaN이면 비교가 false.
         float nowRel = ResolveCurveTime(out _);
         bool curveRunning = nowRel + ResumeBlend > startRel;
         float endRel = curveRunning ? nowRel + ResumeBlend : startRel;
 
-        Vector3 target = curveEnemyPosition - curveAxis * curveTemplate.DuelGapAt(endRel, curveBaseDistance);
+        Vector3 target = curveEnemyPosition - curveAxis * curveTemplate.DuelGapAt(endRel, curveBaseDistance, curveNodeEndRel);
         target.y = transform.position.y;
 
         ScheduleMove(target, curveRunning ? ResumeBlend : curveImpactTime + startRel - Time.time);
