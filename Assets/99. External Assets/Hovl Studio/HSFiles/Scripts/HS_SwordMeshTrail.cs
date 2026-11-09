@@ -611,6 +611,15 @@ namespace Hovl
         /// </summary>
         public void StartTrail()
         {
+            // (프로젝트 수정) 에디터 툴이 PlayableGraph로 클립을 평가하면 Edit 모드에서도 StartSwordTrail 이벤트가 온다
+            // (무기 본 굽기 · Pattern Studio 프리뷰). 여기서 만든 레이어 오브젝트는 씬 루트에 생기는데, 이 스크립트는
+            // ExecuteAlways가 아니라 Edit 모드에서 OnDestroy가 안 불려 영영 남는다. 트레일은 Play 모드에서만 그려지므로
+            // (LateUpdate 첫 줄) Edit 모드에서는 아무것도 하지 않는다.
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
             EnsureTrailPoints();
             EnsureCustomIntermediatePoints();
             EnsureTrailObjects();
