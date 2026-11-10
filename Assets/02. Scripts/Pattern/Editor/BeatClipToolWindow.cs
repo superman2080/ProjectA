@@ -54,6 +54,21 @@ public class BeatClipToolWindow : StudioPanel
     private Dictionary<string, int> usersCache;
     private bool cacheDirty = true;
 
+    // ── 표 가상화 ──
+    private float rowHeight = 22f;    // 실측(Repaint에서 첫 행 높이로 갱신)
+    private readonly Dictionary<AnimationClip, int> clipCounts = new Dictionary<AnimationClip, int>();
+    private float rowsTop;          // 첫 행의 스크롤 내용 좌표 y(Repaint에서 잰다)
+    private int firstRow, lastRow = 64; // 그릴 행 범위(Layout에서 정한다)
+    private readonly Dictionary<AnimationClip, GUIContent> clipLabels = new Dictionary<AnimationClip, GUIContent>();
+
+    private GUIContent ClipLabel(AnimationClip clip)
+    {
+        if (clip == null) return GUIContent.none;
+        if (!clipLabels.TryGetValue(clip, out var label))
+            clipLabels[clip] = label = new GUIContent(EditorGUIUtility.ObjectContent(clip, typeof(AnimationClip)));
+        return label;
+    }
+
     private void InvalidateCache()
     {
         cacheDirty = true;
@@ -65,8 +80,10 @@ public class BeatClipToolWindow : StudioPanel
         if (!cacheDirty || library == null) return;
         cacheDirty = false;
 
-        driftCache = BeatClipSync.FindDrift(library);
+        clipLabels.Clear();
 
+        // 한 번만 훑는다 — AllSlots는 FindAssets(수십 ms)라 어긋남·연결 수를 따로 세면 두 배가 든다.
+        driftCache = new List<BeatClipSync.Drift>();
         usersCache = new Dictionary<string, int>();
         foreach (var slot in BeatClipAssign.AllSlots())
         {
@@ -74,6 +91,9 @@ public class BeatClipToolWindow : StudioPanel
             if (string.IsNullOrEmpty(id)) continue;
             usersCache.TryGetValue(id, out int n);
             usersCache[id] = n + 1;
+
+            var drift = BeatClipSync.DriftOf(library, slot);
+            if (drift.HasValue) driftCache.Add(drift.Value);
         }
     }
 
@@ -495,10 +515,39 @@ public class BeatClipToolWindow : StudioPanel
         BeatClipEntry remove = null;
         duplicate = null;
 
-        foreach (var entry in VisibleEntries().ToList())
+        // 같은 클립 원소 수 — 행마다 전체를 다시 세면 O(n²)이다.
+        clipCounts.Clear();
+        foreach (var en in library.Entries)
         {
-            if (DrawRow(entry)) remove = entry;
+            var c = en?.Alignment?.Clip;
+            if (c == null) continue;
+            clipCounts.TryGetValue(c, out int n);
+            clipCounts[c] = n + 1;
         }
+
+        var rows = VisibleEntries().ToList();
+
+        // 보이는 행만 그린다 — 프리뷰 재생 중에는 매 프레임 표 전체가 다시 그려진다.
+        // ⚠ 범위는 Layout에서만 정한다(Layout과 다음 이벤트의 컨트롤 수가 같아야 한다).
+        Rect top = GUILayoutUtility.GetRect(0f, 0f);
+        if (Event.current.type == EventType.Repaint) rowsTop = top.y;
+        if (Event.current.type == EventType.Layout)
+        {
+            firstRow = Mathf.Max(0, Mathf.FloorToInt((scroll.y - rowsTop) / rowHeight) - 2);
+            lastRow = firstRow + Mathf.CeilToInt(position.height / rowHeight) + 4;
+        }
+
+        int first = Mathf.Min(firstRow, rows.Count);
+        int last = Mathf.Clamp(lastRow, first, rows.Count);
+
+        if (first > 0) GUILayout.Space(first * rowHeight);
+        for (int i = first; i < last; i++)
+        {
+            if (DrawRow(rows[i])) remove = rows[i];
+            if (i == first && Event.current.type == EventType.Repaint)
+                rowHeight = Mathf.Max(1f, GUILayoutUtility.GetLastRect().height);
+        }
+        if (last < rows.Count) GUILayout.Space((rows.Count - last) * rowHeight);
 
         if (duplicate != null)
         {
@@ -535,8 +584,11 @@ public class BeatClipToolWindow : StudioPanel
             bool nowSelected = EditorGUILayout.Toggle(isSelected, GUILayout.Width(18f));
             if (nowSelected != isSelected) { if (nowSelected) selected.Add(entry.Id); else selected.Remove(entry.Id); }
 
-            EditorGUILayout.ObjectField(a.Clip, typeof(AnimationClip), false, GUILayout.Width(150f));
-            if (library.Entries.Count(en => en?.Alignment?.Clip == a.Clip) > 1)
+            // ObjectField는 그릴 때마다 아이콘·이름을 에셋 DB에서 다시 조회한다(행당 ~0.2ms) — 읽기 전용이라 캐시한 라벨로 그리고 누르면 찾아 준다.
+            if (GUILayout.Button(ClipLabel(a.Clip), EditorStyles.objectField, GUILayout.Width(150f), GUILayout.Height(EditorGUIUtility.singleLineHeight))
+                && a.Clip != null)
+                EditorGUIUtility.PingObject(a.Clip);
+            if (a.Clip != null && clipCounts.TryGetValue(a.Clip, out int sameClip) && sameClip > 1)
                 GUILayout.Label(new GUIContent($"[{a.StartOffset:0.00}~]", "같은 클립의 다른 트림 원소 — 트림 시작으로 구분한다."), GUILayout.Width(50f));
 
             if (GUILayout.Button(new GUIContent("복제", "같은 클립으로 원소를 하나 더 만든다 — 트림을 따로 둘 수 있다(예: 결정타용 · 합용)."),
@@ -561,7 +613,8 @@ public class BeatClipToolWindow : StudioPanel
 
             float beats;
             using (new EditorGUI.DisabledScope(max <= 0f))
-                beats = EditorGUILayout.FloatField(a.Beats, GUILayout.Width(55f));
+                // Delayed — 키 입력마다 반영하면 그때마다 연결된 패턴 전체를 동기화·재검사한다.
+                beats = EditorGUILayout.DelayedFloatField(a.Beats, GUILayout.Width(55f));
 
             if (EditorGUI.EndChangeCheck())
             {

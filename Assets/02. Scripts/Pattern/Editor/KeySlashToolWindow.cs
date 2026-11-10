@@ -760,6 +760,84 @@ public class KeySlashToolWindow : StudioPanel
         return (baked, reused);
     }
 
+    /// <summary>
+    /// 콤보 전체 칼질의 면(docs/ComboAllCuts) — 노드마다 그 변주의 플레이어 클립 · 맞는 동작 · 그 노드 끝 순간의 간격으로
+    /// 칼질 묶음을 만들어 한 벌로 유도하고(마지막 노드 포즈에서 굽는다), 재사용/굽기 규칙은 <see cref="BakeCuts"/>와 같다.
+    /// 결과는 <c>pattern.comboAllCuts</c>에 정의별로 쓴다. 유도가 전부 실패하면 예전 면도 지운다(낡은 면 금지, BUG-3).
+    /// </summary>
+    /// <returns>굽기 수 · 재사용 수 · 정의별 결과 줄(세트 이름 · 면 수).</returns>
+    public static (int baked, int reused, List<string> lines) BakeComboAllCuts(Pattern pattern, KeySlashSet keySet, GameObject playerRig,
+                                                                             IList<EnemyDefinition> targets, float defaultGap)
+    {
+        var lines = new List<string>();
+        var nodeEndRel = pattern.ToolNodeEndRel();
+        var strikes = new List<MeshSliceBakerWindow.CutStrike>();
+
+        for (int i = 0; i < pattern.AllData.Count; i++)
+        {
+            var variant = pattern.ComboVariantAt(i);
+            var enemy = variant == null ? null : keySet != null ? keySet.HitClipOf(variant) : (variant.enemyClip.IsUsable ? variant.enemyClip : null);
+            if (variant == null || enemy == null || variant.clip.ImpactTime <= 0f)
+            {
+                lines.Add($"노드 {i}: 클립·적 클립·Impact 중 빠진 것이 있어 건너뜁니다.");
+                continue;
+            }
+
+            float gap = pattern.DuelGapAt(nodeEndRel[Mathf.Min(i, nodeEndRel.Length - 1)], defaultGap, nodeEndRel);
+            strikes.Add(new MeshSliceBakerWindow.CutStrike(variant.clip, enemy, gap));
+        }
+
+        var cuts = pattern.EditorComboAllCuts;
+        int baked = 0, reused = 0;
+        var results = new List<KeySlashSet.DefinitionCut>();
+
+        try
+        {
+            for (int i = 0; i < targets.Count && strikes.Count > 0; i++)
+            {
+                var def = targets[i];
+                EditorUtility.DisplayProgressBar("콤보 전체 절단 굽기", $"{def.name}", (float)i / targets.Count);
+
+                var messages = new List<string>();
+                if (!MeshSliceBakerWindow.TryDeriveImpactPlanes(playerRig, def.Prefab, strikes, out var meshLocal, out var canonical, out _, messages))
+                {
+                    lines.Add($"{def.name}: 면을 유도하지 못했습니다 — {string.Join(" / ", messages)}");
+                    continue;
+                }
+                foreach (var m in messages) lines.Add($"{def.name}: {m}");
+
+                var existing = def.DeathSliceSets?.FirstOrDefault(s =>
+                    s != null && s.HasBakedBladePlane && SliceMatch.ScoreSet(canonical, s.MatchPlanes, PositionWeight) <= ReuseThreshold);
+                if (existing != null)
+                {
+                    reused++;
+                    results.Add(new KeySlashSet.DefinitionCut { definition = def, planes = canonical });
+                    lines.Add($"{def.name}: 면 {canonical.Length}장 — 기존 '{existing.name}' 재사용");
+                    continue;
+                }
+
+                string setName = $"{def.name}_{pattern.name}_ComboAll".Replace(" ", "");
+                var sliceSet = MeshSliceBakerWindow.BakeForPlanes(def, meshLocal, canonical, strikes[strikes.Count - 1].enemy, setName, out string error);
+                if (sliceSet == null) lines.Add($"{def.name}: 굽기 실패 — {error}");
+                else
+                {
+                    baked++;
+                    results.Add(new KeySlashSet.DefinitionCut { definition = def, planes = canonical });   // 세트가 있을 때만 면을 남긴다(QA BUG-1)
+                    lines.Add($"{def.name}: 면 {canonical.Length}장 — '{sliceSet.name}' 굽기, 조각 {(sliceSet.Skinned && sliceSet.CorpsePrefab != null ? sliceSet.CorpsePrefab.GetComponentsInChildren<SlicePiece>(true).Length : sliceSet.PieceCount)}개");
+                }
+            }
+        }
+        finally
+        {
+            EditorUtility.ClearProgressBar();
+        }
+
+        cuts.Clear();
+        cuts.AddRange(results);
+        foreach (var line in lines) Debug.Log($"[ComboAllCuts] {pattern.name} — {line}", pattern);
+        return (baked, reused, lines);
+    }
+
     /// <summary>저장된 변주와 편집 중인 값에서 절단면을 정하는 것(클립·임팩트들·배속)이 다른가.</summary>
     private bool CutInputsChanged(KeySlashSet.Variant v)
     {

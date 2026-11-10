@@ -110,7 +110,11 @@ namespace PatternSpace
         /// </summary>
         public Variant Resolve(in KeySlashInfo info)
         {
-            if (info.Kind == KeySlashKind.Matched && info.Template != null)
+            // comboPlaysAlways면 변칙타·예정 시작도 콤보 변주다(docs/ComboAlwaysPlay D2).
+            bool useCombo = info.Kind == KeySlashKind.Matched
+                || (info.Template != null && info.Template.ComboPlaysAlways
+                    && (info.Kind == KeySlashKind.OffKey || info.Kind == KeySlashKind.Scheduled));
+            if (useCombo && info.Template != null)
             {
                 var combo = info.Template.ComboVariantAt(info.NodePosition);
                 if (combo != null) return combo;

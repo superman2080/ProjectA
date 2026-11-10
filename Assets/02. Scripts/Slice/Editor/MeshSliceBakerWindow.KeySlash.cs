@@ -63,15 +63,49 @@ namespace SliceSpace.EditorTools
             ClipAlignment playerClip, ClipAlignment enemyClip, float duelDistance,
             out SlicePlane[] meshLocal, out SlicePlane[] canonical, out float[] cutTimes, List<string> messages)
         {
+            return TryDeriveImpactPlanes(playerPrefabAsset, enemyPrefabAsset,
+                new[] { new CutStrike(playerClip, enemyClip, duelDistance) }, out meshLocal, out canonical, out cutTimes, messages);
+        }
+
+        /// <summary>칼질 묶음 하나 — 플레이어 클립(임팩트들) · 그때 적이 맞는 클립 · 그 순간의 결투 간격(docs/ComboAllCuts D4).</summary>
+        public readonly struct CutStrike
+        {
+            public readonly ClipAlignment player;
+            public readonly ClipAlignment enemy;
+            public readonly float duelDistance;
+
+            public CutStrike(ClipAlignment player, ClipAlignment enemy, float duelDistance)
+            {
+                this.player = player;
+                this.enemy = enemy;
+                this.duelDistance = duelDistance;
+            }
+        }
+
+        /// <summary>
+        /// 칼질 묶음 여러 개(콤보 노드들)의 면을 한 벌로 유도한다 — 묶음마다 자기 간격·자기 적 포즈에서 골반 로컬로 옮겨 두고,
+        /// <b>마지막 묶음</b>의 적 임팩트 포즈(= 굽기 포즈)에서 꺼낸다. 원소 하나면 예전 한 클립 유도와 같다.
+        /// <paramref name="cutTimes"/>는 남은 면의 플레이어 클립 시각(묶음이 여럿이면 묶음끼리 겹칠 수 있다 — 로그용).
+        /// </summary>
+        public static bool TryDeriveImpactPlanes(
+            GameObject playerPrefabAsset, GameObject enemyPrefabAsset, IList<CutStrike> strikes,
+            out SlicePlane[] meshLocal, out SlicePlane[] canonical, out float[] cutTimes, List<string> messages)
+        {
             meshLocal = System.Array.Empty<SlicePlane>();
             canonical = System.Array.Empty<SlicePlane>();
             cutTimes = System.Array.Empty<float>();
 
-            if (playerClip?.Clip == null || enemyClip?.Clip == null) { messages?.Add("플레이어·적 클립을 모두 지정하세요."); return false; }
-            if (playerClip.ImpactTime <= 0f) { messages?.Add("판정 임팩트(Impact)가 없습니다. 마지막 베기 프레임에 찍으세요."); return false; }
+            if (strikes == null || strikes.Count == 0) { messages?.Add("칼질이 없습니다."); return false; }
+            foreach (var st in strikes)
+            {
+                if (st.player?.Clip == null || st.enemy?.Clip == null) { messages?.Add("플레이어·적 클립을 모두 지정하세요."); return false; }
+                if (st.player.ImpactTime <= 0f) { messages?.Add($"'{st.player.Clip.name}'에 판정 임팩트(Impact)가 없습니다. 마지막 베기 프레임에 찍으세요."); return false; }
+            }
             if (playerPrefabAsset == null || enemyPrefabAsset == null) { messages?.Add("플레이어·적 리그가 없습니다."); return false; }
 
-            var times = CutTimes(playerClip);
+            var final = strikes[strikes.Count - 1];
+            var enemyClip = final.enemy;
+            float duelDistance = final.duelDistance;
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefabAsset);
             var enemy = (GameObject)PrefabUtility.InstantiatePrefab(enemyPrefabAsset);
@@ -88,7 +122,7 @@ namespace SliceSpace.EditorTools
                 player.hideFlags = HideFlags.HideAndDontSave;
                 enemy.hideFlags = HideFlags.HideAndDontSave;
 
-                // 표준 결투 배치 — canonical 평면의 정의가 이 배치다(TryDerivePlanes와 같다).
+                // 표준 결투 배치 — canonical 평면의 정의가 이 배치다(TryDerivePlanes와 같다). 굽기 포즈는 마지막 묶음의 간격.
                 Vector3 enemyPos = Vector3.forward * duelDistance;
                 Quaternion enemyRot = Quaternion.Euler(0f, 180f, 0f);
                 player.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -105,16 +139,18 @@ namespace SliceSpace.EditorTools
                 Transform hips = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
                 if (hips == null) hips = enemy.transform;
 
-                float dt = 1f / Mathf.Max(playerClip.Clip.frameRate > 0f ? playerClip.Clip.frameRate : 30f, 1f);
-
-                // 1) 임팩트마다 — 그 순간 골반 로컬의 면
+                // 1) 묶음마다, 임팩트마다 — 그 순간 골반 로컬의 면
                 var localPoints = new List<Vector3>();
                 var localNormals = new List<Vector3>();
                 var kept = new List<float>();
 
-                foreach (float tp in times)
+                foreach (var strike in strikes)
+                foreach (float tp in CutTimes(strike.player))
                 {
-                    PoseEnemy(enemy, enemyClip.Clip, EnemyTimeFor(playerClip, enemyClip, tp), enemyPos, enemyRot);
+                    var playerClip = strike.player;
+                    float dt = 1f / Mathf.Max(playerClip.Clip.frameRate > 0f ? playerClip.Clip.frameRate : 30f, 1f);
+                    PoseEnemy(enemy, strike.enemy.Clip, EnemyTimeFor(playerClip, strike.enemy, tp),
+                              Vector3.forward * strike.duelDistance, enemyRot);
 
                     if (!SampleWeapon(player, playerClip.Clip, tp, out Vector3 at, out Vector3 axis))
                     {

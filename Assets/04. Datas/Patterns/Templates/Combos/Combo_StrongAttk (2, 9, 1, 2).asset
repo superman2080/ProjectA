@@ -84,21 +84,130 @@ MonoBehaviour:
     extraImpactTimes: []
     beats: 0
     libraryEntryId: 
-  impactOffset: 0
+  impactOffset: 0.86
   duelDistanceOffset: 0
   retreatDistance: -1
-  duelDistanceCurve:
-    serializedVersion: 2
-    m_Curve: []
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  duelHeightCurve:
-    serializedVersion: 2
-    m_Curve: []
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
+  nodeDuelCurves:
+  - distance:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: -0.96411943
+        value: 1.5
+        inSlope: 0
+        outSlope: -0.42487222
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0
+        value: 1.0903724
+        inSlope: -0.42487222
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    height:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - distance:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: -0.5
+        value: 1.0903724
+        inSlope: 0
+        outSlope: -0.20270526
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0
+        value: 0.9890198
+        inSlope: -0.20270526
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    height:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - distance:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: -0.5
+        value: 0.9890198
+        inSlope: 0
+        outSlope: 0.24012673
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0
+        value: 1.1090832
+        inSlope: 0.24012673
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    height:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - distance:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: -0.5
+        value: 1.1090832
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0
+        value: -1.2
+        inSlope: -0.4887879
+        outSlope: -0.4887879
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    height:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
   engageOffsets: []
   isMash: 0
   mashTargetHits: 10
@@ -107,26 +216,170 @@ MonoBehaviour:
     normal: {x: 0, y: 0, z: 0}
     distance: 0
   hasBladePlane: 0
-  effectCues: []
+  effectCues:
+  - label: VFX_BloodSplash_0
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 4
+    timing: 7
+    nodeIndex: 0
+    timeOffset: 0
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 0.8, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: VFX_BloodSplash_1
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 4
+    timing: 7
+    nodeIndex: 1
+    timeOffset: 0
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1, z: -0.5}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: VFX_BloodSplash_2
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 4
+    timing: 7
+    nodeIndex: 2
+    timeOffset: 0
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1, z: -0.5}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: VFX_BloodSplash_3
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 4
+    timing: 7
+    nodeIndex: 3
+    timeOffset: 0
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1, z: -0.5}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: Impact_0
+    prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 3
+    timeOffset: -0.25
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0.5, y: 1, z: -0.5}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: Impact_1
+    prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 3
+    timeOffset: -0.17
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: -0.5, y: 1, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: 80502e18f68bb734b9dded7bb8d2e750, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: Impact_2
+    prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 3
+    timeOffset: -0.1
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1.5, z: 0.3}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: 80502e18f68bb734b9dded7bb8d2e750, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: Impact_3
+    prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 3
+    timeOffset: 0
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1.5, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
   comboVariants:
   - clip:
       clip: {fileID: 7400000, guid: 1fce615e660122d45b99d8ea2b4f572d, type: 2}
       startOffset: 0
       duration: 0.45564753
       impactTime: 0.32350314
-      speed: 1
+      speed: 1.5
       extraImpactTimes: []
       beats: 0
       libraryEntryId: 
     enemyClip:
-      clip: {fileID: 0}
+      clip: {fileID: 7400000, guid: 066cb670fedc04f45a0c7df208ce85e8, type: 2}
       startOffset: 0
-      duration: 0
-      impactTime: 0
+      duration: 0.6333334
+      impactTime: 0.043901265
       speed: 1
       extraImpactTimes: []
       beats: 0
-      libraryEntryId: 
+      libraryEntryId: 5e769fbe6bd744558b5a3e005f656a2f
     bladePlanes: []
     definitionCuts: []
   - clip:
@@ -134,19 +387,19 @@ MonoBehaviour:
       startOffset: 0
       duration: 0.55872047
       impactTime: 0.42732498
-      speed: 1
+      speed: 1.5
       extraImpactTimes: []
       beats: 0
       libraryEntryId: 
     enemyClip:
-      clip: {fileID: 0}
+      clip: {fileID: 7400000, guid: ba3aea449950e0249b2cf236dd7b7c00, type: 2}
       startOffset: 0
-      duration: 0
-      impactTime: 0
+      duration: 0.71713984
+      impactTime: 0.06841118
       speed: 1
       extraImpactTimes: []
       beats: 0
-      libraryEntryId: 
+      libraryEntryId: 34354a28170d4c7d8720e959ac923d1f
     bladePlanes: []
     definitionCuts: []
   - clip:
@@ -154,19 +407,19 @@ MonoBehaviour:
       startOffset: 0
       duration: 0.72634405
       impactTime: 0.5985569
-      speed: 1
+      speed: 1.25
       extraImpactTimes: []
       beats: 0
       libraryEntryId: 
     enemyClip:
-      clip: {fileID: 0}
+      clip: {fileID: 7400000, guid: 066cb670fedc04f45a0c7df208ce85e8, type: 2}
       startOffset: 0
-      duration: 0
-      impactTime: 0
+      duration: 0.6333334
+      impactTime: 0.043901265
       speed: 1
       extraImpactTimes: []
       beats: 0
-      libraryEntryId: 
+      libraryEntryId: 5e769fbe6bd744558b5a3e005f656a2f
     bladePlanes: []
     definitionCuts: []
   - clip:
@@ -174,18 +427,49 @@ MonoBehaviour:
       startOffset: 0
       duration: 1.9000001
       impactTime: 0.9641195
-      speed: 1
+      speed: 2.25
       extraImpactTimes: []
       beats: 0
       libraryEntryId: 
     enemyClip:
-      clip: {fileID: 0}
+      clip: {fileID: 7400000, guid: ba3aea449950e0249b2cf236dd7b7c00, type: 2}
       startOffset: 0
-      duration: 0
-      impactTime: 0
+      duration: 0.71713984
+      impactTime: 0.06841118
       speed: 1
       extraImpactTimes: []
       beats: 0
-      libraryEntryId: 
-    bladePlanes: []
-    definitionCuts: []
+      libraryEntryId: 34354a28170d4c7d8720e959ac923d1f
+    bladePlanes:
+    - normal: {x: -0.964554, y: -0.009611726, z: -0.26371053}
+      distance: 0.10929016
+    definitionCuts:
+    - definition: {fileID: 11400000, guid: 717046d96ae1fdd48a90a1a922ee9cac, type: 2}
+      planes:
+      - normal: {x: -0.964554, y: -0.009611726, z: -0.26371053}
+        distance: 0.10929016
+    - definition: {fileID: 11400000, guid: 96490b6e9479250438249733a0a768de, type: 2}
+      planes:
+      - normal: {x: -0.964554, y: -0.0096116355, z: -0.26371044}
+        distance: 0.10929003
+  comboAllCuts:
+  - definition: {fileID: 11400000, guid: 717046d96ae1fdd48a90a1a922ee9cac, type: 2}
+    planes:
+    - normal: {x: -0.9252385, y: -0.2529929, z: -0.28271604}
+      distance: 0.1655718
+    - normal: {x: 0.91867363, y: 0.39470333, z: -0.015750287}
+      distance: -0.44794813
+    - normal: {x: -0.8727025, y: -0.44487038, z: -0.20119818}
+      distance: 0.34523484
+    - normal: {x: -0.964554, y: -0.009611726, z: -0.26371053}
+      distance: 0.10929016
+  - definition: {fileID: 11400000, guid: 96490b6e9479250438249733a0a768de, type: 2}
+    planes:
+    - normal: {x: -0.931143, y: -0.11130951, z: -0.34725055}
+      distance: 0.02579138
+    - normal: {x: 0.91867363, y: 0.3947033, z: -0.015750168}
+      distance: -0.44794828
+    - normal: {x: -0.8839172, y: -0.32093138, z: -0.34013736}
+      distance: 0.18090206
+    - normal: {x: -0.964554, y: -0.0096116355, z: -0.26371044}
+      distance: 0.10929003

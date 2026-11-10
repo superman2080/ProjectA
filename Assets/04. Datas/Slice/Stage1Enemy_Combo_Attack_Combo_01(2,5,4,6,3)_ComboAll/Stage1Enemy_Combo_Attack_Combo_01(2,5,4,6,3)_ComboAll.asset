@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 297f4fd10214bd14fb0b8fb0fbdf0d11, type: 3}
+  m_Name: Stage1Enemy_Combo_Attack_Combo_01(2,5,4,6,3)_ComboAll
+  m_EditorClassIdentifier: Assembly-CSharp::SliceSpace.SliceSet
+  originalPrefab: {fileID: 474537936491080402, guid: 4315d2d15935c8b4db2df95582a5e393, type: 3}
+  piecePrefabs: []
+  pieceLocalOffsets: []
+  pieceScatterDirs: []
+  bakedPlanes:
+  - normal: {x: -0.15958206, y: -0.055105798, z: -0.9856454}
+    distance: 0.9193186
+  - normal: {x: -0.5371624, y: -0.14328001, z: 0.8312204}
+    distance: -0.9958313
+  - normal: {x: -0.13472833, y: -0.21923384, z: -0.96632546}
+    distance: 1.2180662
+  - normal: {x: 0.003348461, y: -0.44284996, z: -0.8965895}
+    distance: 0.8235848
+  - normal: {x: 0.17665052, y: 0.012962816, z: 0.9841883}
+    distance: -1.2464631
+  - normal: {x: -0.16236085, y: -0.106005654, z: 0.9810208}
+    distance: -1.0456504
+  bakedBladePlane:
+    normal: {x: -0.15958208, y: -0.9856454, z: 0.055105917}
+    distance: 0.91931826
+  hasBakedBladePlane: 1
+  bakedBladePlanes:
+  - normal: {x: -0.15958208, y: -0.9856454, z: 0.055105917}
+    distance: 0.91931826
+  - normal: {x: -0.5371625, y: 0.8312204, z: 0.1432799}
+    distance: -0.995831
+  - normal: {x: -0.13472834, y: -0.9663254, z: 0.21923393}
+    distance: 1.2180657
+  - normal: {x: 0.0033484611, y: -0.89658946, z: 0.44285005}
+    distance: 0.8235844
+  - normal: {x: 0.17665054, y: 0.9841883, z: -0.0129629355}
+    distance: -1.2464628
+  - normal: {x: -0.16236086, y: 0.9810208, z: 0.10600555}
+    distance: -1.04565
+  shape: 5
+  skinned: 1
+  corpsePrefab: {fileID: 6109611032365653173, guid: ba4faacaa2739454f870a7652d90a815, type: 3}
+  rootPieceIndex: 2
+  bakedPoseClip: {fileID: 7400000, guid: ba3aea449950e0249b2cf236dd7b7c00, type: 2}
+  bakedPoseTime: 0.086543635
+  initialPoolSize: 2
+  maxPoolSize: 8

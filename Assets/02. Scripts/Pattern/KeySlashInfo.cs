@@ -14,6 +14,12 @@ namespace PatternSpace
 
         /// <summary>연타 타격. 콤보·대미지는 연타 경로(<c>OnMashHit</c>)가 따로 다룬다.</summary>
         Mash,
+
+        /// <summary>
+        /// 입력이 아니라 예정 시작 — <c>comboPlaysAlways</c> 콤보의 노드가 예정 시각까지 안 눌렸다(<c>PatternHandler.OnComboNodeCue</c>).
+        /// 대미지·판정과 무관하고 클립만 정시에 친 것처럼 튼다(docs/ComboAlwaysPlay).
+        /// </summary>
+        Scheduled,
     }
 
     /// <summary>
@@ -55,8 +61,9 @@ namespace PatternSpace
         public readonly float NextNoteTime;
 
         public KeySlashInfo(int pointIndex, int pressCount, KeySlashKind kind, Pattern template, int nodePosition, bool isLastNode, float deadline,
-                            float bpm = 0f, float nextNoteTime = float.NaN)
+                            float bpm = 0f, float nextNoteTime = float.NaN, bool animates = true)
         {
+            Animates = animates;
             Bpm = bpm;
             NextNoteTime = nextNoteTime;
             PointIndex = pointIndex;
@@ -67,6 +74,12 @@ namespace PatternSpace
             IsLastNode = isLastNode;
             Deadline = deadline;
         }
+
+        /// <summary>
+        /// 이 입력이 클립을 트는가. false = <c>comboPlaysAlways</c> 콤보가 판정 대상인 동안의 헛손질 · 이미 시작한 노드에 대한 늦은 입력 —
+        /// 진행 중인 콤보 클립을 끊지 않는다(docs/ComboAlwaysPlay D5). 판정·점수·대미지·변주 기록은 그대로다. 정하는 곳은 <c>PatternHandler</c> 하나.
+        /// </summary>
+        public readonly bool Animates;
 
         /// <summary>적에게 닿는 입력인가(정타·변칙타).</summary>
         public bool Lands => Kind == KeySlashKind.Matched || Kind == KeySlashKind.OffKey;

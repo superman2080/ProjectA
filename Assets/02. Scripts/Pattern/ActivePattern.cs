@@ -92,6 +92,12 @@ namespace PatternSpace
         /// </summary>
         public int NextCueNode { get; set; }
 
+        /// <summary>
+        /// <c>comboPlaysAlways</c> 콤보에서 클립을 아직 안 튼 첫 노드(docs/ComboAlwaysPlay D4). 노드 p를 입력하면 p ≥ 커서일 때만
+        /// 그 입력이 클립을 틀고 커서 = p + 1, 예정 시각이 지나면 <c>PatternHandler</c>가 예정 시작을 내고 한 칸 민다.
+        /// </summary>
+        public int NextComboNode { get; set; }
+
         public int ExpectedPointIndex => Template.AllData[CurrentPosition].index;
 
         /// <summary>

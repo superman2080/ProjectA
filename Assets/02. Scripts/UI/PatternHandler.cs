@@ -283,6 +283,12 @@ public class PatternHandler : MonoBehaviour
     /// </summary>
     public event Action<ExchangeCueInfo> OnExchangeCue;
 
+    /// <summary>
+    /// <c>comboPlaysAlways</c> 콤보의 노드가 예정 시각까지 안 눌렸다 — 정시에 친 것처럼 그 노드의 콤보 클립을 튼다
+    /// (<c>Kind = Scheduled</c>, 대미지·판정 없음, docs/ComboAlwaysPlay D3). 노드마다 입력과 이것 중 먼저 오는 쪽 하나뿐이다.
+    /// </summary>
+    public event Action<KeySlashInfo> OnComboNodeCue;
+
     /// <summary>확장 포인트: 포커스 링이 스폰될 때 (키 인덱스, 노드 타입, 위치) 전달.</summary>
     public event Action<int, NodeType, Vector3> OnFocusRingSpawned;
     /// <summary>확장 포인트: 플레이어가 포커스 링을 실제로 맞췄을 때 (키 인덱스, 노드 타입, 위치, 판정 결과) 전달.</summary>
@@ -322,6 +328,7 @@ public class PatternHandler : MonoBehaviour
         // ⚠ 만료보다 먼저 돈다 — 정체된 패턴도 회수되기 전에 남은 합을 다 낸다.
         //   대체 재생(합 커서) → 놓친 노드 넘기기(판정 커서) 순서여야 넘긴 노드의 합이 대체 재생으로 나간다.
         EmitFallbackCues();
+        EmitComboNodeCues();
         SkipMissedNodes();
         ExpireOverduePatterns();
         ProcessFocusRingSpawns();
@@ -572,7 +579,9 @@ public class PatternHandler : MonoBehaviour
 #endif
         if (!forced && delta > goodWindow)
         {
-            RaiseKeySlash(index, pressCount, KeySlashKind.Whiff, target.Template, -1, false);
+            // comboPlaysAlways 콤보가 판정 대상이면 헛손질이 콤보 클립을 끊지 않는다(D5).
+            RaiseKeySlash(index, pressCount, KeySlashKind.Whiff, target.Template, -1, false,
+                          animates: !target.Template.ComboPlaysAlways);
             return;
         }
 
@@ -599,7 +608,15 @@ public class PatternHandler : MonoBehaviour
         ReleaseRingOf(target, position);
 
         // 키 베기는 판정 이벤트보다 먼저 낸다 — 절단 각도(EnemyDirector)가 '마지막 적중 키'를 같은 프레임의 완료보다 먼저 알아야 한다.
-        RaiseKeySlash(index, pressCount, matched ? KeySlashKind.Matched : KeySlashKind.OffKey, target.Template, position, isLast);
+        // comboPlaysAlways 콤보: 예정 시작으로 이미 튼 노드는 늦은 입력이 다시 틀지 않는다(D3·D5).
+        bool animates = true;
+        if (target.Template.ComboPlaysAlways)
+        {
+            animates = position >= target.NextComboNode;
+            if (animates) target.NextComboNode = position + 1;
+        }
+
+        RaiseKeySlash(index, pressCount, matched ? KeySlashKind.Matched : KeySlashKind.OffKey, target.Template, position, isLast, animates);
 
         OnJudged?.Invoke(result, index);
         OnNodeJudged?.Invoke(new NodeJudgedInfo(target.Template, position, target.NodeCount, index, result, target.IsRetry, matched));
@@ -614,13 +631,14 @@ public class PatternHandler : MonoBehaviour
             CompletePattern(target);
     }
 
-    private void RaiseKeySlash(int index, int pressCount, KeySlashKind kind, Pattern template, int position, bool isLast)
+    private void RaiseKeySlash(int index, int pressCount, KeySlashKind kind, Pattern template, int position, bool isLast,
+                               bool animates = true)
     {
         var target = JudgeTarget;
         float deadline = target != null ? target.Deadline : float.NaN;
 
         OnKeySlash?.Invoke(new KeySlashInfo(index, pressCount, kind, template, position, isLast, deadline,
-                                            songBpm, NextNoteTime(position)));
+                                            songBpm, NextNoteTime(position), animates));
         OnNodeConnected?.Invoke(index, KeyWorldPosition(index));
     }
 
@@ -816,6 +834,27 @@ public class PatternHandler : MonoBehaviour
             if (Time.time < nodeTime + goodWindow) return;
 
             EmitFallbackAt(target, position);
+        }
+    }
+
+    /// <summary>
+    /// 예정 시작 — <c>comboPlaysAlways</c> 판정 대상의 콤보 커서 노드가 예정 시각에 닿았는데 아직 입력이 없으면 지금 낸다
+    /// (docs/ComboAlwaysPlay D3). 창이 닫힐 때가 아니라 예정 시각이다 — 마지막 노드도 와인드업째 정시에 나간다.
+    /// </summary>
+    private void EmitComboNodeCues()
+    {
+        var target = JudgeTarget;
+        if (target == null || target.IsMash || !target.Template.ComboPlaysAlways) return;
+
+        while (target.NextComboNode < target.NodeCount)
+        {
+            int position = target.NextComboNode;
+            if (Time.time < target.StartTime + target.GetInputTime(position)) return;
+
+            target.NextComboNode = position + 1;
+            OnComboNodeCue?.Invoke(new KeySlashInfo(target.Template.AllData[position].index, 0, KeySlashKind.Scheduled,
+                target.Template, position, position == target.NodeCount - 1, target.Deadline,
+                songBpm, NextNoteTime(position)));
         }
     }
 

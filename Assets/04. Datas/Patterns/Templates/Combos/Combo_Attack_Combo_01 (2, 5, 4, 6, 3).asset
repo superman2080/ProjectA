@@ -126,7 +126,7 @@ MonoBehaviour:
     clip: {fileID: 7400000, guid: ba3aea449950e0249b2cf236dd7b7c00, type: 2}
     startOffset: 0
     duration: 0.71713984
-    impactTime: 0.086543635
+    impactTime: 0.06841118
     speed: 1
     extraImpactTimes: []
     beats: 0
@@ -658,3 +658,32 @@ MonoBehaviour:
       planes:
       - normal: {x: -0.16236064, y: 0.9810208, z: 0.106005825}
         distance: -1.0456505
+  comboAllCuts:
+  - definition: {fileID: 11400000, guid: 717046d96ae1fdd48a90a1a922ee9cac, type: 2}
+    planes:
+    - normal: {x: -0.2083407, y: -0.95044, z: 0.230777}
+      distance: 1.0019315
+    - normal: {x: -0.5371625, y: 0.83122045, z: 0.14327992}
+      distance: -0.995831
+    - normal: {x: -0.15952276, y: -0.9299791, z: 0.33119696}
+      distance: 1.2837188
+    - normal: {x: -0.068302, y: -0.7929255, z: 0.6054784}
+      distance: 0.84220606
+    - normal: {x: 0.16090947, y: 0.9860502, z: -0.042581555}
+      distance: -1.2785962
+    - normal: {x: -0.16236074, y: 0.98102087, z: 0.106005415}
+      distance: -1.0456496
+  - definition: {fileID: 11400000, guid: 96490b6e9479250438249733a0a768de, type: 2}
+    planes:
+    - normal: {x: -0.15958208, y: -0.9856454, z: 0.055105917}
+      distance: 0.91931826
+    - normal: {x: -0.5371625, y: 0.8312204, z: 0.1432799}
+      distance: -0.995831
+    - normal: {x: -0.13472834, y: -0.9663254, z: 0.21923393}
+      distance: 1.2180657
+    - normal: {x: 0.0033484611, y: -0.89658946, z: 0.44285005}
+      distance: 0.8235844
+    - normal: {x: 0.17665054, y: 0.9841883, z: -0.0129629355}
+      distance: -1.2464628
+    - normal: {x: -0.16236086, y: 0.9810208, z: 0.10600555}
+      distance: -1.04565

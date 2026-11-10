@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using EnemySpace;
 using PatternSpace;
+using SliceSpace;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,6 +21,18 @@ public class KeySlashTestBench : MonoBehaviour
     [SerializeField] private CharacterActionPlayer player;
     [SerializeField] private EnemyView enemy;
     [SerializeField] private KeySlashSet keySlashSet;
+
+    [Header("절단 확인")]
+    [Tooltip("벤치 적의 정의 — 콤보 마지막 칼에서 이 정의의 절단 세트를 런타임과 같은 규칙(SliceMatch)으로 골라 시체로 교체한다.")]
+    [SerializeField] private EnemyDefinition enemyDefinition;
+    [Tooltip("EnemyDirector.slicePositionWeight와 같은 값.")]
+    [SerializeField] private float slicePositionWeight = 60f;
+    [Tooltip("시체를 보여 주는 시간(초). 지나면 시체를 치우고 적을 다시 세운다.")]
+    [SerializeField] private float corpseHold = 2.5f;
+
+    private GameObject corpse;
+    private readonly List<GameObject> corpsePieces = new List<GameObject>();   // Launch가 부모에서 떼므로 따로 든다
+    private Coroutine cutRoutine;
 
     [Tooltip("배속 계산용 BPM(박 길이 안에 베기가 끝나도록 올린다). 0이면 저작 배속 그대로. 키 입력에만 쓴다.")]
     [SerializeField] private float bpm = 120f;
@@ -273,9 +286,11 @@ public class KeySlashTestBench : MonoBehaviour
 
             // BPM 0 + 다음 노트 = 트림 끝 → 저작 배속 그대로 재생된다(KeySlashPlayback.Window).
             // 마지막 노드는 런타임처럼 절단 순간(Deadline + ImpactOffset)에 칼이 닿도록 정렬한다 — Impact 이펙트·임팩트음과 같은 순간.
-            Slash(new KeySlashInfo(key, NextPressCount(key), KeySlashKind.Matched, combo, node, last, last ? deadline : float.NaN,
-                                   0f, last ? float.NaN : Time.time + interval));
-            if (!last) yield return new WaitForSeconds(interval);
+            var info = new KeySlashInfo(key, NextPressCount(key), KeySlashKind.Matched, combo, node, last, last ? deadline : float.NaN,
+                                        0f, last ? float.NaN : Time.time + interval);
+            float impactAt = Slash(info);
+            if (last) cutRoutine = StartCoroutine(CutAt(info, impactAt));
+            else yield return new WaitForSeconds(interval);
         }
         comboRoutine = null;
     }
@@ -337,8 +352,10 @@ public class KeySlashTestBench : MonoBehaviour
         return streak;
     }
 
-    private void Slash(KeySlashInfo info)
+    /// <returns>칼이 닿는 시각(클립이 없으면 NaN).</returns>
+    private float Slash(KeySlashInfo info)
     {
+        ClearCut();
         if (player != null) player.PlayKeySlash(info);
         if (enemy != null) enemy.CancelPendingKeyReaction();   // 새 입력이 앞선 베기를 끊는다(EnemyDirector와 같은 규칙)
 
@@ -354,7 +371,7 @@ public class KeySlashTestBench : MonoBehaviour
         if (enemy == null || hitClip == null || !hasClip)
         {
             Debug.Log($"[KeySlashTestBench] {tag}키 {info.PointIndex + 1} #{info.PressCount}: 적 클립 없음", this);
-            return;
+            return hasClip ? play.ImpactAt : float.NaN;
         }
 
         KeySlashPlayback.ResolveEnemy(hitClip, play, now, out float speed, out float skip, out float delay);
@@ -362,5 +379,75 @@ public class KeySlashTestBench : MonoBehaviour
 
         Debug.Log($"[KeySlashTestBench] {tag}키 {info.PointIndex + 1} #{info.PressCount}: {variant.clip.Clip?.name} / {hitClip.Clip?.name} " +
                   $"x{speed:0.00} 칼 +{(play.ImpactAt - now) * 1000f:0}ms 적 시작 +{delay * 1000f:0}ms", this);
+        return play.ImpactAt;
+    }
+
+    /// <summary>
+    /// 콤보 마지막 칼이 닿는 순간 적을 시체로 교체한다 — 세트 선택은 <c>EnemyDirector.ResolveDeathSet</c>와 같은 규칙
+    /// (변주의 정의별 면 → 없으면 패턴 결정타 면 → 못 고르면 기본 세트). 고른 세트와 점수를 로그로 남긴다.
+    /// </summary>
+    private IEnumerator CutAt(KeySlashInfo info, float impactAt)
+    {
+        if (enemy == null || enemyDefinition == null) yield break;
+        if (!float.IsNaN(impactAt)) yield return new WaitForSeconds(Mathf.Max(0f, impactAt - Time.time));
+
+        // 벤치는 전부 정타 — 콤보면 노드 전체 칼질의 면이 먼저다(docs/ComboAllCuts, EnemyDirector.ResolveDeathSet과 같은 순서).
+        var variant = keySlashSet.Resolve(info);
+        string kind = "전체 칼질 면";
+        var planes = info.Template != null && info.Template.HasCombo ? info.Template.ComboAllPlanesFor(enemyDefinition) : null;
+        var set = Match(planes, out float best);
+        if (planes != null && best > EnemyDirector.ComboAllMaxScore) planes = null;   // 그 면으로 구운 세트가 없다 — 아래로(QA BUG-1)
+
+        if (planes == null) { planes = variant?.PlanesFor(enemyDefinition); kind = "마지막 노드 면"; }
+        if (planes == null && info.Template != null && info.Template.HasBladePlane) { planes = new[] { info.Template.BladePlane }; kind = "패턴 결정타 면"; }
+        if (kind != "전체 칼질 면") set = Match(planes, out best);
+
+        string source = planes == null ? "면 없음 → 기본 세트" : $"{kind} {planes.Length}장, 점수 {best:0.0}";
+        if (set == null) set = enemyDefinition.DeathSliceSet;
+        Debug.Log($"[KeySlashTestBench] 절단 [{info.Template?.name}] {enemyDefinition.name}: {(set != null ? set.name : "세트 없음")} ({source})", set);
+
+        if (set == null || !set.Skinned || set.CorpsePrefab == null) yield break;
+
+        corpse = Instantiate(set.CorpsePrefab);
+        var view = corpse.GetComponent<CorpseView>();
+        var source2 = enemy.SourceSkinned;
+        foreach (var piece in corpse.GetComponentsInChildren<SlicePiece>(true)) corpsePieces.Add(piece.gameObject);
+        if (view != null)
+        {
+            view.AdoptPose(enemy.transform, source2 != null ? source2.bones : null);
+            view.Burst(2.5f, 180f, LayerMask.NameToLayer("SlicePiece"), null);
+        }
+        enemy.gameObject.SetActive(false);
+
+        yield return new WaitForSeconds(corpseHold);
+        ClearCut();
+    }
+
+    /// <summary>정의의 절단 세트 중 가장 가까운 것(EnemyDirector.MatchDeathSet과 같은 계산). 면이 없으면 null.</summary>
+    private SliceSet Match(SlicePlane[] planes, out float best)
+    {
+        SliceSet set = null;
+        best = float.MaxValue;
+        if (planes == null || enemyDefinition.DeathSliceSets == null) return null;
+
+        foreach (var candidate in enemyDefinition.DeathSliceSets)
+        {
+            if (candidate == null || !candidate.IsUsable || !candidate.HasBakedBladePlane) continue;
+            float score = SliceMatch.ScoreSet(planes, candidate.MatchPlanes, slicePositionWeight);
+            if (score < best) { best = score; set = candidate; }
+        }
+        return set;
+    }
+
+    /// <summary>시체를 치우고 적을 다시 세운다(새 입력·다음 콤보 전에).</summary>
+    private void ClearCut()
+    {
+        if (cutRoutine != null) StopCoroutine(cutRoutine);
+        cutRoutine = null;
+        if (corpse != null) Destroy(corpse);
+        corpse = null;
+        foreach (var piece in corpsePieces) if (piece != null) Destroy(piece);
+        corpsePieces.Clear();
+        if (enemy != null && !enemy.gameObject.activeSelf) enemy.gameObject.SetActive(true);
     }
 }

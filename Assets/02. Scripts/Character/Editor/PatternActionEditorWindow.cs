@@ -558,11 +558,20 @@ public class PatternActionEditorWindow : StudioPanel
                                      "적 칸은 그 노드에서 적이 맞는 동작이다 — 비면 키 세트의 기본 반응(미리보기에도 그것이 보인다).\n" +
                                      "마지막 노드의 적 클립은 처치될 때 사망 클립이 된다."),
             current, names);
-        if (EditorGUI.EndChangeCheck() && picked != current && ConfirmBeforeReload())
+        if (EditorGUI.EndChangeCheck()) SelectComboNode(picked);
+
+        // 판정과 무관하게 재생(docs/ComboAlwaysPlay) — 이동이 곧 안무인 콤보는 변칙타·무입력에서도 콤보 클립이 나가야 한다.
+        EditorGUI.BeginChangeCheck();
+        bool always = EditorGUILayout.Toggle(
+            new GUIContent("판정과 무관하게 재생", "켜면 변칙타·무입력이어도 노드마다 이 콤보 클립이 나간다.\n" +
+                                            "입력이 없으면 그 노드의 예정 시각에 시작하고, 헛손질은 콤보를 끊지 않는다.\n" +
+                                            "끄면 변칙타는 키의 일반 베기(막히는 그림)다."),
+            targetPattern.EditorComboPlaysAlways);
+        if (EditorGUI.EndChangeCheck())
         {
-            playerSlotKind = PlayerSlotKind.Combo;
-            playerSlotIndex = picked;
-            LoadFromPattern();
+            Undo.RecordObject(targetPattern, "Combo Plays Always");
+            targetPattern.EditorComboPlaysAlways = always;
+            EditorUtility.SetDirty(targetPattern);
         }
 
         // 이 노드의 거리·높이 커브 — 아래 '노드별 거리 · 높이 커브' 목록의 같은 칸이다(Plan_NodeDuelCurve C-1).
@@ -577,6 +586,38 @@ public class PatternActionEditorWindow : StudioPanel
             "노드 시각은 미리보기 BPM × 노드 간격(박)입니다. 각 노드는 그 시각(입력 순간)에 Start부터 재생되고, " +
             "배속은 런타임과 같은 함수(KeySlashPlayback)가 정합니다. 마지막 노드는 칼이 t = 0(절단 순간)에 닿도록 시작점을 역산합니다.",
             MessageType.None);
+    }
+
+    private void SelectComboNode(int picked)
+    {
+        int current = Mathf.Clamp(playerSlotIndex, 0, Mathf.Max(ComboCount - 1, 0));
+        if (picked == current || !ConfirmBeforeReload()) return;
+
+        playerSlotKind = PlayerSlotKind.Combo;
+        playerSlotIndex = picked;
+        LoadFromPattern();
+    }
+
+    /// <summary>
+    /// 마크 버튼 바로 위의 노드 툴바 — 위쪽 '콤보 노드' 팝업과 같은 선택이다. 노드를 바꾸고 Impact를 찍는 왕복을
+    /// 프리뷰·타임라인을 건너 스크롤하지 않고 한 자리에서 한다.
+    /// </summary>
+    private void DrawComboNodeBar()
+    {
+        int count = ComboCount;
+        if (count <= 1) return;
+
+        var names = new string[count];
+        for (int i = 0; i < count; i++)
+            names[i] = $"노드 {i} · 키 {targetPattern.AllData[i].index + 1}{(i == count - 1 ? " (마지막)" : "")}";
+
+        int current = Mathf.Clamp(playerSlotIndex, 0, count - 1);
+        int picked = GUILayout.Toolbar(current, names);
+        if (picked == current) return;
+
+        SelectComboNode(picked);
+        // 배우 블록 한가운데서 배우가 다시 로드됐다 — 이번 이벤트의 남은 컨트롤 수가 Layout과 달라지므로 끊는다.
+        GUIUtility.ExitGUI();
     }
 
     // ── 콤보 미리보기(docs/PatternStudio C-2·C-3) ──
@@ -2403,6 +2444,7 @@ public class PatternActionEditorWindow : StudioPanel
         bool isEnemySlot = ReferenceEquals(actor, enemy) || ReferenceEquals(actor, feint);
         string prefix = isEnemySlot && feint.HasClip && enemy.HasClip && IsActiveEnemy(actor) ? "▶ " : "";
         EditorGUILayout.LabelField(prefix + actor.label, EditorStyles.boldLabel);
+        if (IsComboTarget && (ReferenceEquals(actor, player) || actor.isCombo)) DrawComboNodeBar();
 
         bool usesBeats = actor.isExchange || actor.slotPath == "enemyFeint";
 
@@ -2433,6 +2475,12 @@ public class PatternActionEditorWindow : StudioPanel
 
         actor.clipEnd = EditorGUILayout.FloatField("End (clip s)", actor.clipEnd);
 
+        // 저작 배속 — 런타임 배속의 바닥이다(박·다음 노트가 더 올릴 수는 있어도 내리지는 않는다).
+        actor.speed = Mathf.Max(EditorGUILayout.FloatField(
+            new GUIContent("Speed", "저작 배속. 런타임은 이보다 느려지지 않는다(박·다음 노트가 더 올릴 수는 있다).\n" +
+                                    "마지막 노드면 impactOffset을 (Impact − Start) ÷ Speed − goodWindow로 맞춰야 앞이 안 잘린다."),
+            actor.speed), 0.01f);
+
         if (usesBeats) DrawBeatsField(actor);
 
         // 콤보 노드는 클립·마크가 바뀌면 자리(activeFrom·tOffset·배속)를 다시 잡아야 프리뷰가 바로 따라온다 —
@@ -2447,7 +2495,7 @@ public class PatternActionEditorWindow : StudioPanel
                 $"배속 x{actor.playRate:0.00} · 트림 끝 t = {actor.tOffset:+0.000;-0.000;0.000}s");
         }
 
-        EditorGUILayout.LabelField("Duration", $"{actor.Duration:0.000}s   ·   speed {actor.speed:0.00}");
+        EditorGUILayout.LabelField("Duration", $"{actor.Duration:0.000}s   ·   재생 {actor.Duration / Mathf.Max(actor.speed, 0.01f):0.000}s");
 
         if (actor.Duration <= 0f)
             EditorGUILayout.HelpBox("End가 Start보다 뒤여야 합니다 (Duration > 0).", MessageType.Warning);
@@ -2838,6 +2886,7 @@ public class PatternActionEditorWindow : StudioPanel
         if (actor.isCombo && imp <= 0f) imp = actor.clipStart;
 
         float beats = so.FindProperty($"{actor.slotPath}.beats")?.floatValue ?? 0f;
+        float speed = Mathf.Max(so.FindProperty($"{actor.slotPath}.speed")?.floatValue ?? 1f, 0.01f);
         string linked = so.FindProperty($"{actor.slotPath}.libraryEntryId")?.stringValue;
 
         return storedClip == actor.clip
@@ -2845,6 +2894,7 @@ public class PatternActionEditorWindow : StudioPanel
                && Mathf.Approximately(dur, actor.Duration)
                && Mathf.Approximately(imp, Mathf.Clamp(actor.clipImpact, actor.clipStart, actor.clipEnd))
                && Mathf.Approximately(beats, actor.beats)
+               && Mathf.Approximately(speed, actor.speed)
                && string.Equals(linked ?? string.Empty, actor.libraryEntryId ?? string.Empty);
     }
 

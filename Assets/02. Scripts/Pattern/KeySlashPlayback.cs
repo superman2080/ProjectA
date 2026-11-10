@@ -57,7 +57,7 @@ namespace PatternSpace
 
             float from, speed;
 
-            bool anchored = info.IsLastNode && info.Lands && info.Template != null && !float.IsNaN(info.Deadline);
+            bool anchored = info.IsLastNode && (info.Lands || info.Kind == KeySlashKind.Scheduled) && info.Template != null && !float.IsNaN(info.Deadline);
             if (anchored)
             {
                 float toImpact = Mathf.Max(info.Deadline + info.Template.ImpactOffset - now, 0f);

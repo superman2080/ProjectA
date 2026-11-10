@@ -188,6 +188,7 @@ public class PatternEffectDirector : MonoBehaviour
             handler.OnMashHit += HandleMashHit;
             handler.OnExchangeCue += HandleExchangeCue;
             handler.OnKeySlash += HandleKeySlash;
+            handler.OnComboNodeCue += HandleKeySlash;   // 예정 시작이 앞 베기를 끊는다 — 남은 노드 임팩트 예약을 버린다(적중이 아니라 새로 걸지는 않는다)
         }
         else if (!standalone)
         {
@@ -207,6 +208,7 @@ public class PatternEffectDirector : MonoBehaviour
             handler.OnMashHit -= HandleMashHit;
             handler.OnExchangeCue -= HandleExchangeCue;
             handler.OnKeySlash -= HandleKeySlash;
+            handler.OnComboNodeCue -= HandleKeySlash;
         }
 
         if (enemyDirector != null) enemyDirector.OnEnemyReacted -= HandleEnemyReacted;
@@ -389,6 +391,9 @@ public class PatternEffectDirector : MonoBehaviour
     /// </summary>
     private void HandleKeySlash(KeySlashInfo info)
     {
+        // 클립을 안 트는 입력(comboPlaysAlways 콤보의 헛손질·늦은 입력)은 칼도 안 끊는다 — 예약을 그대로 둔다(docs/ComboAlwaysPlay D5).
+        if (!info.Animates) return;
+
         nodeImpacts.Clear();
 
         if (!effectsEnabled || !info.Lands || info.Kind == KeySlashKind.Mash || info.Template == null) return;

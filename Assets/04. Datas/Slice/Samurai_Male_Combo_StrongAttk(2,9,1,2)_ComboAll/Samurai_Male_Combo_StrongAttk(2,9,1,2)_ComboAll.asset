@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 297f4fd10214bd14fb0b8fb0fbdf0d11, type: 3}
+  m_Name: Samurai_Male_Combo_StrongAttk(2,9,1,2)_ComboAll
+  m_EditorClassIdentifier: Assembly-CSharp::SliceSpace.SliceSet
+  originalPrefab: {fileID: 7891724665517407530, guid: 0b6c0dc99f690d6448862df79bfe876c, type: 3}
+  piecePrefabs: []
+  pieceLocalOffsets: []
+  pieceScatterDirs: []
+  bakedPlanes:
+  - normal: {x: -0.9252385, y: -0.25299296, z: -0.282716}
+    distance: -0.13979757
+  - normal: {x: 0.91867363, y: 0.39470333, z: -0.015750352}
+    distance: -0.005260387
+  - normal: {x: -0.8727025, y: -0.4448704, z: -0.2011981}
+    distance: -0.23107933
+  - normal: {x: -0.964554, y: -0.009611769, z: -0.26371053}
+    distance: 0.08079082
+  bakedBladePlane:
+    normal: {x: -0.9252385, y: -0.2529929, z: -0.28271604}
+    distance: 0.1655718
+  hasBakedBladePlane: 1
+  bakedBladePlanes:
+  - normal: {x: -0.9252385, y: -0.2529929, z: -0.28271604}
+    distance: 0.1655718
+  - normal: {x: 0.91867363, y: 0.39470333, z: -0.015750287}
+    distance: -0.44794813
+  - normal: {x: -0.8727025, y: -0.44487038, z: -0.20119818}
+    distance: 0.34523484
+  - normal: {x: -0.964554, y: -0.009611726, z: -0.26371053}
+    distance: 0.10929016
+  shape: 5
+  skinned: 1
+  corpsePrefab: {fileID: 5338232054106118124, guid: 2d7eeb60d1e69e7468db9faa5f2ed5ba, type: 3}
+  rootPieceIndex: 31
+  bakedPoseClip: {fileID: 7400000, guid: ba3aea449950e0249b2cf236dd7b7c00, type: 2}
+  bakedPoseTime: 0.06841118
+  initialPoolSize: 2
+  maxPoolSize: 8

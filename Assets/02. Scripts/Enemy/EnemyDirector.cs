@@ -460,6 +460,12 @@ namespace EnemySpace
             /// <summary>마지막 노드를 키 베기가 적중했다 — 그 변주의 적 클립이 맞는 동작·사망 동작이 된다(docs/KeySlashTool D17·D18).</summary>
             public bool lastNodeLanded;
 
+            /// <summary>
+            /// 이 패턴의 노드를 지금까지 전부 정타로 쳤다(변칙타·놓친 노드가 <see cref="HandleFirstMiss"/>에서 내린다).
+            /// 콤보면 처치 절단이 노드 전체의 면이 된다(docs/ComboAllCuts D2).
+            /// </summary>
+            public bool allMatched = true;
+
             /// <summary>키 반응을 재생한 노드(같은 노드의 적 합은 건너뛴다, D18). −1이면 없음.</summary>
             public int keyReactionNode = -1;
 
@@ -650,6 +656,9 @@ namespace EnemySpace
         {
             var head = HeadReservation();
             float impact = head != null ? head.impactTime : Time.time;
+
+            // 콤보는 합이 없고 노드 피해를 마지막 칼에 모아 한 번에 보인다(docs/ComboAlwaysPlay D7) — 합 원소 유무에 기대지 않는다.
+            if (info.Template.HasCombo) return impact;
 
             var clips = info.Template.PlayerExchangeClips;
             if (info.NodePosition >= info.NodeCount - 1 || clips == null || info.NodePosition >= clips.Count)
@@ -973,6 +982,7 @@ namespace EnemySpace
             handler.OnJudgeTargetFirstMiss += HandleFirstMiss;
             handler.OnAllPatternsCleared += HandleAllCleared;
             handler.OnKeySlash += HandleKeySlash;
+            handler.OnComboNodeCue += HandleKeySlash;   // 예정 시작 — 변주의 적 클립만(docs/ComboAlwaysPlay D6)
             handler.RingAnchorProvider = RingAnchorAt;
         }
 
@@ -987,6 +997,7 @@ namespace EnemySpace
             handler.OnJudgeTargetFirstMiss -= HandleFirstMiss;
             handler.OnAllPatternsCleared -= HandleAllCleared;
             handler.OnKeySlash -= HandleKeySlash;
+            handler.OnComboNodeCue -= HandleKeySlash;
             handler.RingAnchorProvider = null;
         }
 
@@ -2350,17 +2361,23 @@ namespace EnemySpace
         {
             // 새 입력이 플레이어 베기를 끊는다 — 앞선 베기의 아직 시작 안 한 적 반응은 그 칼이 안 닿으므로 지운다
             // (docs/KeySlashStartPlayback D5). 이번 입력이 적중이면 아래 PlayKeyReaction이 새로 건다.
-            CancelPendingKeyReactions();
+            // 클립을 안 트는 입력(comboPlaysAlways 콤보의 헛손질·늦은 입력)은 플레이어 칼을 안 끊으므로 적 반응도 둔다(docs/ComboAlwaysPlay D5).
+            if (info.Animates) CancelPendingKeyReactions();
 
-            if (!info.Lands) return;
+            bool scheduled = info.Kind == KeySlashKind.Scheduled;
+            if (!info.Lands && !scheduled) return;
 
             var head = HeadReservation();
             if (head == null || head.template != info.Template) return;
 
             // 고른 변주 자체를 든다 — 완료 시점에 키로 다시 고르면 페이로드(패턴·노드)가 없어 콤보 변주를 못 찾는다(docs/ComboPattern).
+            // 예정 시작·늦은 입력도 적는다 — 사망 클립·절단·리액션이 화면에 나간 그 변주를 써야 한다.
             head.lastVariant = keySlashSet != null ? keySlashSet.Resolve(info) : null;
-            if (info.IsLastNode) head.lastNodeLanded = true;
-            else PlayKeyReaction(info, head);
+            if (info.IsLastNode)
+            {
+                if (info.Lands) head.lastNodeLanded = true;   // 예정 시작은 안 맞았다(D6)
+            }
+            else if (info.Animates) PlayKeyReaction(info, head);
         }
 
         /// <summary>
@@ -2378,7 +2395,10 @@ namespace EnemySpace
             if (head.SoloFinisherClip && chainAllMatched) return;        // 특별 처치(결정타 단독) — 적은 가드로 선다
 
             var variant = head.lastVariant;
-            var hitClip = keySlashSet.HitClipOf(variant);
+            // 예정 시작은 맞은 게 아니다 — 변주에 짝 안무(적 클립)가 있을 때만 튼다. 세트 기본 맞는 동작은 적중 전용(docs/ComboAlwaysPlay D6).
+            var hitClip = info.Kind == KeySlashKind.Scheduled
+                ? (variant != null && variant.HasEnemyClip ? variant.enemyClip : null)
+                : keySlashSet.HitClipOf(variant);
             if (hitClip == null || variant?.clip == null || !variant.clip.IsUsable) return;
 
             float now = Time.time;
@@ -2485,6 +2505,8 @@ namespace EnemySpace
 
             var reservation = Find(pendingTokens.Peek());
             if (reservation == null || reservation.resolved) return;
+
+            reservation.allMatched = false;   // 콤보 전체 절단 자격도 잃는다(docs/ComboAllCuts)
 
             // 투사체는 즉시 실패로 확정한다(도착 시점에 부딪히도록). 적 리액션은 완료 이벤트에서 처리한다.
             projectileDirector?.Resolve(reservation.token, false);
@@ -2700,6 +2722,9 @@ namespace EnemySpace
         /// <para>패턴에 평면이 없거나 후보가 하나도 없으면 <b>기존 단일 필드 그대로</b>다 — 어느 한쪽만
         /// 이관해도 안전하다.</para>
         /// </summary>
+        /// <summary>콤보 전체 면 세트로 인정할 최대 점수 — 굽기 툴의 재사용 기준(15)과 같다(docs/ComboAllCuts).</summary>
+        public const float ComboAllMaxScore = 15f;
+
         private SliceSet ResolveDeathSet(Reservation r)
         {
             if (r.opponent == null || r.opponent.Definition == null) return null;
@@ -2707,6 +2732,15 @@ namespace EnemySpace
             var definition = r.opponent.Definition;
 
             // 마지막 키 베기가 마무리였으면 그 변주의 평면으로 고른다. 특별 처치는 결정타(패턴의 평면) 그대로다.
+            // 콤보를 전부 정타로 쳤으면 노드 전체 칼질의 면으로 한꺼번에 갈라진다(docs/ComboAllCuts). 못 고르면 아래로 내려간다.
+            if (!r.SoloFinisherClip && r.allMatched && r.lastNodeLanded && r.template != null && r.template.HasCombo)
+            {
+                var allPlanes = r.template.ComboAllPlanesFor(definition);
+                var allSet = allPlanes != null ? MatchDeathSet(definition, allPlanes) : null;
+                // 가장 가까운 세트가 그 면으로 구운 것이 아니면(세트 삭제·굽기 실패) 버린다 — 상한이 없으면 엉뚱한 세트가 이긴다(QA BUG-1).
+                if (allSet != null && SliceMatch.ScoreSet(allPlanes, allSet.MatchPlanes, slicePositionWeight) <= ComboAllMaxScore) return allSet;
+            }
+
             var keyVariant = !r.SoloFinisherClip ? r.lastVariant : null;
             var keyPlanes = keyVariant?.PlanesFor(definition);
             var set = keyPlanes != null

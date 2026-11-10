@@ -22,9 +22,10 @@ public class ComboCutPanel : StudioPanel
     private KeySlashSet keySet;
     private List<EnemyDefinition> definitions = new List<EnemyDefinition>();
     private string lastResult;
+    private string lastAllResult;
 
     public override Pattern ContextPattern => pattern;
-    public override void ApplyContextPattern(Pattern next) { pattern = next; lastResult = null; }
+    public override void ApplyContextPattern(Pattern next) { pattern = next; lastResult = null; lastAllResult = null; }
 
     private void OnEnable()
     {
@@ -108,6 +109,30 @@ public class ComboCutPanel : StudioPanel
         }
 
         if (!string.IsNullOrEmpty(lastResult)) EditorGUILayout.HelpBox(lastResult, MessageType.None);
+
+        // 콤보 전체 칼질 면 — 전부 정타일 때 마지막 칼에 한꺼번에 갈라진다(docs/ComboAllCuts).
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("전체 칼질의 절단면 (전부 정타일 때)", EditorStyles.boldLabel);
+        var allCuts = pattern.EditorComboAllCuts;
+        EditorGUILayout.LabelField("저장된 면", allCuts.Count == 0
+            ? "없음 — 전부 정타여도 마지막 노드 면으로 갈라진다"
+            : string.Join(", ", allCuts.Where(c => c != null && c.definition != null)
+                                       .Select(c => $"{c.definition.name} {(c.planes != null ? c.planes.Length : 0)}장")));
+
+        using (new EditorGUI.DisabledScope(playerRig == null || definitions.Count == 0))
+        {
+            if (GUILayout.Button("전체 칼질 면 굽기", GUILayout.Height(28f)))
+            {
+                Undo.RecordObject(pattern, "콤보 전체 절단 굽기");
+                var (baked, reused, lines) = KeySlashToolWindow.BakeComboAllCuts(pattern, keySet, playerRig, definitions, DefaultGap());
+                EditorUtility.SetDirty(pattern);
+                AssetDatabase.SaveAssetIfDirty(pattern);
+                lastAllResult = $"굽기 {baked} · 재사용 {reused} / 정의 {definitions.Count}\n" + string.Join("\n", lines);
+                StudioChecks.Invalidate();
+            }
+        }
+
+        if (!string.IsNullOrEmpty(lastAllResult)) EditorGUILayout.HelpBox(lastAllResult, MessageType.None);
     }
 
     /// <summary>커브가 없을 때의 기본 간격 — 씬 <c>EnemyDirector</c>의 값, 씬에 없으면 그 기본값(1.5m).</summary>

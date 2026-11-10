@@ -352,6 +352,78 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+  - label: VFX_BloodSplash_2
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 2
+    timeOffset: -0.45
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 0.5, z: 0}
+    rotationOffset: {x: 0, y: 180, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 5
+    sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: VFX_BloodSplash_2
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 2
+    timeOffset: -0.35
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 0.8, z: 0}
+    rotationOffset: {x: 0, y: 180, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 5
+    sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: VFX_BloodSplash_2
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 2
+    timeOffset: -0.25
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1, z: 0}
+    rotationOffset: {x: 0, y: 180, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 5
+    sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+  - label: VFX_BloodSplash_2
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 2
+    timeOffset: -0.15
+    anchor: 3
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1, z: 0}
+    rotationOffset: {x: 0, y: 180, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 5
+    sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
   comboVariants:
   - clip:
       clip: {fileID: 7400000, guid: d1ef9f4a2f4a9c7478d6e15b9bb81d5a, type: 2}
@@ -445,3 +517,32 @@ MonoBehaviour:
       planes:
       - normal: {x: -0.0015023485, y: 0.99995965, z: 0.008862673}
         distance: -0.5213979
+  comboAllCuts:
+  - definition: {fileID: 11400000, guid: 717046d96ae1fdd48a90a1a922ee9cac, type: 2}
+    planes:
+    - normal: {x: 0.56081516, y: 0.76099086, z: 0.32615837}
+      distance: -0.7999368
+    - normal: {x: 0.66304183, y: -0.49224883, z: 0.563974}
+      distance: 0.4790662
+    - normal: {x: -0.6471801, y: -0.7557197, z: -0.100228176}
+      distance: 0.6676305
+    - normal: {x: 0.2706997, y: 0.9625542, z: 0.014526842}
+      distance: -0.60714626
+    - normal: {x: -0.9767248, y: 0.064278305, z: 0.20463851}
+      distance: -0.31147668
+    - normal: {x: -0.0015021712, y: 0.9999596, z: 0.008862495}
+      distance: -0.52139795
+  - definition: {fileID: 11400000, guid: 96490b6e9479250438249733a0a768de, type: 2}
+    planes:
+    - normal: {x: 0.63368183, y: 0.64789116, z: 0.4227108}
+      distance: -0.73989534
+    - normal: {x: 0.61345303, y: -0.63055485, z: 0.47547454}
+      distance: 0.6000194
+    - normal: {x: -0.7042303, y: -0.666875, z: -0.24359265}
+      distance: 0.6620536
+    - normal: {x: 0.3937314, y: 0.91769, z: 0.053110354}
+      distance: -0.58420396
+    - normal: {x: -0.9615235, y: 0.16526473, z: 0.21945435}
+      distance: -0.37074292
+    - normal: {x: -0.0015023485, y: 0.99995965, z: 0.008862673}
+      distance: -0.5213979

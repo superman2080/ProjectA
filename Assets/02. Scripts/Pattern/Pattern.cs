@@ -141,6 +141,15 @@ namespace PatternSpace
                  "저작은 Pattern Studio › 2 패턴 만들기(자동 생성).")]
         [SerializeField] private List<KeySlashSet.Variant> comboVariants = new List<KeySlashSet.Variant>();
 
+        [Tooltip("켜면 변칙타·무입력이어도 노드마다 콤보 변주가 나간다(docs/ComboAlwaysPlay) — 이동이 곧 안무인 콤보용.\n" +
+                 "입력이 없으면 그 노드의 예정 시각에 시작하고, 이미 시작한 노드는 늦은 입력이 다시 틀지 않는다. 헛손질은 콤보를 끊지 않는다.\n" +
+                 "끄면 변칙타는 키의 일반 베기(막히는 그림)다.")]
+        [SerializeField] private bool comboPlaysAlways;
+
+        [Tooltip("전부 정타일 때 마지막 칼에 이 면들(노드 전체의 칼질)로 한꺼번에 갈라진다 — 적 정의별(docs/ComboAllCuts).\n" +
+                 "하나라도 정타가 아니면 마지막 노드 변주의 면으로 갈라진다. 비면 예전 동작. Pattern Studio › 4 절단이 채운다.")]
+        [SerializeField] private List<KeySlashSet.DefinitionCut> comboAllCuts = new List<KeySlashSet.DefinitionCut>();
+
         /// <summary>
         /// 연타가 아닌 패턴의 최소 노드 수. 1노트 패턴은 "이어 긋기"가 성립하지 않아 없앴다(docs/NoSingleNotePattern).
         /// 분할기·템플릿 라이브러리·수동 편집·Loop 저작·저장 검증이 전부 이 값을 읽는다 — 여러 곳에 2를 적으면 어긋난다.
@@ -509,6 +518,9 @@ namespace PatternSpace
             }
         }
 
+        /// <summary>판정과 무관하게 노드마다 콤보 변주가 나가는가(docs/ComboAlwaysPlay). 콤보가 아니면 false.</summary>
+        public bool ComboPlaysAlways => comboPlaysAlways && HasCombo;
+
         /// <summary>
         /// 노드 <paramref name="node"/>의 콤보 변주. 없거나 플레이어 클립이 비면 null — 그때는 키 베기(KeySlashSet)가 나간다.
         /// 고르는 곳은 <c>KeySlashSet.Resolve(KeySlashInfo)</c> 하나다(정타에서만 이것을 묻는다).
@@ -520,8 +532,25 @@ namespace PatternSpace
             return v?.clip != null && v.clip.IsUsable ? v : null;
         }
 
+        /// <summary>
+        /// 콤보 전체 칼질의 면(이 적 정의용). 없으면 null — 런타임은 전부 정타일 때만 이것을 묻는다(docs/ComboAllCuts D2).
+        /// </summary>
+        public SliceSpace.SlicePlane[] ComboAllPlanesFor(EnemySpace.EnemyDefinition definition)
+        {
+            if (comboAllCuts == null) return null;
+            foreach (var cut in comboAllCuts)
+                if (cut != null && cut.definition == definition && cut.planes != null && cut.planes.Length > 0)
+                    return cut.planes;
+            return null;
+        }
+
 #if UNITY_EDITOR
+        /// <summary>툴 전용 — 콤보 전체 칼질 면(정의별). Pattern Studio › 4 절단이 채운다.</summary>
+        public List<KeySlashSet.DefinitionCut> EditorComboAllCuts => comboAllCuts ??= new List<KeySlashSet.DefinitionCut>();
+
         /// <summary>툴 전용 — 콤보 변주 원본 리스트(Slash Path Tool '콤보' 탭이 채운다).</summary>
+        public bool EditorComboPlaysAlways { get => comboPlaysAlways; set => comboPlaysAlways = value; }
+
         public List<KeySlashSet.Variant> EditorComboVariants => comboVariants ??= new List<KeySlashSet.Variant>();
 
         /// <summary>툴 전용 — 노드 키 나열(0~8)을 통째로 바꾼다.</summary>
@@ -599,6 +628,8 @@ namespace PatternSpace
         /// <summary>콤보 변주는 노드 수만큼이어야 한다 — 모자라면 그 뒤 노드는 키 베기, 남으면 무시된다(런타임은 있는 칸만 쓴다).</summary>
         private void ValidateCombo()
         {
+            if (comboPlaysAlways && !HasCombo)
+                Debug.LogWarning($"[Pattern] '{name}' comboPlaysAlways가 켜졌지만 콤보 변주가 없다 — 아무 일도 안 한다.", this);
             if (comboVariants == null || comboVariants.Count == 0) return;
             int nodes = patternDatas != null ? patternDatas.Length : 0;
             if (comboVariants.Count != nodes)

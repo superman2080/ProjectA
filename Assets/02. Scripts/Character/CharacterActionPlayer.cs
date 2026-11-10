@@ -504,6 +504,7 @@ public class CharacterActionPlayer : MonoBehaviour
             // 합(노드마다 재생되는 클립)은 플레이어 쪽에서 듣지 않는다(docs/KeySlashCombat D9) —
             // 입력이면 키 베기가, 무입력이면 Idle이 대신한다. 적 쪽 합은 EnemyDirector가 그대로 듣는다.
             handler.OnKeySlash += HandleKeySlash;
+            handler.OnComboNodeCue += HandleKeySlash;   // 예정 시작도 같은 재생 경로다(docs/ComboAlwaysPlay)
         }
 
         // base 레이어는 이 클래스가 유일하게 소유한다 — 수렴 로코모션도 여기서 정한다.
@@ -520,6 +521,7 @@ public class CharacterActionPlayer : MonoBehaviour
             handler.OnPatternComplete -= HandlePatternComplete;
             handler.OnMashHit -= HandleMashHit;
             handler.OnKeySlash -= HandleKeySlash;
+            handler.OnComboNodeCue -= HandleKeySlash;
         }
 
         if (enemyDirector != null) enemyDirector.OnDuelScheduled -= HandleDuelScheduled;
@@ -1760,6 +1762,7 @@ public class CharacterActionPlayer : MonoBehaviour
     private void HandleKeySlash(KeySlashInfo info)
     {
         if (info.Kind == KeySlashKind.Mash) return;   // 연타는 자기 타격 클립(HandleMashHit)이 든다
+        if (!info.Animates) return;                   // 진행 중인 comboPlaysAlways 콤보 클립을 끊지 않는다(docs/ComboAlwaysPlay D5)
         if (finalStarted) return;
 
         // 변주는 KeySlashSet.Resolve(info) 하나가 고른다 — 콤보 패턴의 정타면 그 노드의 콤보 구간(docs/ComboPattern).
@@ -1775,7 +1778,7 @@ public class CharacterActionPlayer : MonoBehaviour
 
         // 마지막 노드 적중은 임팩트 앵커에 정렬돼 있다 — 그 칼이 닿기 전에 끊기지 않게 바닥으로 건다.
         // 다른 입력이면 지운다(새 베기가 앞선 베기를 이미 끊었다).
-        keySlashImpactFloor = info.IsLastNode && info.Lands ? play.ImpactAt : float.NaN;
+        keySlashImpactFloor = info.IsLastNode && (info.Lands || info.Kind == KeySlashKind.Scheduled) ? play.ImpactAt : float.NaN;
 
         keySlashTrailOn = true;
         SendTrailMessage("StartSwordTrail");
