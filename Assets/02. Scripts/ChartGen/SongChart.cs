@@ -29,7 +29,17 @@ namespace ChartGen
     [CreateAssetMenu(fileName = "SongChart", menuName = "Scriptable Objects/Song Chart")]
     public class SongChart : ScriptableObject
     {
+        /// <summary>곡 본체. <see cref="intro"/>가 있으면 이것이 <b>반복부</b>다(StageMode.Loop에서 끝없이 반복).</summary>
         public AudioClip song;
+
+        /// <summary>
+        /// 앞에 <b>한 번만</b> 나오는 도입부(docs/IntroLoopSong). <b>비우면 예전 동작</b>(곡 = <see cref="song"/> 하나).
+        /// 채보 시각은 도입부 시작이 0이고, 반복부는 도입부 끝에 샘플 단위로 이어 붙는다.
+        ///
+        /// <para><b>⚠ 도입부·반복부 모두 마디의 정수배여야 한다</b> — 도입부가 어긋나면 반복부 첫 박부터 전부 격자에서 밀린다.
+        /// 길이가 샘플 단위로 보존되도록 PCM · Decompress On Load · Preload Audio Data를 권장한다(압축 패딩).</para>
+        /// </summary>
+        public AudioClip intro;
 
         [Range(1, 30)] public int level = 1;
 

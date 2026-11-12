@@ -140,7 +140,7 @@ public class PatternStudioWindow : EditorWindow
     {
         DrawHeader();
 
-        float top = EditorGUIUtility.singleLineHeight + 8f;
+        float top = (EditorGUIUtility.singleLineHeight + 8f) * (nodeEditOpen && pattern != null ? 2 : 1);
         var body = new Rect(0f, top, position.width, position.height - top - IssueHeight);
         var sidebar = new Rect(body.x, body.y, SidebarWidth, body.height);
         var content = new Rect(SidebarWidth + 4f, body.y, body.width - SidebarWidth - 4f, body.height);
@@ -167,7 +167,31 @@ public class PatternStudioWindow : EditorWindow
             GUILayout.Label(pattern == null ? "패턴을 고르세요"
                 : pattern.HasCombo ? $"콤보 · 노드 {pattern.AllData.Count} · 적 {pattern.EngagedCount}"
                 : $"{pattern.Attacker} · 노드 {pattern.AllData.Count} · 적 {pattern.EngagedCount}", EditorStyles.miniLabel);
+
+            using (new EditorGUI.DisabledScope(pattern == null))
+                nodeEditOpen = GUILayout.Toggle(nodeEditOpen, "노드 편집", EditorStyles.toolbarButton, GUILayout.Width(64f));
         }
+
+        // 노드 키 편집(docs/PatternNodeEdit) — 모든 단계 공통이라 상단 바에 둔다.
+        if (nodeEditOpen && pattern != null && PatternNodeEditing.DrawRow(pattern, UnsavedPanelReason))
+        {
+            issues = null;
+            StudioChecks.Invalidate();
+            foreach (var p in panels)
+                if (p != null && p.ContextPattern == pattern) p.OnContextPatternEdited();
+            GUIUtility.ExitGUI();
+        }
+    }
+
+    [SerializeField] private bool nodeEditOpen;
+
+    /// <summary>저장 안 된 변경이 있는 패널이 있으면 그 이유 — 노드 구성이 바뀌면 그 편집의 칸이 어긋난다.</summary>
+    private string UnsavedPanelReason()
+    {
+        foreach (var p in panels)
+            if (p != null && p.HasPendingEdits)
+                return "열린 단계에 저장하지 않은 변경이 있습니다. 먼저 저장(Apply)하거나 되돌린 뒤 노드를 편집하세요.";
+        return null;
     }
 
     private void DrawSidebar(Rect rect)

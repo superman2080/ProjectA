@@ -496,6 +496,132 @@ namespace PatternSpace
             while (enemyExchangeClips.Count < want) enemyExchangeClips.Add(new ClipAlignment());
         }
 
+        /// <summary>
+        /// 콤보 변주를 노드 수만큼 늘린다 — 저작 툴이 노드마다 칸을 그리므로 칸이 없으면 그 노드의 편집이 저장될 곳이 없다.
+        /// 줄이지는 않는다(<see cref="EditorEnsureExchangeLength"/>와 같은 규칙). 콤보가 아니면 아무것도 안 한다.
+        /// </summary>
+        public void EditorEnsureComboLength()
+        {
+            if (comboVariants == null || comboVariants.Count == 0) return;
+            int want = patternDatas != null ? patternDatas.Length : 0;
+            while (comboVariants.Count < want) comboVariants.Add(new KeySlashSet.Variant());
+        }
+
+        /// <summary>
+        /// 툴 전용 — 일반 공격 패턴을 콤보로 바꾼다(docs/PatternToCombo). 노드 0…n−2 ← 합 슬롯, 마지막 노드 ← 결정타.
+        /// 옛 슬롯은 지우지 않는다(콤보 변주를 비우면 원래 패턴으로 돌아간다). 박 라이브러리 연결·절단면은 옮기지 않는다.
+        /// </summary>
+        /// <returns>채운 노드 수. <paramref name="missingImpact"/> = 클립은 있는데 Impact가 비어 있는 노드 번호들.</returns>
+        public int EditorConvertToCombo(List<int> missingImpact)
+        {
+            missingImpact?.Clear();
+            int nodes = patternDatas != null ? patternDatas.Length : 0;
+            if (nodes == 0 || HasCombo || isMash || attacker != EnemySpace.Attacker.Player) return 0;
+
+            comboVariants ??= new List<KeySlashSet.Variant>();
+            comboVariants.Clear();
+            int filled = 0;
+            for (int i = 0; i < nodes; i++)
+            {
+                bool last = i == nodes - 1;
+                var player = last ? playerAttack : At(playerExchangeClips, i);
+                var enemy = last ? null : At(enemyExchangeClips, i);
+                var v = new KeySlashSet.Variant { clip = CopyClip(player), enemyClip = CopyClip(enemy) };
+                comboVariants.Add(v);
+                if (!v.clip.IsUsable) continue;
+                filled++;
+                if (v.clip.ImpactTime <= 0f) missingImpact?.Add(i);
+            }
+            if (filled == 0) comboVariants.Clear(); // 빈 원소만 남기면 콤보도 아니면서 OnValidate 경고 대상이 된다
+            return filled;
+
+            static ClipAlignment At(List<ClipAlignment> list, int i) => list != null && i < list.Count ? list[i] : null;
+
+            static ClipAlignment CopyClip(ClipAlignment src)
+            {
+                var c = new ClipAlignment();
+                if (src == null || !src.IsUsable) return c;
+                c.EditorAssign(src.Clip, src.StartOffset, src.Duration, src.ImpactTime, src.RawSpeed, src.Beats);
+                c.EditorSetExtraImpacts(src.EditorExtraImpactTimes);
+                return c;
+            }
+        }
+
+        /// <summary>툴 전용 — 노드 <paramref name="node"/>의 인덱스(0~8 = 키 1~9)를 바꾼다. 노드 수가 안 바뀌어 다른 데이터는 그대로다.</summary>
+        public void EditorSetNodeKey(int node, int index)
+        {
+            if (patternDatas == null || node < 0 || node >= patternDatas.Length) return;
+            patternDatas[node] = new PatternData { index = Mathf.Clamp(index, 0, 8) };
+        }
+
+        /// <summary>노드를 더하거나 뺄 수 있는가 — 연타는 정확히 1칸(게이지 자리)이라 안 된다.</summary>
+        public bool EditorCanAddNode => !isMash;
+
+        /// <summary>노드를 지울 수 있는가 — 연타가 아니고 <see cref="MinNodeCount"/>보다 많을 때만.</summary>
+        public bool EditorCanRemoveNode => !isMash && patternDatas != null && patternDatas.Length > MinNodeCount;
+
+        /// <summary>
+        /// 툴 전용 — 끝에 노드 하나를 더하고 노드 수에 묶인 리스트를 맞춘다(docs/PatternNodeEdit D3).
+        /// 콤보면 빈 변주 칸 · 합 칸을 늘리고, 콤보 전체 칼질 면은 낡으므로 비운다. 거리 커브는 빈 칸이 앞 노드를 이어 쓰므로 그대로다.
+        /// </summary>
+        public void EditorAddNode(int index)
+        {
+            if (!EditorCanAddNode) return;
+            var list = new List<PatternData>(patternDatas ?? new PatternData[0]) { new PatternData { index = Mathf.Clamp(index, 0, 8) } };
+            patternDatas = list.ToArray();
+
+            EditorEnsureComboLength();
+            if (playerExchangeClips?.Count > 0 || enemyExchangeClips?.Count > 0) EditorEnsureExchangeLength();
+            comboAllCuts?.Clear();
+        }
+
+        /// <summary>
+        /// 툴 전용 — 노드 <paramref name="node"/>를 지우고 노드 수에 묶인 리스트를 맞춘다(docs/PatternNodeEdit D3·D5).
+        /// 이펙트 큐 중 그 노드를 가리키던 것은 지우지 않고 −1(모든 노드)로 바꾸고, 뒤 노드를 가리키던 것은 하나씩 당긴다.
+        /// 돌려주는 값은 −1로 바뀐 큐 수다.
+        /// </summary>
+        public int EditorRemoveNode(int node)
+        {
+            if (!EditorCanRemoveNode || node < 0 || node >= patternDatas.Length) return 0;
+            int count = patternDatas.Length;
+
+            var list = new List<PatternData>(patternDatas);
+            list.RemoveAt(node);
+            patternDatas = list.ToArray();
+
+            if (comboVariants != null && node < comboVariants.Count) comboVariants.RemoveAt(node);
+            if (nodeDuelCurves != null && node < nodeDuelCurves.Count) nodeDuelCurves.RemoveAt(node);
+
+            // 합 원소 i = 노드 i(0 … n−2). 마지막 노드를 지우면 새 마지막 노드(n−2)의 합이 사라진다.
+            int exchange = Mathf.Min(node, count - 2);
+            if (playerExchangeClips != null && exchange < playerExchangeClips.Count) playerExchangeClips.RemoveAt(exchange);
+            if (enemyExchangeClips != null && exchange < enemyExchangeClips.Count) enemyExchangeClips.RemoveAt(exchange);
+
+            comboAllCuts?.Clear();
+
+            int orphaned = 0;
+            if (effectCues != null)
+            {
+                foreach (var cue in effectCues)
+                {
+                    if (cue == null || cue.NodeIndex < 0) continue;
+                    if (cue.NodeIndex == node) { cue.EditorSetNodeIndex(-1); orphaned++; }
+                    else if (cue.NodeIndex > node) cue.EditorSetNodeIndex(cue.NodeIndex - 1);
+                }
+            }
+            return orphaned;
+        }
+
+        /// <summary>노드 <paramref name="node"/>를 가리키는 이펙트 큐 수(삭제 확인 창에 적는다).</summary>
+        public int EditorEffectCuesOnNode(int node)
+        {
+            int n = 0;
+            if (effectCues != null)
+                foreach (var cue in effectCues)
+                    if (cue != null && cue.NodeIndex == node) n++;
+            return n;
+        }
+
         /// <summary>굽기 툴 전용 기입 경로. 런타임 코드는 호출하지 않는다.</summary>
         public void EditorAssignBladePlane(SliceSpace.SlicePlane plane)
         {
@@ -550,6 +676,9 @@ namespace PatternSpace
 
         /// <summary>툴 전용 — 콤보 변주 원본 리스트(Slash Path Tool '콤보' 탭이 채운다).</summary>
         public bool EditorComboPlaysAlways { get => comboPlaysAlways; set => comboPlaysAlways = value; }
+
+        /// <summary>툴 전용 — 임팩트 앵커 보정(docs/ComboNodeTiming). Pattern Studio › 3 동작 콤보 섹션이 쓴다.</summary>
+        public float EditorImpactOffset { get => impactOffset; set => impactOffset = value; }
 
         public List<KeySlashSet.Variant> EditorComboVariants => comboVariants ??= new List<KeySlashSet.Variant>();
 

@@ -234,6 +234,7 @@ Assets/
 
 ### 5. 채보 시스템 (ChartGen)
 - **`SongChart`**(ScriptableObject): `song`(AudioClip), `level`, `bpm`, `beatOffset`, `entries[]`. 각 `SongChartEntry`는 `template`(Pattern), `onsetTimes`(판정 절대시각), `exposureDurations`(노출시간), `spawnTimes`(스폰 절대시각 스냅샷), `enemyCue`(전투 지시).
+- **도입부 + 반복부 곡**(docs/IntroLoopSong): `SongChart.intro`가 있으면 그것이 앞에 **한 번만** 나오고 `song`이 **반복부**다(비우면 예전 동작). `ChartPlayer`가 두 소스를 `PlayScheduled`로 **샘플 단위에 잇는다**(도입부 소스는 런타임 생성 — 씬 배선 0). 채보 시각은 도입부 시작이 0. ⚠ **둘 다 마디 정수배 · PCM · Preload**여야 한다(도입부가 어긋나면 반복부 첫 박부터 전부 밀린다). ⚠ **일시정지는 `ChartPlayer.PauseSong`/`ResumeSong`** — `timeScale = 0`이 DSP 시계를 안 멈춰서, 도입부 중이면 반복부 예약을 취소했다가 남은 샘플로 다시 건다. 굽기 툴은 **Loop 모드만** 도입부를 지원한다(`Intro Clip` 필드 · `반복 바퀴` 수 · 도입부 끝/바퀴 끝 경계선 · 경계를 넘는 미리듣기).
 - **`EnemyCue`에는 `killOnSuccess`와 `projectile`만 있다.** 누가 휘두르는가(`Attacker`)와 임팩트 보정(`impactOffset`)은 **패턴이 소유한다** — 둘 다 모션의 성질이라(획 모양 → 스윙 → 역할·타이밍) 채보에 두면 같은 패턴이 엔트리마다 다른 값을 가져 어긋난 조합이 조용히 만들어진다. 여기 남은 둘은 반대로 진짜 채보 순간의 성질이다(같은 패턴이라도 이 엔트리에서만 죽이고, 이 엔트리에서만 투사체가 날아온다). `Pattern Chart Tool`은 패턴 소유 값을 **회색 읽기 전용**으로만 보여준다.
 - **`SongChart.patternPool`**: 이 곡이 쓸 패턴 목록. **비우면 템플릿 폴더 전체**를 쓴다(기존 동작). 곡마다 어울리는 패턴이 다르므로 **선택은 채보의 성질**이고, 그래서 엔트리와 같은 에셋에 산다 — 다시 열어 재분석해도 같은 풀로 구워진다. 굽기 툴만 읽고 런타임은 안 읽는다.
 - **`ChartPlayer`**: `GameSession.SelectedChart`(없으면 `debugChart`)를 오디오 재생 시각에 맞춰 순차적으로 `PatternHandler.SetPattern`에 흘려보낸다. **투입 판단은 `audioSource.time`이 아니라 `ChartTime`이다**(§16). 재생 가이드: `docs/!Guides/Guide_ChartPlayback.md`
@@ -862,7 +863,7 @@ Assets/
 - **재시도 단위는 엔트리가 아니라 사슬이다**(§11-5). 사슬 안에서 하나라도 재시도 사유가 나오면 **머리부터** 되돌린다 — 사슬 중간을 실패하면 그 뒤 타는 취소됐거나 투입도 안 됐고, 적은 안 죽은 채 리액션만 반복한다. 경계는 `killOnSuccess`가 이미 표현하고 있어 **새 저작 데이터가 0개**다(비사슬은 길이 1인 사슬이라 분기가 안 는다).
   - (폐기) `chainKillRatio`는 체력 도입과 함께 삭제됐다(§11-12).
 - **⚠ 되감는 것은 채보 시계뿐이고 오디오는 손대지 않는다.** `ChartPlayer.chartOffset`을 밀어 `ChartTime`을 그 사슬의 스폰 시각으로 되돌린다 — **뒤따르는 엔트리의 간격이 보존**되어 "재시도 뒤에 전부 쏟아지는" 부류가 원천 소멸한다.
-- **⚠ `audioSource.time`은 채보 시계로 못 쓴다** — 그것은 클립 **안의** 위치라 루프마다 0으로 되감기고, 그러면 채보가 곡 2회차에서 처음으로 돌아간다. `ChartPlayer`가 되감김을 세어(`time < prevTime`) `songTime = loops × clipLength + time`으로 **단조 증가**시키고, `ChartTime = songTime − chartOffset`이 투입 판단의 유일한 기준이다.
+- **⚠ `audioSource.time`은 채보 시계로 못 쓴다** — 그것은 클립 **안의** 위치라 루프마다 0으로 되감기고, 그러면 채보가 곡 2회차에서 처음으로 돌아간다. `ChartPlayer`가 되감김을 세어(`time < prevTime`) `songTime = loops × clipLength + time`으로 **단조 증가**시키고, `ChartTime = songTime − chartOffset`이 투입 판단의 유일한 기준이다. 도입부가 있으면(§5) 반복부 시작 전까지는 도입부 재생 위치가 시계이고 이후는 `도입부 길이 + loops × 반복부 길이 + time`이다 — ⚠ 되감김 감지는 반복부에만 건다(도입부 → 반복부 전환을 루프로 세면 한 바퀴가 더해진다).
   - 오디오가 멈추면 `Time.deltaTime`으로 이어 간다. **⚠ `unscaledDeltaTime`이 아니다** — 스폰은 판정(`Time.time`)과 짝이 맞아야 하고, 그 덕에 일시정지에서 채보 시계도 **같이 언다**.
 - **⚠ 드리프트는 박의 정수배로만 쌓인다.** 대기를 초가 아니라 **박 수**(`retryGapBeats`, 기본 4박 = 1마디)로 저작하고 되감기 양을 박(또는 마디, `rewindToBar`) 간격으로 **올림**한다 — 그래야 되감긴 온셋이 `BeatGrid` 위에 그대로 앉는다. **곡이 루프라 끝나지 않는 것과 이 둘이 같이 참일 때만 동기화가 유지된다.**
   - **⚠ `bpm <= 0`이면 격자 보존을 포기하고 박 수를 초로 읽는다**(경고 1회). 잠기는 것보다 낫다.
@@ -978,5 +979,7 @@ Assets/
 - **선택한 패턴은 모든 단계가 공유한다**(`ContextPattern`/`ApplyContextPattern`). 동작 ↔ 이펙트는 스크럽 시각도 넘긴다(`ScrubTime`). 다른 툴로 보내는 버튼은 `PatternStudioWindow.Show(Page, pattern)` 하나다.
 - **점검 목록(`StudioChecks`)은 읽기만 한다** — 런타임이 실제로 하는 폴백(적 클립 없음 → 기본 반응, 커브 없음 → 1.5m, 절단면 없음 → 기본 세트 …)을 글로 보여 줄 뿐 새 규칙을 만들지 않는다. 결과는 캐시하고 패턴 변경·창 포커스·`다시 점검`에서 비운다.
 - **콤보는 동작 단계에서 노드별로 저작한다** — 노드마다 플레이어 클립 + 그 노드의 적 맞는 동작(`comboVariants[i].clip`/`.enemyClip`)이 짝으로 열리고, 자리·배속은 **런타임 `KeySlashPlayback.Resolve`/`ResolveEnemy`를 그대로 부른다**(노드 시각 = 미리보기 BPM × 노드 간격). 콤보 패턴에는 결정타·합 칸이 없다. ⚠ 콤보의 Impact 폴백은 **트림 시작**이다(키 베기 규약 — 합·결정타의 '트림 끝'과 반대). 마지막 노드 절단면은 `4 절단`이 키 세트와 **같은 함수**(`KeySlashToolWindow.BakeCuts`)로 굽는다.
+- **일반 공격 패턴 → 콤보는 `3 동작`의 `콤보로 바꾸기`**(docs/PatternToCombo, `Pattern.EditorConvertToCombo`) — 노드 0…n−2 ← 합 슬롯, 마지막 ← 결정타. 옛 슬롯은 남는다(콤보 변주를 비우면 원래대로). 라이브러리 연결·절단면은 안 옮긴다.
+- **노드 키 편집은 상단 바의 `노드 편집`**이다(docs/PatternNodeEdit) — 키 팝업(1~9) · 끝에 추가 · 삭제. 노드 수에 묶인 리스트(콤보 변주 · 합 · 노드 거리 커브 · 이펙트 큐 노드 번호 · 콤보 전체 칼질 면)는 `Pattern.EditorAddNode`/`EditorRemoveNode` 한 곳이 맞춘다(지운 노드를 가리키던 큐는 −1로). ⚠ 채보가 쓰는 패턴의 노드 수를 바꾸면 그 엔트리는 재생 때 건너뛰어진다(입력 시각 개수 불일치) — 확인 창이 채보·엔트리 수를 알려 주고 채보는 자동으로 안 고친다. 이름 끝 `(…)`는 편집 전 이름의 규칙(일반 = 0부터 인덱스, 콤보 = 1부터 키)으로 따라 바뀐다. 저장 안 된 패널이 있으면 막힌다.
 - **마크 편집 UI는 `ClipMarkEditor` 한 벌**이다(박 라이브러리 · 키 세트 · 동작이 공유). 무엇을 저장하는가는 부르는 쪽이 정한다.
 - 가이드: `docs/!Guides/Guide_PatternStudio.md` · 상세: `docs/PatternStudio/`

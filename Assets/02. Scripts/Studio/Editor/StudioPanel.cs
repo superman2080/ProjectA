@@ -44,6 +44,18 @@ public abstract class StudioPanel : ScriptableObject
     public virtual void ApplyContextPattern(Pattern pattern) { }
 
     /// <summary>
+    /// 같은 패턴의 노드 구성이 창에서 바뀌었다(docs/PatternNodeEdit) — 패턴을 다시 읽어야 하는 패널만 재정의한다.
+    /// 창은 저장 안 된 변경이 있는 패널이 있으면 편집을 막으므로, 여기서 버릴 편집은 없다.
+    /// </summary>
+    public virtual void OnContextPatternEdited() { }
+
+    /// <summary>
+    /// 패턴에 아직 안 쓴 편집이 있는가. 기본은 <see cref="hasUnsavedChanges"/>이고, 창 값과 에셋을 직접 비교하는 패널은 재정의한다
+    /// (동작 패널은 <c>hasUnsavedChanges</c>를 쓰지 않는다 — docs/PatternNodeEdit QA BUG-1).
+    /// </summary>
+    public virtual bool HasPendingEdits => hasUnsavedChanges;
+
+    /// <summary>
     /// 임팩트 기준 스크럽 시각(docs/PatternStudio C-6). 동작·이펙트가 같은 <c>t</c>를 보도록 창이 단계를 옮길 때 넘겨준다.
     /// 시간축이 없는 패널은 NaN이고 대입을 무시한다.
     /// </summary>

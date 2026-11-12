@@ -88,7 +88,7 @@ public abstract class MusicPlayerBase : MonoBehaviour
     /// </summary>
     protected virtual float VolumeFactor => 1f;
 
-    protected void ApplyMusicVolume()
+    protected virtual void ApplyMusicVolume()
     {
         if (audioSource == null || SoundManager.Instance == null)
             return;

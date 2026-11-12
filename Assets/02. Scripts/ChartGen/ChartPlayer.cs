@@ -102,6 +102,15 @@ namespace ChartGen
         private float chartOffset;
         private float clipLength;
 
+        // ── 도입부(docs/IntroLoopSong) ──────────────────────────────────────
+        // 도입부 소스는 런타임에 만든다(씬 배선 0). 기존 audioSource가 반복부다.
+        private AudioSource introSource;
+        private bool hasIntro;
+        private float introLength;
+        private double bodyStartDsp;    // 반복부가 시작하는 DSP 시각. 그 전까지는 도입부 시계다.
+        private bool pausedInIntro;
+        private int pausedIntroSample;
+
         private bool cancelRequested;
         private bool bpmWarned;
         private bool residualWarned;
@@ -194,7 +203,7 @@ namespace ChartGen
                 playCoroutine = null;
             }
 
-            audioSource.Stop();
+            StopAudio();
             ResetProgress();
 
             fadeFactor = 1f;
@@ -202,6 +211,76 @@ namespace ChartGen
 
             if (patternHandler != null)
                 patternHandler.ClearAllPatterns();
+        }
+
+        /// <summary>예약 시점이 오디오 버퍼보다 가까우면 늦게 시작한다 — 그만큼 뒤에 건다.</summary>
+        private const double IntroScheduleLead = 0.1;
+
+        /// <summary>도입부 소스를 지연 생성한다(§10 — 플레이 중 리컴파일에도 스스로 복구된다).</summary>
+        private void EnsureIntroSource()
+        {
+            if (introSource != null) return;
+
+            introSource = audioSource.gameObject.AddComponent<AudioSource>();
+            introSource.playOnAwake = false;
+            introSource.loop = false;
+            introSource.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
+            introSource.spatialBlend = audioSource.spatialBlend;
+            introSource.priority = audioSource.priority;
+            introSource.pitch = audioSource.pitch;
+        }
+
+        /// <summary>두 소스를 멈춘다(예약 취소 포함).</summary>
+        private void StopAudio()
+        {
+            audioSource.Stop();
+            if (introSource != null) introSource.Stop();
+        }
+
+        /// <summary>볼륨의 주인은 베이스다 — 도입부 소스는 그 값을 복사만 한다(페이드 포함).</summary>
+        protected override void ApplyMusicVolume()
+        {
+            base.ApplyMusicVolume();
+            if (introSource != null && audioSource != null) introSource.volume = audioSource.volume;
+        }
+
+        /// <summary>
+        /// 곡 일시정지(<c>PauseDirector</c>가 부른다). <b>⚠ 도입부 중이면 반복부 예약을 취소한다</b> —
+        /// <c>timeScale = 0</c>은 DSP 시계를 안 멈추므로 예약이 살아 있으면 정지 중에 반복부가 시작된다.
+        /// </summary>
+        public void PauseSong()
+        {
+            if (hasIntro && songStarted && !pausedInIntro && AudioSettings.dspTime < bodyStartDsp)
+            {
+                pausedIntroSample = introSource.timeSamples;
+                introSource.Pause();
+                audioSource.Stop();
+                pausedInIntro = true;
+                return;
+            }
+
+            audioSource.Pause();
+        }
+
+        /// <summary>
+        /// 재개. 도입부 중이었으면 도입부는 즉시 이어 틀고 반복부만 남은 샘플로 다시 예약한다.
+        /// <b>⚠ 도입부를 <c>PlayScheduled(지금 + 리드)</c>로 다시 걸면 안 된다</b> — 게임 시계(<c>Time.time</c>)는
+        /// 재개 즉시 흐르므로 이미 큐에 오른 패턴이 리드만큼 음악보다 이르게 판정된다(QA BUG-1).
+        /// </summary>
+        public void ResumeSong()
+        {
+            if (!pausedInIntro)
+            {
+                audioSource.UnPause();
+                return;
+            }
+
+            pausedInIntro = false;
+            var intro = introSource.clip;
+            // ponytail: UnPause의 출력 지연(오디오 버퍼 한 칸)만큼 이음매가 어긋날 수 있다 — 도입부 중 일시정지에서만, 반복부 UnPause와 같은 크기.
+            bodyStartDsp = AudioSettings.dspTime + (intro.samples - pausedIntroSample) / (double)intro.frequency;
+            introSource.UnPause();
+            audioSource.PlayScheduled(bodyStartDsp);
         }
 
         private void ResetProgress()
@@ -217,6 +296,10 @@ namespace ChartGen
             songTime = 0f;
             chartOffset = 0f;
             finishAt = float.NaN;
+
+            hasIntro = false;
+            introLength = 0f;
+            pausedInIntro = false;
         }
 
         private IEnumerator PlayRoutine()
@@ -265,8 +348,29 @@ namespace ChartGen
 
             audioSource.clip = ActiveChart.song;
             fadeFactor = 1f;
-            ApplyMusicVolume();
-            audioSource.Play();
+            hasIntro = ActiveChart.intro != null;
+
+            if (hasIntro)
+            {
+                // 도입부 → 반복부를 DSP 시계로 샘플 단위에 이어 붙인다 — 프레임에서 clip을 갈아 끼우면 틈이 들린다.
+                // ⚠ 시각은 clip.length(float)가 아니라 샘플 수로 계산한다.
+                var intro = ActiveChart.intro;
+                EnsureIntroSource();
+                introSource.clip = intro;
+                introLength = intro.samples / (float)intro.frequency;
+                ApplyMusicVolume();
+
+                double start = AudioSettings.dspTime + IntroScheduleLead;
+                bodyStartDsp = start + intro.samples / (double)intro.frequency;
+                introSource.timeSamples = 0;
+                introSource.PlayScheduled(start);
+                audioSource.PlayScheduled(bodyStartDsp);
+            }
+            else
+            {
+                ApplyMusicVolume();
+                audioSource.Play();
+            }
 
             // ⚠ deferEntrance와 짝이다 — 안 열면 위에서 세운 최소 인원만 서 있다.
             enemyDirector?.BeginStageEntrance();
@@ -374,13 +478,23 @@ namespace ChartGen
         {
             if (!songStarted) return;
 
+            // 도입부 구간 — 반복부가 시작하기 전까지는 도입부 재생 위치가 시계다. 상한을 두어
+            // 도입부가 끝났는데 반복부가 아직 0인 프레임에서 시계가 뒤로 가지 않게 한다.
+            // ⚠ 되감김 감지는 반복부에만 건다 — 16 → 0 전환을 루프로 세면 한 바퀴가 더해진다.
+            if (hasIntro && (pausedInIntro || AudioSettings.dspTime < bodyStartDsp))
+            {
+                if (introSource.isPlaying)
+                    songTime = Mathf.Min(introSource.timeSamples / (float)introSource.clip.frequency, introLength);
+                return;
+            }
+
             if (audioSource.isPlaying && clipLength > 0f)
             {
                 float t = audioSource.time;
                 if (t < prevAudioTime) loops++;
 
                 prevAudioTime = t;
-                songTime = loops * clipLength + t;
+                songTime = introLength + loops * clipLength + t;
                 return;
             }
 
@@ -755,7 +869,7 @@ namespace ChartGen
                 }
             }
 
-            audioSource.Stop();
+            StopAudio();
             fadeFactor = 1f;
             ApplyMusicVolume();
             songStarted = false;

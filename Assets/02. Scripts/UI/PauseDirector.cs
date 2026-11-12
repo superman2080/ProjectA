@@ -93,7 +93,7 @@ public class PauseDirector : MonoBehaviour
         IsPaused = true;
         restoreTimeScale = Time.timeScale;
         Time.timeScale = 0f;
-        chartPlayer.SongSource?.Pause();
+        chartPlayer.PauseSong();
 
         if (ringKeyLabelToggle != null) ringKeyLabelToggle.SetIsOnWithoutNotify(GameProgress.ShowRingKeyLabel);
         if (pausePanel != null) pausePanel.SetActive(true);
@@ -106,7 +106,7 @@ public class PauseDirector : MonoBehaviour
 
         IsPaused = false;
         Time.timeScale = restoreTimeScale;
-        chartPlayer?.SongSource?.UnPause();
+        chartPlayer?.ResumeSong();
 
         if (pausePanel != null) pausePanel.SetActive(false);
         OnPauseChanged?.Invoke(false);

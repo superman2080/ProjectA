@@ -42,6 +42,15 @@ public class PatternActionEditorWindow : StudioPanel
         LoadFromPattern();
     }
 
+    /// <summary>노드 구성이 바뀌었다 — 칸 수·라벨·자리가 노드에서 나오므로 패턴을 다시 읽는다(범위 밖 칸은 LoadFromPattern이 첫 칸으로 되돌린다).</summary>
+    public override void OnContextPatternEdited()
+    {
+        if (targetPattern != null) LoadFromPattern();
+    }
+
+    /// <summary>창 값이 에셋과 다르면 Apply 전 편집이 있다 — 노드 편집이 그것을 덮어쓰지 않게 막는다(docs/PatternNodeEdit QA BUG-1).</summary>
+    public override bool HasPendingEdits => targetPattern != null && !IsSynced();
+
     /// <summary>배우 하나의 저작 상태. <b>전부 클립 절대시간</b>이라 저장 시 변환이 없다.</summary>
     private class Actor
     {
@@ -351,6 +360,7 @@ public class PatternActionEditorWindow : StudioPanel
     private void OnEnable()
     {
         EditorApplication.update += OnEditorUpdate;
+        Undo.undoRedoPerformed += OnUndoRedo;
         lastUpdateTime = EditorApplication.timeSinceStartup;
 
         // 기본 프리뷰 배우 — 비어 있을 때만 채운다(인스펙터에서 바꾼 값은 그대로 둔다).
@@ -361,12 +371,27 @@ public class PatternActionEditorWindow : StudioPanel
         if (targetPattern != null) EditorApplication.delayCall += () => { if (this != null && targetPattern != null) LoadFromPattern(); };
     }
 
+    // 패턴 필드(Impact Offset)는 즉시 기록이라 Undo가 타임라인 뷰 자리를 옛 값에 남긴다 — 다시 놓는다(QA_ComboNodeTiming BUG-1).
+    private void OnUndoRedo()
+    {
+        if (targetPattern == null) return;
+
+        // 콤보 변환(docs/PatternToCombo)을 되돌리면 편집 중인 칸(comboVariants[i])이 사라진다 — 슬롯 종류부터 다시 연다(QA_PatternToCombo BUG-1).
+        if ((playerSlotKind == PlayerSlotKind.Combo) != IsComboTarget)
+        {
+            LoadFromPattern();
+            return;
+        }
+        RefreshExchangePlacement();
+    }
+
     private const string DefaultPlayerPrefabPath = "Assets/03. Prefabs/Char_School_Katana_FullBody-Magica cloth2.prefab";
     private const string DefaultEnemyPrefabPath = "Assets/03. Prefabs/Android_SkeletalMesh.fbx";
 
     private void OnDisable()
     {
         EditorApplication.update -= OnEditorUpdate;
+        Undo.undoRedoPerformed -= OnUndoRedo;
         DestroyInstance(player);
         DestroyInstance(enemy);
         DestroyMirrors();
@@ -469,6 +494,40 @@ public class PatternActionEditorWindow : StudioPanel
 
         if (IsMashTarget) DrawMashClipTools(mash);
         else DrawExchangeTools();
+
+        if (!IsMashTarget && targetPattern.Attacker == EnemySpace.Attacker.Player) DrawConvertToCombo();
+    }
+
+    /// <summary>
+    /// 일반 공격 패턴 → 콤보(docs/PatternToCombo). 노드 0…n−2 ← 합 슬롯, 마지막 노드 ← 결정타. 옛 슬롯은 남는다.
+    /// </summary>
+    private void DrawConvertToCombo()
+    {
+        if (!GUILayout.Button(new GUIContent("콤보로 바꾸기",
+                "합 슬롯(노드 0…n−2)과 결정타(마지막 노드)를 노드별 콤보 변주로 옮긴다.\n" +
+                "옛 슬롯은 지우지 않는다 — 콤보 변주를 비우면 원래 패턴으로 돌아간다. 절단면은 4 절단에서 굽는다."),
+                GUILayout.Width(120f)))
+            return;
+        if (!ConfirmBeforeReload()) return;
+
+        Undo.RecordObject(targetPattern, "Convert To Combo");
+        var missingImpact = new List<int>();
+        int filled = targetPattern.EditorConvertToCombo(missingImpact);
+        EditorUtility.SetDirty(targetPattern);
+
+        if (filled == 0)
+        {
+            ShowNotification(new GUIContent("옮길 클립이 없습니다 — 인스펙터 Combo에 클립을 직접 넣으세요."));
+            return;
+        }
+
+        playerSlotKind = PlayerSlotKind.Combo;
+        playerSlotIndex = 0;
+        LoadFromPattern();
+
+        string msg = $"콤보로 바꿨습니다 — 노드 {filled}/{targetPattern.AllData.Count}개 채움.";
+        if (missingImpact.Count > 0) msg += $"\nImpact가 빈 노드: {string.Join(", ", missingImpact)} — 찍어야 준비 동작이 보입니다.";
+        ShowNotification(new GUIContent(msg));
     }
 
     /// <summary>적 보조 슬롯(견제·상호 공격·피격·패링·합) 선택과 설명.</summary>
@@ -574,6 +633,8 @@ public class PatternActionEditorWindow : StudioPanel
             EditorUtility.SetDirty(targetPattern);
         }
 
+        DrawComboImpactOffset(count);
+
         // 이 노드의 거리·높이 커브 — 아래 '노드별 거리 · 높이 커브' 목록의 같은 칸이다(Plan_NodeDuelCurve C-1).
         if (count > 0)
         {
@@ -586,6 +647,76 @@ public class PatternActionEditorWindow : StudioPanel
             "노드 시각은 미리보기 BPM × 노드 간격(박)입니다. 각 노드는 그 시각(입력 순간)에 Start부터 재생되고, " +
             "배속은 런타임과 같은 함수(KeySlashPlayback)가 정합니다. 마지막 노드는 칼이 t = 0(절단 순간)에 닿도록 시작점을 역산합니다.",
             MessageType.None);
+    }
+
+    /// <summary>
+    /// 패턴 <c>impactOffset</c> — 마지막 노드가 임팩트 앞으로 보이는 길이가 <c>goodWindow + ImpactOffset</c>다(docs/ComboNodeTiming D3).
+    /// 패턴 필드라 Apply를 기다리지 않고 즉시 기록한다(위 토글과 같은 방식).
+    /// </summary>
+    private void DrawComboImpactOffset(int count)
+    {
+        if (count <= 0) return;
+
+        // 마지막 노드 변주 — 편집 중이면 Apply 전 값, 아니면 저장된 값.
+        int last = count - 1;
+        float start, impact, speed;
+        bool has;
+        if (player.isCombo && player.comboNode == last && player.HasClip)
+        {
+            has = true;
+            start = player.clipStart;
+            impact = player.clipImpact > 0f ? player.clipImpact : player.clipStart;
+            speed = Mathf.Max(player.speed, 0.01f);
+        }
+        else
+        {
+            var a = targetPattern.ComboVariantAt(last)?.clip;
+            has = a != null;
+            start = has ? a.StartOffset : 0f;
+            impact = has && a.ImpactTime > 0f ? a.ImpactTime : start;
+            speed = has ? Mathf.Max(a.Speed, 0.01f) : 1f;
+        }
+        float needed = Mathf.Max((impact - start) / speed - GoodWindowApprox, 0f);
+
+        float offset = targetPattern.ImpactOffset;
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            float picked = EditorGUILayout.FloatField(
+                new GUIContent("Impact Offset (초)", "임팩트 = 마지막 노드 + 판정 창 + 이 값. 마지막 노드는 그만큼 앞에서 시작한다.\n" +
+                                                   "절단·카메라·히트스톱·이펙트 Impact·거리 커브가 같이 밀린다."),
+                offset);
+            using (new EditorGUI.DisabledScope(!has))
+            {
+                if (GUILayout.Button(new GUIContent("앞이 안 잘리게", $"(Impact − Start) ÷ Speed − 판정 창 = {needed:0.###}"), GUILayout.Width(100f)))
+                    picked = needed;
+            }
+            if (picked != offset)
+            {
+                Undo.RecordObject(targetPattern, "Impact Offset");
+                targetPattern.EditorImpactOffset = picked;
+                EditorUtility.SetDirty(targetPattern);
+                offset = picked;
+                RefreshExchangePlacement();
+            }
+        }
+
+        if (has)
+        {
+            float lead = GoodWindowApprox + offset;
+            // 잘리는 길이는 런타임 함수로 잰다 — 마지막 노드는 배속을 올리기도 해서 저작 배속으로 셈하면 다르다(QA BUG-3).
+            var lastAlignment = player.isCombo && player.comboNode == last && player.HasClip
+                ? ToAlignment(player) : targetPattern.ComboVariantAt(last)?.clip;
+            var lastPlay = lastAlignment != null ? KeySlashPlayback.Resolve(lastAlignment, ComboInfo(last), NodeRelTime(last), 1f / 60f) : default;
+            float cut = lastAlignment != null ? Mathf.Max(lastPlay.From - start, 0f) : 0f;
+            EditorGUILayout.LabelField(" ", cut > 0.0005f
+                ? $"마지막 노드: 임팩트 앞 {Mathf.Max(lead, 0f):0.###}초만 보임 — 클립 앞 {cut:0.###}초가 잘린다 (판정 창 {GoodWindowApprox}초 가정)"
+                : $"마지막 노드: 임팩트 앞 {lead:0.###}초 — 잘리는 구간 없음 (판정 창 {GoodWindowApprox}초 가정)", EditorStyles.miniLabel);
+        }
+        if (offset < -GoodWindowApprox)
+            EditorGUILayout.HelpBox("판정 창보다 작은 음수 — 정시 입력이면 마지막 노드가 임팩트 프레임에서 바로 시작하고(앞 동작 0), " +
+                                    "늦은 입력은 임팩트가 이미 지나 입력 순간에 처치된다.", MessageType.Warning);
+        else if (offset > 0f)
+            EditorGUILayout.LabelField(" ", "임팩트 앵커를 쓰는 전부가 같이 밀린다 — 채보에서 다음 패턴까지 그만큼 간격이 필요하다.", EditorStyles.miniLabel);
     }
 
     private void SelectComboNode(int picked)
@@ -1670,6 +1801,14 @@ public class PatternActionEditorWindow : StudioPanel
             EditorUtility.SetDirty(targetPattern);
         }
 
+        // 콤보 칸도 노드 수만큼 그린다 — 노드를 늘린 뒤 변주 리스트가 짧으면 그 노드의 편집이 저장될 곳이 없다.
+        if (IsComboTarget && targetPattern.EditorComboVariants.Count < targetPattern.AllData.Count)
+        {
+            Undo.RecordObject(targetPattern, "Ensure Combo Slots");
+            targetPattern.EditorEnsureComboLength();
+            EditorUtility.SetDirty(targetPattern);
+        }
+
         // 다른 패턴으로 갈아타면 리스트 길이가 달라진다 — 범위 밖이면 앵커로 되돌린다.
         int slotCount = playerSlotKind switch
         {
@@ -2446,7 +2585,10 @@ public class PatternActionEditorWindow : StudioPanel
         EditorGUILayout.LabelField(prefix + actor.label, EditorStyles.boldLabel);
         if (IsComboTarget && (ReferenceEquals(actor, player) || actor.isCombo)) DrawComboNodeBar();
 
-        bool usesBeats = actor.isExchange || actor.slotPath == "enemyFeint";
+        // 콤보는 마지막이 아닌 노드의 플레이어 칸만 — 박이 그 노드의 창(min(박, 다음 노트))을 정한다(docs/ComboNodeTiming D2).
+        // 마지막 노드는 시작점을 임팩트에서 역산하므로 박이 앞쪽 길이를 안 정한다.
+        bool comboBeats = actor.isCombo && ReferenceEquals(actor, player) && actor.comboNode < ComboCount - 1;
+        bool usesBeats = actor.isExchange || actor.slotPath == "enemyFeint" || comboBeats;
 
         // 클립은 직접 꽂지 않고 Beat Clip 데이터(클립 + Start/Impact/End)를 고른다 — 노드마다 마크를 다시 찍는
         // 반복을 없애는 것이 목적이다. 클립 칸은 보여 주기만 한다(새 클립은 Beat Clip Tool에 넣는다).
@@ -2482,6 +2624,8 @@ public class PatternActionEditorWindow : StudioPanel
             actor.speed), 0.01f);
 
         if (usesBeats) DrawBeatsField(actor);
+        if (comboBeats)
+            EditorGUILayout.LabelField(" ", "0 = 1박. 재생이 노드 간격보다 짧으면 남는 시간은 멈춰 선다.", EditorStyles.miniLabel);
 
         // 콤보 노드는 클립·마크가 바뀌면 자리(activeFrom·tOffset·배속)를 다시 잡아야 프리뷰가 바로 따라온다 —
         // 합은 아래 PlaceExchangeActor가 매번 하는데 콤보는 로드·BPM 변경 때만 해서 새 클립이 옛 자리에 붙어 있었다.
@@ -2604,8 +2748,12 @@ public class PatternActionEditorWindow : StudioPanel
         using (new EditorGUILayout.HorizontalScope())
         {
             float beats = EditorGUILayout.FloatField(new GUIContent("박", "재생 길이(박). 배속 1보다 느려지는 값은 받지 않는다."), actor.beats);
-            actor.beats = max > 0f ? Mathf.Clamp(beats, 0f, max) : 0f;
-            EditorGUILayout.LabelField($"최대 {BeatClipAssign.FormatBeats(max)}박 @ {previewBpm:0} BPM", EditorStyles.miniLabel, GUILayout.Width(150f));
+            // 콤보는 자르지 않는다 — 넘는 값은 런타임이 저작 배속으로 바닥을 잡을 뿐이고, 미리보기 BPM을 바꿀 때마다
+            // 저장값이 깎이면 안 된다(QA_ComboNodeTiming BUG-2). 합·견제는 예전 그대로 자른다.
+            actor.beats = actor.isCombo ? Mathf.Max(beats, 0f) : (max > 0f ? Mathf.Clamp(beats, 0f, max) : 0f);
+            EditorGUILayout.LabelField(actor.isCombo
+                    ? $"{BeatClipAssign.FormatBeats(max)}박 넘으면 저작 배속 @ {previewBpm:0} BPM"
+                    : $"최대 {BeatClipAssign.FormatBeats(max)}박 @ {previewBpm:0} BPM", EditorStyles.miniLabel, GUILayout.Width(actor.isCombo ? 190f : 150f));
         }
 
         if (actor.isExchange && nodeGapBeats > 0f && actor.beats > nodeGapBeats + 1e-4f)

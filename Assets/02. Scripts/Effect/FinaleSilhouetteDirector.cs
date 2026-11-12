@@ -288,6 +288,8 @@ public class FinaleSilhouetteDirector : MonoBehaviour
 
         if (audioPitchScale < 1f)
         {
+            // ponytail: 반복부 소스에만 건다 — 마무리가 도입부(docs/IntroLoopSong) 안에서 터지면 도입부 피치는 그대로다.
+            //   마지막 엔트리라 사실상 안 일어나고 기본값이 1이라 효과도 없다. 생기면 ChartPlayer에 피치 메서드를 연다.
             songSource = chartPlayer != null ? chartPlayer.SongSource : null;
             if (songSource != null)
             {

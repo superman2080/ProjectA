@@ -1,0 +1,1000 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63e536d865f0b1941a7fa08068edb7cb, type: 3}
+  m_Name: BattleBGM_Rhythm_NoBreak_Lv5
+  m_EditorClassIdentifier: Assembly-CSharp::ChartGen.SongChart
+  song: {fileID: 8300000, guid: 05885c7b6cfacc74e9ce9662951d249e, type: 3}
+  intro: {fileID: 8300000, guid: 2ffbf588ae8ab7c4bbe411e81355dbd4, type: 3}
+  level: 5
+  bpm: 120
+  beatOffset: 0
+  beatsPerBar: 4
+  authoredWith: 1
+  patternPool:
+  - {fileID: 11400000, guid: d70cbe4141f1ba940b5a71a15bda6e96, type: 2}
+  - {fileID: 11400000, guid: a696dba676de4ea46b5e827b6f981396, type: 2}
+  - {fileID: 11400000, guid: 9eb11d93f1d32e4498ee9db5397fa2d9, type: 2}
+  - {fileID: 11400000, guid: ae74b7e218c7be64386772cedb56f146, type: 2}
+  - {fileID: 11400000, guid: 0c319c69e6f542d499ea0750f08e7444, type: 2}
+  - {fileID: 11400000, guid: 331dcb24f2defa64d91d038c199ddd59, type: 2}
+  - {fileID: 11400000, guid: 8abc9be7b85f35944b0db6c285245e51, type: 2}
+  - {fileID: 11400000, guid: 6ef55c7014085864abd7b6d4649be3b6, type: 2}
+  - {fileID: 11400000, guid: f51eb06465bc47846afbf443f8170709, type: 2}
+  - {fileID: 11400000, guid: e4da3a17d49b2124da7e23bdd632c32c, type: 2}
+  - {fileID: 11400000, guid: f9dda0e00c774b04a9053db3b83311d4, type: 2}
+  - {fileID: 11400000, guid: 92642c7a0a3def44882546e37cb0f913, type: 2}
+  - {fileID: 11400000, guid: 6f99946cef38138489b5f36471d166c0, type: 2}
+  - {fileID: 11400000, guid: 2099fdb8b4d3c474f80e7cc555ce6cdb, type: 2}
+  - {fileID: 11400000, guid: 5f3556a157438ae46a851a99b968e103, type: 2}
+  - {fileID: 11400000, guid: 759b5ffee1d04bb47a0f648887e24a97, type: 2}
+  - {fileID: 11400000, guid: 472103f6f1d5843418438abc704fc676, type: 2}
+  - {fileID: 11400000, guid: 63aaddec9f74fa041878121cb39c3db9, type: 2}
+  - {fileID: 11400000, guid: ea0441c25111cce4aa3084253d2c065d, type: 2}
+  - {fileID: 11400000, guid: d2d2efe983b8a68438c89c15a09ac642, type: 2}
+  - {fileID: 11400000, guid: bd28317bd3d89ac44bbf96c576edcc4f, type: 2}
+  - {fileID: 11400000, guid: e08c2b988d67d1f489963854a042d187, type: 2}
+  - {fileID: 11400000, guid: 7ae21e8dfeadce242949667a8896cf69, type: 2}
+  - {fileID: 11400000, guid: 34f81ebb68cdb3f40a29b14eda9bd14d, type: 2}
+  maxScore: 0
+  entries:
+  - template: {fileID: 11400000, guid: ae74b7e218c7be64386772cedb56f146, type: 2}
+    onsetTimes:
+    - 1
+    - 1.5
+    - 2
+    - 2.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 0.5
+    - 1
+    - 1.5
+    - 2
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: ea0441c25111cce4aa3084253d2c065d, type: 2}
+    onsetTimes:
+    - 3.5
+    - 4
+    - 4.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 3
+    - 3.5
+    - 4
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: a696dba676de4ea46b5e827b6f981396, type: 2}
+    onsetTimes:
+    - 5.5
+    - 6
+    - 6.5
+    - 7
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 5
+    - 5.5
+    - 6
+    - 6.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 2099fdb8b4d3c474f80e7cc555ce6cdb, type: 2}
+    onsetTimes:
+    - 8
+    - 8.5
+    - 9
+    - 9.5
+    - 10
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 7.5
+    - 8
+    - 8.5
+    - 9
+    - 9.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 92642c7a0a3def44882546e37cb0f913, type: 2}
+    onsetTimes:
+    - 11.5
+    - 12
+    - 12.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 11
+    - 11.5
+    - 12
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 472103f6f1d5843418438abc704fc676, type: 2}
+    onsetTimes:
+    - 13.5
+    - 14
+    - 14.5
+    - 15
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 13
+    - 13.5
+    - 14
+    - 14.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 5f3556a157438ae46a851a99b968e103, type: 2}
+    onsetTimes:
+    - 16
+    - 16.5
+    - 17
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 15.5
+    - 16
+    - 16.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 63aaddec9f74fa041878121cb39c3db9, type: 2}
+    onsetTimes:
+    - 18.5
+    - 19
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 18
+    - 18.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: ea0441c25111cce4aa3084253d2c065d, type: 2}
+    onsetTimes:
+    - 20
+    - 20.5
+    - 21
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 19.5
+    - 20
+    - 20.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: a696dba676de4ea46b5e827b6f981396, type: 2}
+    onsetTimes:
+    - 22.5
+    - 23
+    - 23.5
+    - 24
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 22
+    - 22.5
+    - 23
+    - 23.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 7ae21e8dfeadce242949667a8896cf69, type: 2}
+    onsetTimes:
+    - 25.5
+    - 26
+    - 26.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 25
+    - 25.5
+    - 26
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 6f99946cef38138489b5f36471d166c0, type: 2}
+    onsetTimes:
+    - 28
+    - 28.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 27.5
+    - 28
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 9eb11d93f1d32e4498ee9db5397fa2d9, type: 2}
+    onsetTimes:
+    - 29.5
+    - 30
+    - 30.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 29
+    - 29.5
+    - 30
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: e4da3a17d49b2124da7e23bdd632c32c, type: 2}
+    onsetTimes:
+    - 32
+    - 32.5
+    - 33
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 31.5
+    - 32
+    - 32.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 6ef55c7014085864abd7b6d4649be3b6, type: 2}
+    onsetTimes:
+    - 34
+    - 34.5
+    - 35
+    - 35.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 33.5
+    - 34
+    - 34.5
+    - 35
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: d70cbe4141f1ba940b5a71a15bda6e96, type: 2}
+    onsetTimes:
+    - 37.5
+    - 38
+    - 38.5
+    - 39
+    - 39.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 37
+    - 37.5
+    - 38
+    - 38.5
+    - 39
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 8abc9be7b85f35944b0db6c285245e51, type: 2}
+    onsetTimes:
+    - 41
+    - 41.5
+    - 42
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 40.5
+    - 41
+    - 41.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 759b5ffee1d04bb47a0f648887e24a97, type: 2}
+    onsetTimes:
+    - 44
+    - 44.5
+    - 45
+    - 45.5
+    - 46
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 43.5
+    - 44
+    - 44.5
+    - 45
+    - 45.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: bd28317bd3d89ac44bbf96c576edcc4f, type: 2}
+    onsetTimes:
+    - 47
+    - 47.5
+    - 48
+    - 48.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 46.5
+    - 47
+    - 47.5
+    - 48
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 472103f6f1d5843418438abc704fc676, type: 2}
+    onsetTimes:
+    - 50
+    - 50.5
+    - 51
+    - 51.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 49.5
+    - 50
+    - 50.5
+    - 51
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: bd28317bd3d89ac44bbf96c576edcc4f, type: 2}
+    onsetTimes:
+    - 52.5
+    - 53
+    - 53.5
+    - 54
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 52
+    - 52.5
+    - 53
+    - 53.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: d70cbe4141f1ba940b5a71a15bda6e96, type: 2}
+    onsetTimes:
+    - 55.5
+    - 56
+    - 56.5
+    - 57
+    - 57.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 55
+    - 55.5
+    - 56
+    - 56.5
+    - 57
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 0c319c69e6f542d499ea0750f08e7444, type: 2}
+    onsetTimes:
+    - 58.5
+    - 59
+    - 59.5
+    - 60
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 58
+    - 58.5
+    - 59
+    - 59.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 9eb11d93f1d32e4498ee9db5397fa2d9, type: 2}
+    onsetTimes:
+    - 61
+    - 61.5
+    - 62
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 60.5
+    - 61
+    - 61.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 34f81ebb68cdb3f40a29b14eda9bd14d, type: 2}
+    onsetTimes:
+    - 63.5
+    - 67.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 63
+    - 67
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: f9dda0e00c774b04a9053db3b83311d4, type: 2}
+    onsetTimes:
+    - 68.5
+    - 69
+    - 69.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 68
+    - 68.5
+    - 69
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: d2d2efe983b8a68438c89c15a09ac642, type: 2}
+    onsetTimes:
+    - 70.5
+    - 71
+    - 71.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 70
+    - 70.5
+    - 71
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 63aaddec9f74fa041878121cb39c3db9, type: 2}
+    onsetTimes:
+    - 73
+    - 73.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 72.5
+    - 73
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: f9dda0e00c774b04a9053db3b83311d4, type: 2}
+    onsetTimes:
+    - 75
+    - 75.5
+    - 76
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 74.5
+    - 75
+    - 75.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: d2d2efe983b8a68438c89c15a09ac642, type: 2}
+    onsetTimes:
+    - 77
+    - 77.5
+    - 78
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 76.5
+    - 77
+    - 77.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 6f99946cef38138489b5f36471d166c0, type: 2}
+    onsetTimes:
+    - 79.5
+    - 80
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 79
+    - 79.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 7ae21e8dfeadce242949667a8896cf69, type: 2}
+    onsetTimes:
+    - 81.5
+    - 82
+    - 82.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 81
+    - 81.5
+    - 82
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: e08c2b988d67d1f489963854a042d187, type: 2}
+    onsetTimes:
+    - 84
+    - 84.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 83.5
+    - 84
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 0c319c69e6f542d499ea0750f08e7444, type: 2}
+    onsetTimes:
+    - 85.5
+    - 86
+    - 86.5
+    - 87
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 85
+    - 85.5
+    - 86
+    - 86.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 9eb11d93f1d32e4498ee9db5397fa2d9, type: 2}
+    onsetTimes:
+    - 88.5
+    - 89
+    - 89.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 88
+    - 88.5
+    - 89
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: f51eb06465bc47846afbf443f8170709, type: 2}
+    onsetTimes:
+    - 90.5
+    - 91
+    - 91.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 90
+    - 90.5
+    - 91
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 6ef55c7014085864abd7b6d4649be3b6, type: 2}
+    onsetTimes:
+    - 92.5
+    - 93
+    - 93.5
+    - 94
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 92
+    - 92.5
+    - 93
+    - 93.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 759b5ffee1d04bb47a0f648887e24a97, type: 2}
+    onsetTimes:
+    - 96.5
+    - 97
+    - 97.5
+    - 98
+    - 98.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 96
+    - 96.5
+    - 97
+    - 97.5
+    - 98
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 331dcb24f2defa64d91d038c199ddd59, type: 2}
+    onsetTimes:
+    - 100
+    - 100.5
+    - 101
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 99.5
+    - 100
+    - 100.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 92642c7a0a3def44882546e37cb0f913, type: 2}
+    onsetTimes:
+    - 102
+    - 102.5
+    - 103
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 101.5
+    - 102
+    - 102.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 5f3556a157438ae46a851a99b968e103, type: 2}
+    onsetTimes:
+    - 104
+    - 104.5
+    - 105
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 103.5
+    - 104
+    - 104.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 63aaddec9f74fa041878121cb39c3db9, type: 2}
+    onsetTimes:
+    - 106.5
+    - 107
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 106
+    - 106.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 2099fdb8b4d3c474f80e7cc555ce6cdb, type: 2}
+    onsetTimes:
+    - 108.5
+    - 109
+    - 109.5
+    - 110
+    - 110.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 108
+    - 108.5
+    - 109
+    - 109.5
+    - 110
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 331dcb24f2defa64d91d038c199ddd59, type: 2}
+    onsetTimes:
+    - 111.5
+    - 112
+    - 112.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 111
+    - 111.5
+    - 112
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: a696dba676de4ea46b5e827b6f981396, type: 2}
+    onsetTimes:
+    - 113.5
+    - 114
+    - 114.5
+    - 115
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 113
+    - 113.5
+    - 114
+    - 114.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: e08c2b988d67d1f489963854a042d187, type: 2}
+    onsetTimes:
+    - 116.5
+    - 117
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 116
+    - 116.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: e4da3a17d49b2124da7e23bdd632c32c, type: 2}
+    onsetTimes:
+    - 118
+    - 118.5
+    - 119
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 117.5
+    - 118
+    - 118.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: f9dda0e00c774b04a9053db3b83311d4, type: 2}
+    onsetTimes:
+    - 120.5
+    - 121
+    - 121.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 120
+    - 120.5
+    - 121
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 6f99946cef38138489b5f36471d166c0, type: 2}
+    onsetTimes:
+    - 122.5
+    - 123
+    exposureDurations:
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 122
+    - 122.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 8abc9be7b85f35944b0db6c285245e51, type: 2}
+    onsetTimes:
+    - 124.5
+    - 125
+    - 125.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 124
+    - 124.5
+    - 125
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: 0c319c69e6f542d499ea0750f08e7444, type: 2}
+    onsetTimes:
+    - 128
+    - 128.5
+    - 129
+    - 129.5
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 127.5
+    - 128
+    - 128.5
+    - 129
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: f51eb06465bc47846afbf443f8170709, type: 2}
+    onsetTimes:
+    - 131
+    - 131.5
+    - 132
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 130.5
+    - 131
+    - 131.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0
+  - template: {fileID: 11400000, guid: ae74b7e218c7be64386772cedb56f146, type: 2}
+    onsetTimes:
+    - 133.5
+    - 134
+    - 134.5
+    - 135
+    exposureDurations:
+    - 0.5
+    - 0.5
+    - 0.5
+    - 0.5
+    spawnTimes:
+    - 133
+    - 133.5
+    - 134
+    - 134.5
+    enemyCue:
+      killOnSuccess: 1
+      projectile: {fileID: 0}
+      elite: 0

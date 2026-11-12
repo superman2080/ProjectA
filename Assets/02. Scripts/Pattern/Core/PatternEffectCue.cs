@@ -262,6 +262,9 @@ namespace PatternSpace
         /// <summary>이 큐가 노드 <paramref name="node"/>에 걸리는가 — <see cref="NodeIndex"/>가 음수면 모든 노드.</summary>
         public bool AppliesToNode(int node) => nodeIndex < 0 || nodeIndex == node;
 
+        /// <summary>툴 전용 — 노드를 지우거나 당길 때 가리키는 노드 번호를 맞춘다(docs/PatternNodeEdit D3·D5).</summary>
+        public void EditorSetNodeIndex(int index) => nodeIndex = Mathf.Max(index, -1);
+
         /// <summary>
         /// 이 큐가 <b>시각이 아니라 사건에 붙는가</b>. true면 <see cref="ResolveTime"/>이 의미를 갖지 않으므로
         /// 예약을 만들면 안 된다 — 발사는 그 사건이 일어날 때 직접 한다.

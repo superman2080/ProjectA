@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 657492387170d3c4eb114937ef9a2296, type: 3}
-  m_Name: PatternMash(Stage1Enemy, 20Hit)
+  m_Name: PatternMash(Stage1Enemy, 24Hit)
   m_EditorClassIdentifier: Assembly-CSharp::PatternSpace.Pattern
   patternDatas:
   - index: 4
@@ -22,6 +22,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   playerParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -29,6 +31,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   playerAttack:
     clip: {fileID: 0}
     startOffset: 0
@@ -36,7 +40,11 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
-  playerLeadInClips: []
+    beats: 0
+    libraryEntryId: 
+  playerExchangeClips: []
+  enemyExchangeClips: []
+  exchangeMissSet: {fileID: 0}
   enemyFeint:
     clip: {fileID: 7400000, guid: 066cb670fedc04f45a0c7df208ce85e8, type: 2}
     startOffset: 0
@@ -44,6 +52,8 @@ MonoBehaviour:
     impactTime: 0.05987224
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyDeath:
     clip: {fileID: 0}
     startOffset: 0
@@ -51,6 +61,8 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyHit:
     clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
     startOffset: 0
@@ -58,6 +70,8 @@ MonoBehaviour:
     impactTime: 0.05205258
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   enemyParry:
     clip: {fileID: 0}
     startOffset: 0
@@ -65,16 +79,15 @@ MonoBehaviour:
     impactTime: 0
     speed: 1
     extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
   impactOffset: 0
   duelDistanceOffset: 1.5
-  duelDistanceCurve:
-    serializedVersion: 2
-    m_Curve: []
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
+  retreatDistance: -1
+  nodeDuelCurves: []
+  engageOffsets: []
   isMash: 1
-  mashTargetHits: 20
+  mashTargetHits: 24
   mashStrikes:
   - playerClip:
       clip: {fileID: 7400000, guid: d360f8e09f492784bbe927e1c4fb6d99, type: 2}
@@ -83,6 +96,8 @@ MonoBehaviour:
       impactTime: 0.25397453
       speed: 1.5
       extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
     enemyReaction:
       clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
       startOffset: 0
@@ -90,6 +105,8 @@ MonoBehaviour:
       impactTime: 0.1223439
       speed: 1
       extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
   - playerClip:
       clip: {fileID: 7400000, guid: 605bcbdf6bd50714ca023a375536d998, type: 2}
       startOffset: 0
@@ -97,6 +114,8 @@ MonoBehaviour:
       impactTime: 0.33433115
       speed: 2
       extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
     enemyReaction:
       clip: {fileID: 7400000, guid: 681b322cea2d3b146bebfcace0bd4fbc, type: 2}
       startOffset: 0
@@ -104,6 +123,8 @@ MonoBehaviour:
       impactTime: 0.082823835
       speed: 1
       extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
   - playerClip:
       clip: {fileID: 7400000, guid: 3d059f898a0c1924980d382f9c756bc0, type: 2}
       startOffset: 0
@@ -111,6 +132,8 @@ MonoBehaviour:
       impactTime: 0.29932782
       speed: 2
       extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
     enemyReaction:
       clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
       startOffset: 0
@@ -118,6 +141,8 @@ MonoBehaviour:
       impactTime: 0.12234389
       speed: 1
       extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
   - playerClip:
       clip: {fileID: 7400000, guid: 6429834854e6b5a438d5529c080ec52a, type: 2}
       startOffset: 0
@@ -125,6 +150,8 @@ MonoBehaviour:
       impactTime: 0.28434506
       speed: 2
       extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
     enemyReaction:
       clip: {fileID: 7400000, guid: 066cb670fedc04f45a0c7df208ce85e8, type: 2}
       startOffset: 0
@@ -132,6 +159,8 @@ MonoBehaviour:
       impactTime: 0.07185817
       speed: 1
       extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
   bladePlane:
     normal: {x: 0, y: 0, z: 0}
     distance: 0
@@ -173,3 +202,6 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
     sfxVolume: 0.3
     sfxPitch: 1
+  comboVariants: []
+  comboPlaysAlways: 0
+  comboAllCuts: []

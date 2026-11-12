@@ -60,6 +60,9 @@ namespace ChartGen
         }
 
         private AudioClip clip;
+
+        /// <summary>앞에 한 번만 나오는 도입부(<c>SongChart.intro</c>, docs/IntroLoopSong). Loop 모드만 지원한다.</summary>
+        private AudioClip introClip;
         private float rmsThreshold = 0.05f;
         private int windowSize = 1024;
         private float defaultExposureDuration = 0.5f;
@@ -179,7 +182,12 @@ namespace ChartGen
         private void DrawSourceFields()
         {
             EditorGUILayout.LabelField("음원 / 대상 SongChart", EditorStyles.boldLabel);
-            clip = (AudioClip)EditorGUILayout.ObjectField("Audio Clip", clip, typeof(AudioClip), false);
+            clip = (AudioClip)EditorGUILayout.ObjectField(introClip != null ? "Audio Clip (반복부)" : "Audio Clip", clip, typeof(AudioClip), false);
+            introClip = (AudioClip)EditorGUILayout.ObjectField("Intro Clip (비우면 없음)", introClip, typeof(AudioClip), false);
+
+            if (introClip != null && !IsLoopMode)
+                EditorGUILayout.HelpBox("도입부는 Loop 모드만 지원합니다. Linear 분석은 반복부만 봅니다(docs/IntroLoopSong).", MessageType.Warning);
+
             existingChart = (SongChart)EditorGUILayout.ObjectField("기존 SongChart (불러오기용)", existingChart, typeof(SongChart), false);
         }
 
@@ -478,6 +486,7 @@ namespace ChartGen
             ClearIndexedState();
 
             clip = existingChart.song;
+            introClip = existingChart.intro;
             level = existingChart.level;
             bpm = existingChart.bpm;
             beatOffset = existingChart.beatOffset;
@@ -1608,6 +1617,7 @@ namespace ChartGen
 
             Undo.RecordObject(target, "Save Song Chart");
             target.song = clip;
+            target.intro = introClip;
             target.level = level;
             target.bpm = bpm;
             target.beatOffset = beatOffset;

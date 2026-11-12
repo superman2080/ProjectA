@@ -39,6 +39,15 @@ namespace ChartGen
         /// </summary>
         private int barCount = 8;
 
+        /// <summary>채보가 반복부를 몇 바퀴 쓰는가(docs/IntroLoopSong D10). 바꾸면 <see cref="barCount"/>를 다시 세운다.</summary>
+        private int loopLaps = 1;
+
+        /// <summary>도입부 길이(초, 샘플 기준). 없으면 0.</summary>
+        private float IntroSeconds => introClip != null ? introClip.samples / (float)introClip.frequency : 0f;
+
+        /// <summary>도입부 + 반복부 한 바퀴.</summary>
+        private float SongSeconds => IntroSeconds + (clip != null ? clip.length : 0f);
+
         /// <summary>캔버스에서 클릭할 때 놓을 템플릿. 비면 배치가 안 된다(빈 엔트리를 만들지 않는다).</summary>
         private Pattern loopTemplate;
 
@@ -120,13 +129,13 @@ namespace ChartGen
             barCount = Mathf.Max(EstimateBarCount(), 1);
         }
 
-        /// <summary>곡 길이가 몇 마디인가(올림). 클립이 없으면 8마디로 시작한다.</summary>
+        /// <summary>도입부 + 반복부 × 바퀴 수가 몇 마디인가(올림). 클립이 없으면 8마디로 시작한다.</summary>
         private int EstimateBarCount()
         {
             float barSeconds = BarSeconds();
             if (clip == null || barSeconds <= 0f) return 8;
 
-            return Mathf.CeilToInt((clip.length - beatOffset) / barSeconds);
+            return Mathf.CeilToInt((IntroSeconds + Mathf.Max(loopLaps, 1) * clip.length - beatOffset) / barSeconds - 1e-4f);
         }
 
         private float BarSeconds() => bpm > 0f ? 60f / bpm * Mathf.Max(beatsPerBar, 1) : 0f;
@@ -231,15 +240,34 @@ namespace ChartGen
 
             EditorGUILayout.LabelField("마디 수", GUILayout.Width(48));
             barCount = Mathf.Max(1, EditorGUILayout.IntField(barCount, GUILayout.Width(40)));
+
+            EditorGUILayout.LabelField("반복 바퀴", GUILayout.Width(56));
+            int laps = Mathf.Max(1, EditorGUILayout.IntField(loopLaps, GUILayout.Width(32)));
+            if (laps != loopLaps)
+            {
+                loopLaps = laps;
+                barCount = Mathf.Max(EstimateBarCount(), LastStep() / Mathf.Max(StepsPerBar, 1) + 1, 1);
+            }
             EditorGUILayout.EndHorizontal();
 
             // 풀에서 바로 집을 수 있게 — 팔레트는 "자동 배정 재료"가 아니라 "고르는 목록"이다(문구만 다르다).
             var pool = patternPool.Where(p => p != null).ToList();
             if (pool.Count == 0) return;
 
+            // 한 줄에 다 넣으면 풀이 클 때 창이 가로로 끝없이 늘어난다 — 패널 폭에서 줄을 바꾼다.
+            float maxRowWidth = Mathf.Max(position.width - 40f, 200f);
+            float rowWidth = 0f;
             EditorGUILayout.BeginHorizontal();
             foreach (var p in pool)
             {
+                float buttonWidth = EditorStyles.miniButton.CalcSize(new GUIContent(p.name)).x + 4f;
+                if (rowWidth > 0f && rowWidth + buttonWidth > maxRowWidth)
+                {
+                    EditorGUILayout.EndHorizontal();
+                    EditorGUILayout.BeginHorizontal();
+                    rowWidth = 0f;
+                }
+                rowWidth += buttonWidth;
                 bool picked = p == loopTemplate;
                 using (new EditorGUI.DisabledScope(IsSingleNote(p)))
                 {
@@ -301,10 +329,23 @@ namespace ChartGen
             var grid = BuildGrid();
             float rowStart = grid.GridIndexToTime(bar * stepsPerBar);
             float rowEnd = grid.GridIndexToTime((bar + 1) * stepsPerBar);
-            if (clip.length < rowStart || clip.length > rowEnd) return;
 
-            float x = row.x + (clip.length - rowStart) / Mathf.Max(rowEnd - rowStart, 0.0001f) * row.width;
-            EditorGUI.DrawRect(new Rect(x, row.y, 2f, row.height), new Color(1f, 0.55f, 0.1f, 0.9f));
+            // 도입부 끝(하늘색) + 반복부 바퀴 끝마다(주황). 도입부가 없으면 예전과 같은 선 하나 + 이후 바퀴.
+            float intro = IntroSeconds;
+            if (intro > 0f) DrawBoundaryLine(row, rowStart, rowEnd, intro, new Color(0.3f, 0.8f, 1f, 0.9f));
+
+            if (clip.length <= 0f) return;
+            int firstLap = Mathf.Max(1, Mathf.FloorToInt((rowStart - intro) / clip.length));
+            for (int lap = firstLap; intro + lap * clip.length <= rowEnd; lap++)
+                DrawBoundaryLine(row, rowStart, rowEnd, intro + lap * clip.length, new Color(1f, 0.55f, 0.1f, 0.9f));
+        }
+
+        private static void DrawBoundaryLine(Rect row, float rowStart, float rowEnd, float t, Color color)
+        {
+            if (t < rowStart || t > rowEnd) return;
+
+            float x = row.x + (t - rowStart) / Mathf.Max(rowEnd - rowStart, 0.0001f) * row.width;
+            EditorGUI.DrawRect(new Rect(x, row.y, 2f, row.height), color);
         }
 
         private void DrawLoopEntries(Rect row, int baseStep, int stepsPerBar, float stepWidth)
@@ -554,7 +595,7 @@ namespace ChartGen
             int enemies = KillCount();
 
             float lastInput = drafts.Count > 0 ? drafts.Max(d => d.onsetTimes != null && d.onsetTimes.Length > 0 ? d.onsetTimes[^1] : 0f) : 0f;
-            float songLength = clip != null ? clip.length : 0f;
+            float songLength = clip != null ? SongSeconds : 0f;
 
             string barsPart = IsLoopMode && BarSeconds() > 0f
                 ? $" · {barCount}마디 (곡 {songLength / BarSeconds():F1}마디)"
@@ -826,12 +867,27 @@ namespace ChartGen
             float barSeconds = BarSeconds();
             if (clip == null || barSeconds <= 0f) return;
 
-            float bars = (clip.length - beatOffset) / barSeconds;
+            // 도입부가 있으면 도입부·반복부를 각각 본다 — 도입부가 어긋나면 반복부 첫 박부터 전부 밀린다(docs/IntroLoopSong).
+            // beatOffset은 곡 맨 앞(도입부가 있으면 도입부)에만 걸린다.
+            if (introClip != null)
+            {
+                WarnBarMultiple("도입부", IntroSeconds - beatOffset, barSeconds);
+                WarnBarMultiple("반복부", clip.samples / (float)clip.frequency, barSeconds);
+            }
+            else
+            {
+                WarnBarMultiple("곡", clip.length - beatOffset, barSeconds);
+            }
+        }
+
+        private void WarnBarMultiple(string label, float seconds, float barSeconds)
+        {
+            float bars = seconds / barSeconds;
             float errorSeconds = Mathf.Abs(bars - Mathf.Round(bars)) * barSeconds;
             if (errorSeconds <= LoopToleranceSeconds) return;
 
             Debug.LogWarning(
-                $"[PatternChartWindow] 곡 길이가 마디의 정수배가 아닙니다({bars:F2}마디, 오차 {errorSeconds * 1000f:F0} ms). " +
+                $"[PatternChartWindow] {label} 길이가 마디의 정수배가 아닙니다({bars:F2}마디, 오차 {errorSeconds * 1000f:F0} ms). " +
                 "루프할 때마다 음악이 채보 격자에서 그만큼 밀리고 바퀴마다 누적됩니다 — 노트 위치는 그대로라 " +
                 "\"판정이 이상하다\"로 보입니다. 압축 포맷의 패딩이 원인일 수 있습니다(PCM으로 확인하세요).");
         }
@@ -895,22 +951,51 @@ namespace ChartGen
             ? previewFromTime + (float)(EditorApplication.timeSinceStartup - previewStartedAt)
             : float.NaN;
 
+        /// <summary>미리듣기가 지금 도입부를 재생 중인가 — 도입부 끝을 넘으면 반복부로 갈아 끼운다.</summary>
+        private bool previewInIntro;
+
+        /// <summary>지금 재생 중인 클립이 끝나는 채보 시각. 넘으면 정지한다.</summary>
+        private float previewEndTime;
+
         private void StartPreview()
         {
             previewFromTime = beatOffset + (previewBar - 1) * BarSeconds();
-            int startSample = Mathf.Clamp((int)(previewFromTime * clip.frequency), 0, Mathf.Max(clip.samples - 1, 0));
+
+            // 채보 시각 → 어느 클립의 몇 초(docs/IntroLoopSong). 2바퀴째 마디도 반복부 안 위치로 접힌다.
+            var (inIntro, clipTime) = IntroLoopTime.Locate(previewFromTime, IntroSeconds, clip.length);
+
+            var target = inIntro ? introClip : clip;
+            int startSample = Mathf.Clamp((int)(clipTime * target.frequency), 0, Mathf.Max(target.samples - 1, 0));
 
             // ⚠ 에디터 오디오 재생은 공개 API가 없다. 리플렉션이 막히면(버전 차이) 조용히 비활성되고
             //   커서만 남는다 — 재생이 안 돼도 나머지 저작은 성립해야 한다(기존 배선 누락 규율).
-            if (!InvokeAudioUtil(new[] { "PlayPreviewClip", "PlayClip" }, new object[] { clip, startSample, false }))
+            if (!InvokeAudioUtil(new[] { "PlayPreviewClip", "PlayClip" }, new object[] { target, startSample, false }))
             {
                 Debug.LogWarning("[PatternChartWindow] 에디터 미리듣기를 시작할 수 없습니다(AudioUtil 비공개 API). " +
                                  "재생 커서 없이 저작은 그대로 가능합니다.");
                 return;
             }
 
+            previewInIntro = inIntro;
+            previewEndTime = previewFromTime + (target.length - (float)clipTime);
             previewStartedAt = EditorApplication.timeSinceStartup;
             previewing = true;
+        }
+
+        /// <summary>
+        /// 도입부 끝에서 반복부로 넘긴다. 에디터 미리듣기 채널이 하나라 PlayScheduled가 없다 —
+        /// 프레임 경계의 미세한 틈은 저작 미리듣기라 허용한다(런타임은 샘플 단위로 잇는다).
+        /// </summary>
+        private void AdvancePreviewToLoop()
+        {
+            previewInIntro = false;
+            if (!InvokeAudioUtil(new[] { "PlayPreviewClip", "PlayClip" }, new object[] { clip, 0, false }))
+            {
+                StopPreview();
+                return;
+            }
+
+            previewEndTime += clip.length;
         }
 
         private void StopPreview()
@@ -955,10 +1040,14 @@ namespace ChartGen
         {
             if (!previewing) return;
 
-            if (clip != null && PreviewTime > clip.length)
+            if (clip != null && PreviewTime > previewEndTime)
             {
-                StopPreview();
-                return;
+                if (previewInIntro) AdvancePreviewToLoop();
+                else
+                {
+                    StopPreview();
+                    return;
+                }
             }
 
             Repaint();

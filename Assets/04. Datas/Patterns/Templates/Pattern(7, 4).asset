@@ -44,14 +44,14 @@ MonoBehaviour:
     beats: 0
     libraryEntryId: 062a26619ad14269b86965bc0403f875
   playerExchangeClips:
-  - clip: {fileID: 0}
+  - clip: {fileID: 7400000, guid: a55642d3e1786884c99c3d1c2954c024, type: 2}
     startOffset: 0
-    duration: 0
-    impactTime: 0
+    duration: 1
+    impactTime: 0.42732498
     speed: 1
     extraImpactTimes: []
-    beats: 0
-    libraryEntryId: 
+    beats: 1
+    libraryEntryId: 86e952e5776d4c16bfd0a70ccc3f999f
   enemyExchangeClips:
   - clip: {fileID: 0}
     startOffset: 0
@@ -106,70 +106,7 @@ MonoBehaviour:
       serializedVersion: 2
       m_Curve:
       - serializedVersion: 3
-        time: 0
-        value: 2
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    height:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 0
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-  - distance:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: -0.43049547
-        value: 2
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 0
-        value: 1
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    height:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: -0.43049547
-        value: 0
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: -0.16852742
+        time: -0.8963176
         value: 1.5
         inSlope: 0
         outSlope: 0
@@ -179,13 +116,49 @@ MonoBehaviour:
         outWeight: 0
       - serializedVersion: 3
         time: 0
-        value: 0
+        value: 0.3
+        inSlope: -0.5700883
+        outSlope: -0.5700883
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    height:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - distance:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: -0.5
+        value: 0.3
         inSlope: 0
         outSlope: 0
         tangentMode: 0
         weightedMode: 0
         inWeight: 0
         outWeight: 0
+      - serializedVersion: 3
+        time: 0
+        value: 0.3
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    height:
+      serializedVersion: 2
+      m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
@@ -252,4 +225,46 @@ MonoBehaviour:
     sfx: {fileID: 0}
     sfxVolume: 1
     sfxPitch: 1
-  comboVariants: []
+  comboVariants:
+  - clip:
+      clip: {fileID: 7400000, guid: a55642d3e1786884c99c3d1c2954c024, type: 2}
+      startOffset: 0
+      duration: 1
+      impactTime: 0.42732498
+      speed: 1
+      extraImpactTimes: []
+      beats: 1
+      libraryEntryId: 
+    enemyClip:
+      clip: {fileID: 0}
+      startOffset: 0
+      duration: 0
+      impactTime: 0
+      speed: 1
+      extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
+    bladePlanes: []
+    definitionCuts: []
+  - clip:
+      clip: {fileID: 7400000, guid: 62be8b2e60a474240b441196e8292349, type: 2}
+      startOffset: 0
+      duration: 1.7491709
+      impactTime: 1.3963176
+      speed: 1
+      extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
+    enemyClip:
+      clip: {fileID: 0}
+      startOffset: 0
+      duration: 0
+      impactTime: 0
+      speed: 1
+      extraImpactTimes: []
+      beats: 0
+      libraryEntryId: 
+    bladePlanes: []
+    definitionCuts: []
+  comboPlaysAlways: 0
+  comboAllCuts: []

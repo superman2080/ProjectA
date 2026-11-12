@@ -41,7 +41,7 @@ public static class ComboFinder
         public Pattern Existing;
         public bool Checked;
 
-        public string KeysText => string.Join(", ", Nodes.Select(n => n.Key));
+        public string KeysText => PatternNodeEditing.JoinNumbers(Nodes.Select(n => n.Key));
         public float MaxJoin => JoinAngles.Count > 0 ? JoinAngles.Max() : 0f;
 
         /// <summary>중복 생성 방지 키 — 종류 + 클립 GUID 나열(순서 포함).</summary>
