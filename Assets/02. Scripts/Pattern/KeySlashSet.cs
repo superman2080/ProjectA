@@ -73,6 +73,10 @@ namespace PatternSpace
         public class Slot
         {
             public List<Variant> variants = new List<Variant>();
+
+            [Tooltip("방어 패턴(Attacker.Enemy)에서 이 키를 누르면 나가는 막기(docs/KeyGuard). clip = 플레이어 막기,\n" +
+                     "enemyClip = 그 막기에 막히는 적 공격(비우면 적 합 그대로). 절단면은 안 쓴다. 비우면 세트의 기본 방어 동작.")]
+            public List<Variant> guardVariants = new List<Variant>();
         }
 
         [Tooltip("인덱스 = 키 - 1 (0 = 키 1 … 8 = 키 9).")]
@@ -80,6 +84,31 @@ namespace PatternSpace
 
         [Tooltip("변주에 적 클립이 없을 때 적이 맞는 동작(기본 Block_Break). 사망 동작에는 안 쓴다 — 그쪽은 패턴의 EnemyDeath로 폴백한다.")]
         [SerializeField] private ClipAlignment defaultEnemyClip = new ClipAlignment();
+
+        [Tooltip("방어 패턴에서 방어 변주가 없는 키가 쓰는 막기(기본 BlockIdle, docs/KeyGuard). 적 클립이 없는 변주로 쓰인다 — 적은 적 합 그대로.\n" +
+                 "비우면 그 키의 베기로 폴백한다.")]
+        [SerializeField] private ClipAlignment defaultGuardClip = new ClipAlignment();
+
+        [NonSerialized] private Variant defaultGuardVariant;
+
+        /// <summary>기본 방어 동작을 감싼 변주(적 클립 없음). 배선이 없으면 null.</summary>
+        private Variant DefaultGuardVariant
+        {
+            get
+            {
+                if (defaultGuardClip == null || !defaultGuardClip.IsUsable) return null;
+                if (defaultGuardVariant == null || defaultGuardVariant.clip != defaultGuardClip)
+                    defaultGuardVariant = new Variant { clip = defaultGuardClip };
+                return defaultGuardVariant;
+            }
+        }
+
+        /// <summary>
+        /// 이 입력이 방어 패턴의 키 입력인가(docs/KeyGuard) — 그러면 <see cref="Resolve(in KeySlashInfo)"/>가 막기를 고른다.
+        /// 플레이어 트레일·적 반응이 같은 술어를 묻는다.
+        /// </summary>
+        public static bool IsGuard(in KeySlashInfo info) =>
+            info.Template != null && info.Template.Attacker == EnemySpace.Attacker.Enemy;
 
         /// <summary>이 변주에서 적이 맞는 동작 — 변주의 적 클립, 없으면 <see cref="defaultEnemyClip"/>. 둘 다 없으면 null.</summary>
         public ClipAlignment HitClipOf(Variant variant)
@@ -93,11 +122,14 @@ namespace PatternSpace
         /// 키 <paramref name="key"/>(0~8)의 <paramref name="pressCount"/>번째 입력에서 쓸 변주. 없으면 null.
         /// 변주가 하나면 언제나 그것이다.
         /// </summary>
-        public Variant Resolve(int key, int pressCount)
+        public Variant Resolve(int key, int pressCount) => Resolve(key, pressCount, guard: false);
+
+        /// <param name="guard">true면 방어 변주 리스트에서 고른다(docs/KeyGuard). 기본 방어 동작 폴백은 여기서 안 한다.</param>
+        public Variant Resolve(int key, int pressCount, bool guard)
         {
             if (keys == null || key < 0 || key >= keys.Length) return null;
 
-            var list = keys[key]?.variants;
+            var list = guard ? keys[key]?.guardVariants : keys[key]?.variants;
             if (list == null || list.Count == 0) return null;
 
             return list[Mathf.Abs(pressCount) % list.Count];
@@ -119,6 +151,12 @@ namespace PatternSpace
                 var combo = info.Template.ComboVariantAt(info.NodePosition);
                 if (combo != null) return combo;
             }
+            // 방어 패턴 — 키의 막기, 없으면 세트의 기본 방어 동작, 그것도 없으면 베기(docs/KeyGuard D2).
+            if (IsGuard(info))
+            {
+                var guard = Resolve(info.PointIndex, info.PressCount, guard: true) ?? DefaultGuardVariant;
+                if (guard != null) return guard;
+            }
             return Resolve(info.PointIndex, info.PressCount);
         }
 
@@ -129,6 +167,16 @@ namespace PatternSpace
             EnsureSlots();
             return keys[key].variants;
         }
+
+        /// <summary>툴 전용 — 키 <paramref name="key"/>(0~8)의 방어 변주 리스트(수정 가능한 원본, docs/KeyGuard).</summary>
+        public List<Variant> EditorGuardVariants(int key)
+        {
+            EnsureSlots();
+            return keys[key].guardVariants;
+        }
+
+        /// <summary>툴 전용 — 기본 방어 동작(수정 가능한 원본).</summary>
+        public ClipAlignment EditorDefaultGuardClip => defaultGuardClip ??= new ClipAlignment();
 #endif
 
         private void EnsureSlots()
@@ -140,6 +188,7 @@ namespace PatternSpace
             {
                 keys[i] ??= new Slot();
                 keys[i].variants ??= new List<Variant>();
+                keys[i].guardVariants ??= new List<Variant>();
             }
         }
 

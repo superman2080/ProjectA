@@ -2391,12 +2391,13 @@ namespace EnemySpace
         {
             if (currentOpponent == null || keySlashSet == null || info.Template == null) return;
             if (info.Kind == KeySlashKind.Mash || info.Template.IsMash) return;
-            if (AttackerOf(info.Template) != Attacker.Player) return;   // 방어 — 적이 휘두르는 중이다
-            if (head.SoloFinisherClip && chainAllMatched) return;        // 특별 처치(결정타 단독) — 적은 가드로 선다
+            bool guard = AttackerOf(info.Template) != Attacker.Player;
+            if (!guard && head.SoloFinisherClip && chainAllMatched) return;   // 특별 처치(결정타 단독) — 적은 가드로 선다
 
             var variant = head.lastVariant;
+            // 방어 — 막기 변주의 적 클립(막히는 공격)만 튼다. 없으면 적 합 그대로다 — 기본 맞는 동작으로 폴백하면 적이 공격 대신 맞는다(docs/KeyGuard D4).
             // 예정 시작은 맞은 게 아니다 — 변주에 짝 안무(적 클립)가 있을 때만 튼다. 세트 기본 맞는 동작은 적중 전용(docs/ComboAlwaysPlay D6).
-            var hitClip = info.Kind == KeySlashKind.Scheduled
+            var hitClip = guard || info.Kind == KeySlashKind.Scheduled
                 ? (variant != null && variant.HasEnemyClip ? variant.enemyClip : null)
                 : keySlashSet.HitClipOf(variant);
             if (hitClip == null || variant?.clip == null || !variant.clip.IsUsable) return;
@@ -2423,6 +2424,7 @@ namespace EnemySpace
         private KeySlashSet.Variant LastNodeVariant(Reservation r)
         {
             if (keySlashSet == null || r.SoloFinisherClip || !r.lastNodeLanded || r.lastVariant == null) return null;
+            if (AttackerOf(r.template) != Attacker.Player) return null;   // 방어 변주의 적 클립은 공격이다 — 사망 클립이 아니다(docs/KeyGuard D5)
 
             var variant = r.lastVariant;
             return variant.HasEnemyClip ? variant : null;
@@ -2741,7 +2743,8 @@ namespace EnemySpace
                 if (allSet != null && SliceMatch.ScoreSet(allPlanes, allSet.MatchPlanes, slicePositionWeight) <= ComboAllMaxScore) return allSet;
             }
 
-            var keyVariant = !r.SoloFinisherClip ? r.lastVariant : null;
+            // 방어 변주는 절단면이 없다 — 패턴 평면으로(docs/KeyGuard D5).
+            var keyVariant = !r.SoloFinisherClip && AttackerOf(r.template) == Attacker.Player ? r.lastVariant : null;
             var keyPlanes = keyVariant?.PlanesFor(definition);
             var set = keyPlanes != null
                 ? MatchDeathSet(definition, keyPlanes)

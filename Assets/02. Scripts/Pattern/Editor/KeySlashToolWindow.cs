@@ -47,6 +47,7 @@ public class KeySlashToolWindow : StudioPanel
     private int editKey = -1;
     private int editIndex = -1;            // -1 = 새 변주(리스트 끝에 추가)
     private bool scrubEnemy;               // 스크러버가 적 클립 시간축을 움직이는가
+    private bool guardMode;                // 방어 변주(방어 패턴의 막기)를 편집하는가(docs/KeyGuard)
     private AnimationClip pClip, eClip;
     private float pStart, pEnd, pImpact, pSpeed = 1f, beats = KeySlashPlayback.DefaultBeats;
     private float eStart, eEnd, eImpact, eSpeed = 1f;
@@ -106,6 +107,9 @@ public class KeySlashToolWindow : StudioPanel
         if (director != null) duelDistance = director.DefaultDuelGap;
     }
 
+    /// <summary>지금 모드의 변주 리스트 — 베기 또는 방어(docs/KeyGuard).</summary>
+    private List<KeySlashSet.Variant> Variants(int key) => guardMode ? set.EditorGuardVariants(key) : set.EditorVariants(key);
+
     private EnemyDefinition PreviewEnemy => definitions.FirstOrDefault(d => !excluded.Contains(d));
 
     // ─────────────────────────── 그리기 ───────────────────────────
@@ -162,9 +166,14 @@ public class KeySlashToolWindow : StudioPanel
     {
         EditorGUILayout.LabelField("키 배정", EditorStyles.boldLabel);
 
+        // 베기 / 방어 — 방어 = 방어 패턴(Attacker.Enemy)에서 키를 누르면 나가는 막기(docs/KeyGuard).
+        int mode = GUILayout.Toolbar(guardMode ? 1 : 0, new[] { "베기", "방어 (방어 패턴)" });
+        if ((mode == 1) != guardMode) { guardMode = mode == 1; CloseEdit(); }
+        if (guardMode) DrawDefaultGuard();
+
         for (int key = 0; key < KeySlashSet.KeyCount; key++)
         {
-            var variants = set.EditorVariants(key);
+            var variants = Variants(key);
 
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
@@ -175,6 +184,7 @@ public class KeySlashToolWindow : StudioPanel
 
                     if (variants.Count == 0)
                     {
+                        if (guardMode) EditorGUILayout.LabelField("(기본 방어 동작)", GUILayout.Width(110f));
                         if (GUILayout.Button("배정", GUILayout.Width(150f))) BeginEdit(key, -1);
                     }
                     else if (GUILayout.Button("+ 애니메이션 추가", GUILayout.Width(150f))) BeginEdit(key, -1);
@@ -202,7 +212,21 @@ public class KeySlashToolWindow : StudioPanel
         }
     }
 
-    private static string Summary(KeySlashSet.Variant v)
+    /// <summary>방어 변주가 없는 키가 쓰는 막기. 클립 전체 · 1박 · 배속 1로 넣는다(Impact 없음 = 입력 순간이 막는 순간).</summary>
+    private void DrawDefaultGuard()
+    {
+        var guard = set.EditorDefaultGuardClip;
+        var clip = (AnimationClip)EditorGUILayout.ObjectField("기본 방어 동작", guard.Clip, typeof(AnimationClip), false);
+        if (clip == guard.Clip) return;
+
+        Undo.RecordObject(set, "Key Guard Default");
+        if (clip != null) guard.EditorAssign(clip, 0f, clip.length, 0f, 1f, KeySlashPlayback.DefaultBeats);
+        else guard.EditorAssign(null, 0f, 0f, 0f, 1f, 0f);
+        EditorUtility.SetDirty(set);
+        AssetDatabase.SaveAssetIfDirty(set);
+    }
+
+    private string Summary(KeySlashSet.Variant v)
     {
         var c = v.clip;
         string player = c?.Clip != null
@@ -213,6 +237,7 @@ public class KeySlashToolWindow : StudioPanel
         string cuts = v.HasBladePlanes
             ? $"절단 {string.Join("/", (v.definitionCuts ?? new List<KeySlashSet.DefinitionCut>()).Where(d => d?.definition != null).Select(d => $"{d.definition.name} {d.planes?.Length ?? 0}면"))}"
             : "절단 미굽힘";
+        if (guardMode) return $"{player}  ↔  {(v.HasEnemyClip ? v.enemyClip.Clip.name : "적 합 그대로")}";
         return $"{player}  ↔  {enemy}   임팩트 1+{Mathf.Max(extra, 0)}   {cuts}";
     }
 
@@ -227,7 +252,7 @@ public class KeySlashToolWindow : StudioPanel
         ClearCutPreview();
         autoImpactMessage = null;
 
-        var v = index >= 0 ? set.EditorVariants(key)[index] : null;
+        var v = index >= 0 ? Variants(key)[index] : null;
         if (v != null && v.clip != null)
         {
             var c = v.clip;
@@ -285,8 +310,8 @@ public class KeySlashToolWindow : StudioPanel
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                string what = editIndex >= 0 ? $"변주 #{editIndex}" : $"변주 #{set.EditorVariants(editKey).Count} (새로 추가)";
-                EditorGUILayout.LabelField($"마크 편집 — 키 {editKey + 1} ({Directions[editKey]}) · {what}", EditorStyles.boldLabel);
+                string what = editIndex >= 0 ? $"변주 #{editIndex}" : $"변주 #{Variants(editKey).Count} (새로 추가)";
+                EditorGUILayout.LabelField($"마크 편집 — 키 {editKey + 1} ({Directions[editKey]}) · {(guardMode ? "방어 " : "")}{what}", EditorStyles.boldLabel);
                 if (GUILayout.Button("취소", GUILayout.Width(60f))) { CloseEdit(); return; }
             }
 
@@ -299,7 +324,7 @@ public class KeySlashToolWindow : StudioPanel
             DrawCandidates();
             using (new EditorGUILayout.HorizontalScope())
             {
-                var newE = (AnimationClip)EditorGUILayout.ObjectField("적 클립", eClip, typeof(AnimationClip), false);
+                var newE = (AnimationClip)EditorGUILayout.ObjectField(guardMode ? "막히는 적 공격" : "적 클립", eClip, typeof(AnimationClip), false);
                 if (newE != eClip) { eClip = newE; FillDefaults(eClip, out eStart, out eEnd, out eImpact, out eSpeed); }
             }
             if (EditorGUI.EndChangeCheck()) ClearCutPreview();
@@ -317,7 +342,7 @@ public class KeySlashToolWindow : StudioPanel
             if (EditorGUI.EndChangeCheck()) ClearCutPreview();
 
             DrawValidation();
-            DrawCutSection();
+            if (!guardMode) DrawCutSection();   // 막기는 절단이 없다
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -325,14 +350,15 @@ public class KeySlashToolWindow : StudioPanel
                 {
                     if (GUILayout.Button("적용", GUILayout.Height(26f))) { Apply(bake: false); GUIUtility.ExitGUI(); }
 
-                    using (new EditorGUI.DisabledScope(!CanBake(out _)))
-                        if (GUILayout.Button("적용 + 굽기", GUILayout.Height(26f))) { Apply(bake: true); GUIUtility.ExitGUI(); }
+                    if (!guardMode)
+                        using (new EditorGUI.DisabledScope(!CanBake(out _)))
+                            if (GUILayout.Button("적용 + 굽기", GUILayout.Height(26f))) { Apply(bake: true); GUIUtility.ExitGUI(); }
                 }
 
                 if (GUILayout.Button("취소", GUILayout.Width(80f), GUILayout.Height(26f))) CloseEdit();
             }
 
-            if (!CanBake(out string why)) EditorGUILayout.LabelField($"굽기 불가: {why}", EditorStyles.miniLabel);
+            if (!guardMode && !CanBake(out string why)) EditorGUILayout.LabelField($"굽기 불가: {why}", EditorStyles.miniLabel);
         }
 
         EditorGUILayout.Space();
@@ -507,7 +533,11 @@ public class KeySlashToolWindow : StudioPanel
         if (pImpact > 0f && extras.Any(t => t >= pImpact || t <= pStart))
             EditorGUILayout.HelpBox("판정 임팩트 뒤(또는 Start 앞)의 추가 임팩트는 절단에서 빠집니다 — 판정 임팩트가 마지막 베기입니다.", MessageType.Warning);
 
-        if (eClip == null)
+        if (guardMode && eClip == null)
+            EditorGUILayout.HelpBox("적 공격이 없으면 적은 그 노드의 적 합을 그대로 재생합니다.", MessageType.Info);
+        else if (guardMode && eImpact <= 0f)
+            EditorGUILayout.HelpBox("적 임팩트(칼이 막기에 닿는 프레임)가 없습니다 — 트림 시작이 닿는 순간으로 쓰입니다.", MessageType.Warning);
+        else if (eClip == null)
             EditorGUILayout.HelpBox("적 클립이 없으면 적은 패턴의 EnemyHit / EnemyDeath로 반응하고 절단을 굽을 수 없습니다.", MessageType.Info);
         else if (eImpact <= 0f)
             EditorGUILayout.HelpBox("적 임팩트(맞는 프레임)가 없습니다 — 트림 시작이 맞는 순간으로 쓰입니다. 시간축을 '적 클립'으로 바꿔 찍으세요.", MessageType.Warning);
@@ -645,7 +675,7 @@ public class KeySlashToolWindow : StudioPanel
 
     private void Apply(bool bake)
     {
-        var variants = set.EditorVariants(editKey);
+        var variants = Variants(editKey);
 
         Undo.RecordObject(set, bake ? "Key Slash Assign + Bake" : "Key Slash Assign");
 
@@ -859,7 +889,7 @@ public class KeySlashToolWindow : StudioPanel
     private void RemoveVariant(int key, int index)
     {
         Undo.RecordObject(set, "Key Slash Remove");
-        set.EditorVariants(key).RemoveAt(index);
+        Variants(key).RemoveAt(index);
         EditorUtility.SetDirty(set);
         AssetDatabase.SaveAssetIfDirty(set);
 

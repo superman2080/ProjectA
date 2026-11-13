@@ -527,6 +527,7 @@ public class CharacterActionPlayer : MonoBehaviour
         if (enemyDirector != null) enemyDirector.OnDuelScheduled -= HandleDuelScheduled;
 
         RaiseSwingEnded(); // 재생기가 꺼지는데 트레일만 켜진 채 남지 않도록.
+        if (animator != null) animator.fireEvents = true;   // 막기 중에 꺼졌으면 되돌린다(docs/KeyGuard)
     }
 
     /// <summary>스윙 시작을 1회만 발행한다. 이미 진행 중이면 먼저 끝낸 뒤 새로 시작한다.</summary>
@@ -1780,6 +1781,16 @@ public class CharacterActionPlayer : MonoBehaviour
         // 다른 입력이면 지운다(새 베기가 앞선 베기를 이미 끊었다).
         keySlashImpactFloor = info.IsLastNode && (info.Lands || info.Kind == KeySlashKind.Scheduled) ? play.ImpactAt : float.NaN;
 
+        // 막기는 트레일을 안 켠다(docs/KeyGuard D7). 막기 클립(BlockIdle)에도 트레일 클립 이벤트가 박혀 있어서
+        // 막기 동안 Animator 이벤트를 끈다 — 다음 PlaySlot이 되켠다(QA BUG-1). 클립 이벤트는 트레일 둘뿐이라 다른 연출은 안 잃는다.
+        // 직전 클립이 이벤트로 켠 트레일은 그 끝 이벤트가 이제 안 오므로 여기서 끈다.
+        if (KeySlashSet.IsGuard(info))
+        {
+            animator.fireEvents = false;
+            SendTrailMessage("StopSwordTrail");
+            return;
+        }
+
         keySlashTrailOn = true;
         SendTrailMessage("StartSwordTrail");
     }
@@ -1831,6 +1842,7 @@ public class CharacterActionPlayer : MonoBehaviour
 
         overrideController[targetPlaceholder] = clip;
 
+        animator.fireEvents = true;   // 막기가 끈 클립 이벤트를 되켠다(docs/KeyGuard) — 막기면 HandleKeySlash가 곧바로 다시 끈다
         animator.SetFloat(attackSpeedHash, speed);
         speedRestored = false;
 

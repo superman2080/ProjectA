@@ -14,6 +14,10 @@ using UnityEngine.UI;
 ///
 /// <para>콤보(docs/ComboPattern): 드롭다운에서 콤보 패턴을 골라 버튼을 누르면 노드를 순서대로 정타로 쳐 자동 재생한다.
 /// 다음 노드는 앞 노드 트림 구간이 끝나는 순간에 친다(콤보 조각은 앞 클립의 End에서 이어진다).</para>
+///
+/// <para>방어 모드(docs/KeyGuard): 화면 왼쪽 아래 토글을 켜면 키 입력을 방어 패턴(<see cref="guardPattern"/>)의 입력으로 친다 —
+/// 플레이어는 막기 변주(없으면 세트의 기본 방어 동작), 적은 막기 변주의 적 클립 — 없으면 그 키의 베기 클립을 적이 휘두른다
+/// (벤치 전용, 게임은 적 합 그대로).</para>
 /// </summary>
 public class KeySlashTestBench : MonoBehaviour
 {
@@ -43,6 +47,11 @@ public class KeySlashTestBench : MonoBehaviour
 
     [Tooltip("씬 시작에 채운다(에디터: 콤보 변주가 있는 Pattern 에셋 전부). 빌드에서는 여기 넣어 둔 것만 쓴다.")]
     [SerializeField] private List<Pattern> combos = new List<Pattern>();
+
+    [Header("방어 모드")]
+    [Tooltip("방어 모드에서 키 입력의 템플릿이 되는 방어 패턴(Attacker.Enemy). 비면 에디터가 Templates에서 이름에 Block이 든 방어 패턴을 찾는다.")]
+    [SerializeField] private Pattern guardPattern;
+    [SerializeField] private bool guardMode;
 
     [Header("결투 거리")]
     [Tooltip("플레이어–적 간격(m). 적은 제자리, 플레이어가 결투 축 위에서 움직인다(런타임과 같은 모델). " +
@@ -220,6 +229,13 @@ public class KeySlashTestBench : MonoBehaviour
             var p = UnityEditor.AssetDatabase.LoadAssetAtPath<Pattern>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
             if (p != null && p.HasCombo) combos.Add(p);
         }
+        // ponytail: 이름(Block)으로 거른다 — Templates 전체를 읽으면 OnValidate 경고가 쏟아진다. 방어 패턴 이름 규칙이 바뀌면 guardPattern을 직접 꽂는다.
+        if (guardPattern == null)
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("Block t:Pattern", new[] { "Assets/04. Datas/Patterns/Templates" }))
+            {
+                var p = UnityEditor.AssetDatabase.LoadAssetAtPath<Pattern>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (p != null && p.Attacker == Attacker.Enemy) { guardPattern = p; break; }
+            }
 #endif
         if (comboDropdown == null) return;
         comboDropdown.ClearOptions();
@@ -232,7 +248,8 @@ public class KeySlashTestBench : MonoBehaviour
     {
         if (key < 0 || key >= KeySlashSet.KeyCount || keySlashSet == null) return;
         StopCombo();
-        Slash(new KeySlashInfo(key, NextPressCount(key), KeySlashKind.Matched, null, 0, false, float.NaN, bpm));
+        var template = guardMode ? guardPattern : null;
+        Slash(new KeySlashInfo(key, NextPressCount(key), KeySlashKind.Matched, template, 0, false, float.NaN, bpm));
     }
 
     private void PlaySelectedCombo()
@@ -343,6 +360,10 @@ public class KeySlashTestBench : MonoBehaviour
 
         if (curveStatus.Length > 0)
             GUI.Label(new Rect(20f, top + 95f, 1600f, 40f), curveStatus, label);
+
+        var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = 28 };
+        string guardName = guardPattern != null ? guardPattern.name : "방어 패턴 없음";
+        guardMode = GUI.Toggle(new Rect(20f, top - 50f, width, 40f), guardMode, $" 방어 모드 ({guardName}) — 키 1~9", toggle) && guardPattern != null;
     }
 
     private int NextPressCount(int key)
@@ -360,8 +381,13 @@ public class KeySlashTestBench : MonoBehaviour
         if (enemy != null) enemy.CancelPendingKeyReaction();   // 새 입력이 앞선 베기를 끊는다(EnemyDirector와 같은 규칙)
 
         var variant = keySlashSet.Resolve(info);
-        var hitClip = keySlashSet.HitClipOf(variant);
-        string tag = info.Template != null ? $"[{info.Template.name} 노드 {info.NodePosition}] " : "";
+        // 방어: 막기 변주의 적 클립 → 없으면 그 키의 베기 클립(플레이어 공격 모션)을 적이 휘두른다.
+        // ⚠ 벤치 전용 미리보기 — 게임(EnemyDirector.PlayKeyReaction)은 적 클립이 없으면 적 합 그대로다.
+        bool guard = KeySlashSet.IsGuard(info);
+        var hitClip = guard ? (variant != null && variant.HasEnemyClip ? variant.enemyClip : keySlashSet.Resolve(info.PointIndex, info.PressCount)?.clip)
+                            : keySlashSet.HitClipOf(variant);
+        if (hitClip != null && !hitClip.IsUsable) hitClip = null;
+        string tag = (guard ? "[방어] " : "") + (info.Template != null ? $"[{info.Template.name} 노드 {info.NodePosition}] " : "");
 
         float now = Time.time;
         bool hasClip = variant?.clip != null && variant.clip.IsUsable;
@@ -370,7 +396,7 @@ public class KeySlashTestBench : MonoBehaviour
 
         if (enemy == null || hitClip == null || !hasClip)
         {
-            Debug.Log($"[KeySlashTestBench] {tag}키 {info.PointIndex + 1} #{info.PressCount}: 적 클립 없음", this);
+            Debug.Log($"[KeySlashTestBench] {tag}키 {info.PointIndex + 1} #{info.PressCount}: {variant?.clip?.Clip?.name} / 적 클립 없음", this);
             return hasClip ? play.ImpactAt : float.NaN;
         }
 
