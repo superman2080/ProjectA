@@ -79,8 +79,6 @@ public class KeySlashTestBench : MonoBehaviour
     [SerializeField] private GameObject managersPrefab;
     [Tooltip("칼날 노드 이름(PlayerWeapon 앵커). 같은 이름이 2단이라 렌더러가 달린 쪽을 고른다.")]
     [SerializeField] private string bladeNodeName = "Weapon_Katana_01_Blade";
-    [Tooltip("ImpactAnchor 앵커 높이(적 루트 기준 m). 게임에서는 씬의 칼이 지나가는 지점이다.")]
-    [SerializeField] private float impactAnchorHeight = 1.1f;
 
     // 패턴 이펙트 큐 발사는 런타임 PatternEffectDirector를 단독 모드로 띄워 그대로 쓴다(앵커·풀·소리 경로 공유).
     // 예약·조건 판단만 여기서 한다 — 모든 입력이 정타라 패턴 결과는 '성공'이다.
@@ -114,9 +112,18 @@ public class KeySlashTestBench : MonoBehaviour
     {
         if (player == null || enemy == null) return;
 
-        var anchor = new GameObject("[BenchImpactAnchor]").transform;
-        anchor.SetParent(enemy.transform, false);
-        anchor.localPosition = Vector3.up * impactAnchorHeight;
+        // 게임과 같은 앵커 — 플레이어 프리팹의 ImpactAnchor(플레이어 자식, 로컬 (0,0,1), 회전 없음). 툴 프리뷰도 같은 규약이다.
+        // ⚠ 적 자식으로 만들면 적이 플레이어를 마주 보므로 회전이 180° 뒤집혀 rotationOffset·positionOffset이 전부 반대로 나온다.
+        Transform anchor = null;
+        foreach (var t in player.GetComponentsInChildren<Transform>(true))
+            if (t.name == "ImpactAnchor") { anchor = t; break; }
+
+        if (anchor == null)
+        {
+            anchor = new GameObject("[BenchImpactAnchor]").transform;
+            anchor.SetParent(player.transform, false);
+            anchor.localPosition = Vector3.forward;
+        }
 
         Transform blade = null;
         foreach (var t in player.GetComponentsInChildren<Transform>(true))

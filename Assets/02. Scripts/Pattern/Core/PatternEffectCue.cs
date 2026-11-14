@@ -187,6 +187,54 @@ namespace PatternSpace
         [Min(0.01f)]
         [SerializeField] private float sfxPitch = 1f;
 
+        [Tooltip("연결된 이펙트 라이브러리 원소 id(docs/EffectLibrary). 비면 연결 없음 — 툴이 관리한다.")]
+        [HideInInspector]
+        [SerializeField] private string libraryEntryId;
+
+        /// <summary>연결된 이펙트 라이브러리 원소 id. 비면 연결 없음. 런타임은 읽지 않는다(값이 이미 복사돼 있다).</summary>
+        public string LibraryEntryId => libraryEntryId;
+        public bool IsLinked => !string.IsNullOrEmpty(libraryEntryId);
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// 라이브러리가 소유하는 필드("무엇을")만 <paramref name="source"/>에서 복사한다(docs/EffectLibrary D2).
+        /// 앵커·위치 보정·조건·시각은 큐가 소유하므로 건드리지 않는다. 바뀐 게 있으면 true.
+        /// </summary>
+        public bool EditorApplyLibraryValues(PatternEffectCue source)
+        {
+            if (source == null || EditorMatchesLibraryValues(source)) return false;
+
+            prefab = source.prefab;
+            sfx = source.sfx;
+            sfxVolume = source.sfxVolume;
+            sfxPitch = source.sfxPitch;
+            scale = source.scale;
+            speed = source.speed;
+            poolSize = source.poolSize;
+            return true;
+        }
+
+        /// <summary>라이브러리 소유 필드가 <paramref name="source"/>와 같은가(어긋남 판정).</summary>
+        public bool EditorMatchesLibraryValues(PatternEffectCue source) =>
+            source != null && prefab == source.prefab && sfx == source.sfx &&
+            sfxVolume == source.sfxVolume && sfxPitch == source.sfxPitch &&
+            scale == source.scale && speed == source.speed && poolSize == source.poolSize;
+
+        /// <summary>값 사본(전부 값 타입·에셋 참조라 얕은 복사로 충분하다).</summary>
+        public PatternEffectCue EditorClone() => (PatternEffectCue)MemberwiseClone();
+
+        public void EditorLink(string entryId) => libraryEntryId = entryId;
+
+        /// <summary>배치 — 언제(기준·노드·오프셋·조건)만 정한다.</summary>
+        public void EditorPlace(EffectTiming placeTiming, int placeNode, float offset, EffectCondition placeCondition)
+        {
+            timing = placeTiming;
+            nodeIndex = Mathf.Max(placeNode, -1);
+            timeOffset = offset;
+            condition = placeCondition;
+        }
+#endif
+
         public string Label
         {
             get

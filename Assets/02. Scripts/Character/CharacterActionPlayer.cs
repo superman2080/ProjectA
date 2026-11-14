@@ -22,10 +22,10 @@ using UnityEngine;
 ///
 /// <b>트림 끝(actionEndTime)은 '재생이 끝나는 시각'이 아니다.</b> 클립은 스테이트에 통째로 물려 있어 그 뒤로도 마무리 동작(follow-through)이 계속 재생된다.
 /// actionEndTime은 '임팩트 정렬이 끝나 복귀를 시작해도 되는 시각'일 뿐이다. 이 시점에 recoveryHoldDuration 동안 마무리 동작을 웨이트 1로 노출한 뒤(세 경로 공통), 아래 세 경로로 갈린다:
-/// - <b>연계 O · 간격 부족</b> — 다음 공격이 comboLinkWindow 안이면서 minRunExposure보다 촘촘히 붙는다. 웨이트를 <b>1로 유지</b>한 채 다음 클립으로 크로스페이드한다(Sprint·Release 모두 생략). 짧은 연계의 웨이트 깜빡임을 막는다.
-/// - <b>연계 O · 간격 여유</b> — comboLinkWindow 안이되 다음 공격까지 minRunExposure 이상 남는다. blendOutDuration 동안 웨이트를 0으로 내려 <b>그 사이 base Sprint(Sprint_HS)를 노출</b>하고, 다음 공격에서 다시 올린다(Release 생략). 실측상 이쪽이 주 경로다(채보 연결의 약 95%).
-/// - <b>연계 X</b> — comboLinkWindow 밖(곡 공백). <b>트림 끝에서 곧바로 Release 스테이트로 CrossFade</b>하고(애니메이터에는 Attack→Release 전이가 없다 — 진입은 코드가 유일하게 통제한다),
-///   releaseDuration에 맞춰 압축해 <b>끝까지 재생한 뒤</b> blendOutDuration 동안 base Idle로 페이드한다.
+/// - <b>연계 O · 간격 부족</b> — 다음 공격이 comboLinkWindow 안이면서 minRunExposure보다 촘촘히 붙는다. 웨이트를 <b>1로 유지</b>한 채 다음 클립으로 크로스페이드한다(Sprint 생략). 짧은 연계의 웨이트 깜빡임을 막는다.
+/// - <b>연계 O · 간격 여유</b> — comboLinkWindow 안이되 다음 공격까지 minRunExposure 이상 남는다. blendOutDuration 동안 웨이트를 0으로 내려 <b>그 사이 base Sprint(Sprint_HS)를 노출</b>하고, 다음 공격에서 다시 올린다. 실측상 이쪽이 주 경로다(채보 연결의 약 95%).
+/// - <b>연계 X</b> — comboLinkWindow 밖(곡 공백). blendOutDuration 동안 base Idle(Idle_Anim)로 페이드한다.
+///   끝 포즈가 Idle_Anim인 클립은 끝까지 재생한 뒤 블렌드 없이 넘긴다(docs/IdleEndPose). 납도(Release)는 없다 — Idle이 칼을 든 자세다.
 ///
 /// <b>base 로코모션의 소유자는 둘이고 시간으로 갈린다.</b> 도착 전(<c>convergeUntil</c>까지)은 수렴이 주인이고
 /// <see cref="HandleDuelScheduled"/>가 이동 속도에 맞춰 Sprint/Quickshift를 건다. 도착 뒤는 복귀가 주인이고 언제나 <b>Idle</b>이다 —
@@ -63,19 +63,13 @@ public class CharacterActionPlayer : MonoBehaviour
     [SerializeField] private AnimationClip placeholderB;
     [Tooltip("Attack 스테이트의 Speed Multiplier 파라미터 이름.")]
     [SerializeField] private string attackSpeedParam = "AttackSpeed";
-    [Tooltip("공격 클립이 끝나면 흘러가는 마무리 스테이트 이름.")]
-    [SerializeField] private string releaseStateName = "Release";
-    [Tooltip("Release 스테이트의 Speed Multiplier 파라미터 이름.")]
-    [SerializeField] private string releaseSpeedParam = "ReleaseSpeed";
-    [Tooltip("Release 스테이트에 물려 있는 클립. 길이를 읽어 배속을 역산하는 데만 쓴다.")]
-    [SerializeField] private AnimationClip releaseClip;
 
     [Header("Base Locomotion")]
     [Tooltip("base 로코모션 레이어 이름. Attack Layer 웨이트가 0일 때 이 레이어가 드러난다.")]
     [SerializeField] private string runningLayerName = "Running Layer";
     // FormerlySerializedAs를 쓰지 않는다 — 이 필드는 값이 아니라 '의미'가 바뀌었다(달리는 스테이트 → 서는 스테이트).
     // 옛 값("Run")을 끌고 오면 삭제된 스테이트를 가리켜 base 전환이 조용히 실패한다.
-    [Tooltip("연계 X(공백/Release 복귀) 시 드러낼 base 스테이트 이름. 곡이 비었으면 달릴 이유가 없으므로 Idle이 기본이다.")]
+    [Tooltip("연계 X(공백 복귀) 시 드러낼 base 스테이트 이름. 곡이 비었으면 달릴 이유가 없으므로 Idle이 기본이다.")]
     [SerializeField] private string idleStateName = "Katana_Idle";
     [Tooltip("연계 O·간격 여유(콤보 사이 노출) 시 드러낼 base 스테이트 이름. 다음 적으로 이동하는 구간이다.")]
     [SerializeField] private string sprintStateName = "Sprint";
@@ -85,7 +79,8 @@ public class CharacterActionPlayer : MonoBehaviour
     [Header("Idle End Pose (docs/IdleEndPose)")]
     [Tooltip("Idle 스테이트에 물려 있는 원본 클립(Katana_Idle). 오버라이드 키로만 쓴다.")]
     [SerializeField] private AnimationClip baseIdleClip;
-    [Tooltip("끝 포즈가 이 클립의 첫 프레임과 같은 액션은 Release 없이 끝까지 재생한 뒤 이 클립으로 선다(Idle_Anim). 비우면 예전 동작.")]
+    [Tooltip("Idle 스테이트가 언제나 재생하는 클립(Idle_Anim) — Awake에서 baseIdleClip 자리에 꽂는다. " +
+             "끝 포즈가 이 클립의 첫 프레임과 같은 액션은 끝까지 재생한 뒤 블렌드 없이 이 클립으로 선다.")]
     [SerializeField] private AnimationClip endPoseIdleClip;
     [Tooltip("끝 포즈가 endPoseIdleClip과 같은 클립 목록. 컨텍스트 메뉴 '끝 포즈 Idle 클립 계산'이 채운다 — 클립을 추가·수정하면 다시 누른다.")]
     [SerializeField] private AnimationClip[] idleEndingClips;
@@ -136,7 +131,7 @@ public class CharacterActionPlayer : MonoBehaviour
     [Header("Tuning")]
     [Tooltip("공격 간 크로스페이드 시간(초). 연계(콤보)가 주 경로이므로 이 값이 체감 품질을 좌우한다.")]
     [SerializeField] private float attackCrossFadeDuration = 0.15f;
-    [Tooltip("이 시간(초) 안에 다음 공격이 시작되면 연계로 보고 Release(마무리)를 생략한다.")]
+    [Tooltip("이 시간(초) 안에 다음 공격이 시작되면 연계로 본다(Sprint 노출/웨이트 유지 경로).")]
     [SerializeField] private float comboLinkWindow = 1.0f;
     [Tooltip("연계 중, 다음 공격까지 이 시간(초) 이상 남아 있으면 웨이트를 내려 그 사이 Sprint를 노출한다. 미만이면 웨이트 1을 유지해 바로 다음 공격으로 잇는다.")]
     [SerializeField] private float minRunExposure = 0.35f;
@@ -144,10 +139,6 @@ public class CharacterActionPlayer : MonoBehaviour
     [SerializeField] private float recoveryHoldDuration = 0.25f;
     [Tooltip("base 로코모션으로 녹아드는 시간(초). 레이어 웨이트를 0으로 내리는 구간.")]
     [SerializeField] private float blendOutDuration = 0.15f;
-    [Tooltip("Release(마무리) 스테이트를 이 시간(초) 안에 완주시킨다. 배속은 클립 길이에서 역산된다(길이 2.33초 / 0.9초 ≈ 2.6배).")]
-    [SerializeField] private float releaseDuration = 0.9f;
-    [Tooltip("공격 → Release 크로스페이드 시간(초).")]
-    [SerializeField] private float releaseCrossFadeDuration = 0.10f;
     [Tooltip("액션 시작 시 레이어 웨이트를 현재값에서 1까지 올리는 시간(초). 복귀 도중 인터럽트될 때의 스냅을 막는다.")]
     [SerializeField] private float layerBlendInDuration = 0.12f;
     [Tooltip("자동 배속(입력 구간이 짧을 때)의 상한.")]
@@ -238,8 +229,6 @@ public class CharacterActionPlayer : MonoBehaviour
     private int attackStateAHash;
     private int attackStateBHash;
     private int attackSpeedHash;
-    private int releaseStateHash;
-    private int releaseSpeedHash;
     private int runningLayerIndex = -1;
     private int idleStateHash;
     private int sprintStateHash;
@@ -254,19 +243,12 @@ public class CharacterActionPlayer : MonoBehaviour
     /// </summary>
     private float convergeUntil;
     private int currentBaseStateHash; // 현재 base 레이어가 향하는 스테이트(중복 CrossFade 방지)
-    // 이번 액션에서 Release로 넘어갔는지. ⚠ 초기값이 true인 것이 핵심이다 — 액션을 한 번도 재생하지 않은
-    // 씬 시작 시점에는 actionEndTime/recoveryEndTime이 전부 0이라 Update가 곧바로 '연계 X' 경로로 떨어져,
-    // 아무 공격도 없었는데 Release가 재생되고 Attack 레이어 웨이트가 1로 올라간다(달리기가 그만큼 늦는다).
-    // PlaySlot이 액션 시작마다 false로 되돌리므로 정상 경로에는 영향이 없다.
-    private bool releaseTriggered = true;
-    private float releaseEndTime;  // Release 재생이 끝나는 시각(= 트리거 시각 + releaseDuration)
 
     // 끝 포즈 Idle(docs/IdleEndPose). 재생 중인 클립과 트림 끝 뒤 남은 클립 초(배속 1로 재생된다).
     private HashSet<AnimationClip> idleEndingSet;
     private AnimationClip playingClip;
     private float playingTailLength;
     private bool idleEndHandled;     // 이번 액션에서 Idle_Anim으로 넘겼는가
-    private bool baseIdleOverridden; // Idle 스테이트에 Idle_Anim이 꽂혀 있는가
     private int hitIndex;         // Hit 클립 번갈아 재생용 커서
     private AnimationClip appliedQuickshiftClip; // Quickshift 자리에 지금 물려 있는 클립(전진/백스텝)
     private bool useSlotA = true; // 듀얼 슬롯 전환 플래그
@@ -460,8 +442,6 @@ public class CharacterActionPlayer : MonoBehaviour
         attackStateAHash = Animator.StringToHash(attackStateAName);
         attackStateBHash = Animator.StringToHash(attackStateBName);
         attackSpeedHash = Animator.StringToHash(attackSpeedParam);
-        releaseStateHash = Animator.StringToHash(releaseStateName);
-        releaseSpeedHash = Animator.StringToHash(releaseSpeedParam);
 
         runningLayerIndex = animator.GetLayerIndex(runningLayerName);
         if (runningLayerIndex < 0)
@@ -482,6 +462,9 @@ public class CharacterActionPlayer : MonoBehaviour
         // 원본 컨트롤러를 감싼 오버라이드 인스턴스를 씌운다. 이후 이 인스턴스의 클립만 런타임에 교체한다.
         overrideController = new AnimatorOverrideController(animator.runtimeAnimatorController);
         animator.runtimeAnimatorController = overrideController;
+
+        // Idle은 언제나 Idle_Anim이다(칼을 든 자세) — Katana_Idle 스테이트의 클립을 한 번만 갈아 끼운다.
+        if (baseIdleClip != null && endPoseIdleClip != null) overrideController[baseIdleClip] = endPoseIdleClip;
 
         if (placeholderA == null || placeholderB == null)
             Debug.LogError("[CharacterActionPlayer] placeholderA 또는 placeholderB가 배선되지 않았습니다 — 오버라이드 키가 없어 클립 주입이 동작하지 않습니다.", this);
@@ -620,7 +603,7 @@ public class CharacterActionPlayer : MonoBehaviour
             return;
         }
 
-        // 연계 O — Release는 생략한다. 다만 다음 공격까지의 간격이 충분할 때만 웨이트를 내려 Sprint를 노출하고,
+        // 연계 O — 다음 공격까지의 간격이 충분할 때만 웨이트를 내려 Sprint를 노출하고,
         // 간격이 짧으면(minRunExposure 미만) 웨이트 1을 유지해 곧바로 다음 공격으로 잇는다(깜빡임 방지).
         if (IsLinkedToNextAction())
         {
@@ -630,8 +613,6 @@ public class CharacterActionPlayer : MonoBehaviour
                 // 이 호출이 실제로 실행되는 때는 <b>이미 도착해 서 있는 순간</b>뿐이다 — 그때 Sprint를 걸면
                 // 제자리에서 달린다. 콤보 사이의 달리기는 HandleDuelScheduled가 이동 속도에 맞춰 이미 걸어 두었고
                 // (Sprint/Quickshift), 그 소유권은 convergeUntil까지다. 도착 뒤 남는 구간은 서 있는 구간이다.
-                // 이 경로의 Idle은 Katana_Idle이다 — 내리기 시작하는 프레임(웨이트 1)에 되돌려 교체가 안 보인다.
-                SetBaseIdleOverride(false);
                 SwitchBaseStateUnlessConverging(idleStateHash);
                 ApplyBlendOut();
             }
@@ -642,8 +623,8 @@ public class CharacterActionPlayer : MonoBehaviour
             return;
         }
 
-        // 연계 X · 끝 포즈가 Idle_Anim — Release 없이 클립을 끝까지 재생하고 그 자리에서 Idle_Anim으로 선다(docs/IdleEndPose).
-        if (!releaseTriggered && EndsInIdlePose(playingClip))
+        // 연계 X · 끝 포즈가 Idle_Anim — 클립을 끝까지 재생하고 그 자리에서 Idle_Anim으로 선다(docs/IdleEndPose).
+        if (EndsInIdlePose(playingClip))
         {
             if (!idleEndHandled)
             {
@@ -663,16 +644,7 @@ public class CharacterActionPlayer : MonoBehaviour
             return;
         }
 
-        // 연계 X — Release를 완주시킨 뒤 Idle로 내린다.
-        if (!releaseTriggered) TriggerRelease();
-
-        if (Time.time < releaseEndTime)
-        {
-            ApplyBlendIn();
-            return;
-        }
-
-        // 곡 공백 복귀 — 평상시 Idle로 되돌린다.
+        // 연계 X(곡 공백) — 납도 없이 곧바로 Idle(Idle_Anim)로 내린다.
         SwitchBaseStateUnlessConverging(idleStateHash);
         ApplyBlendOut();
     }
@@ -962,10 +934,6 @@ public class CharacterActionPlayer : MonoBehaviour
     private void SwitchBaseState(int stateHash, float fadeDuration)
     {
         if (runningLayerIndex < 0 || stateHash == currentBaseStateHash) return;
-        // Idle_Anim은 끝 포즈 경로 전용이다 — 다른 스테이트에서 Idle로 <b>돌아올 때</b> Katana_Idle로 되돌린다(docs/IdleEndPose).
-        // ⚠ 떠날 때 되돌리면 크로스페이드의 출발 포즈가 그 프레임에 바뀌어 튄다(QA BUG-4). 수렴 로코모션이
-        //   이 함수를 안 거치고 떠나도(QA BUG-2) 돌아오는 길은 여기를 지나므로 같이 덮인다.
-        if (stateHash == idleStateHash) SetBaseIdleOverride(false);
         animator.CrossFadeInFixedTime(stateHash, fadeDuration, runningLayerIndex, 0f);
         currentBaseStateHash = stateHash;
     }
@@ -981,19 +949,10 @@ public class CharacterActionPlayer : MonoBehaviour
         return idleEndingSet.Contains(clip);
     }
 
-    /// <summary>Idle 스테이트의 클립을 Idle_Anim(켜기) / Katana_Idle(끄기)로 바꾼다.</summary>
-    private void SetBaseIdleOverride(bool on)
-    {
-        if (on == baseIdleOverridden || overrideController == null || baseIdleClip == null || endPoseIdleClip == null) return;
-        overrideController[baseIdleClip] = on ? endPoseIdleClip : null;
-        baseIdleOverridden = on;
-    }
-
     /// <summary>클립이 Idle_Anim 첫 프레임 포즈로 끝난 순간 — base를 Idle_Anim 0초부터 재생하고 Attack 레이어를 즉시 내린다(포즈가 같아 블렌드가 필요 없다).</summary>
     private void HandOverToIdleEndPose()
     {
         if (runningLayerIndex < 0) return;
-        SetBaseIdleOverride(true);
         animator.Play(idleStateHash, runningLayerIndex, 0f);
         currentBaseStateHash = idleStateHash;
 
@@ -1061,36 +1020,7 @@ public class CharacterActionPlayer : MonoBehaviour
     }
 #endif
 
-    /// <summary>
-    /// 트림 끝에서 Release(마무리) 스테이트로 직접 넘어간다. <b>Release 진입 경로는 이 호출 하나뿐이다.</b>
-    ///
-    /// 애니메이터의 Attack→Release 전이(과거 `ExitTime = 1.0`)는 제거했다. 그 전이는 클립 전체가 끝나야 발동해,
-    /// 트림 끝과 클립 끝이 다른 클립(대부분)에서 Release가 1초 이상 늦게 튀어나왔고, 연계 경로에서도 코드와 무관하게 Release가 새어 나왔다.
-    /// 진입을 코드로 일원화해 모든 클립이 트림 끝 기준으로 동일하게 동작하고, 연계 시에는 아예 호출되지 않는다.
-    ///
-    /// 재생 시간은 releaseDuration으로 고정하고 배속을 역산하므로, 종료 시각을 시간 계산만으로 알 수 있다
-    /// (스테이트 폴링은 전이 중 현재/다음 스테이트가 뒤바뀌어 오탐이 잦아 쓰지 않는다).
-    /// </summary>
-    private void TriggerRelease()
-    {
-        releaseTriggered = true;
-        SetBaseIdleOverride(false); // Release 뒤에 드러날 Idle은 Katana_Idle이다(웨이트 1에 가려진 동안 바꾼다).
-
-        float length = releaseClip != null ? releaseClip.length : 0f;
-        if (length <= 0f)
-        {
-            // 클립 미배선 — 압축할 대상이 없으므로 곧바로 blend-out으로 넘긴다.
-            releaseEndTime = Time.time;
-            return;
-        }
-
-        float duration = Mathf.Max(releaseDuration, 0.01f);
-        animator.SetFloat(releaseSpeedHash, Mathf.Max(length / duration, 0.01f));
-        releaseEndTime = Time.time + duration;
-        animator.CrossFadeInFixedTime(releaseStateHash, releaseCrossFadeDuration, attackLayerIndex, 0f);
-    }
-
-    /// <summary>다음 공격이 comboLinkWindow 안에 시작되는가(= Release를 생략할 연계인가). 예약 정보를 그대로 쓰므로 추가 이벤트 구독이 필요 없다.</summary>
+    /// <summary>다음 공격이 comboLinkWindow 안에 시작되는가(= 연계인가). 예약 정보를 그대로 쓰므로 추가 이벤트 구독이 필요 없다.</summary>
     private bool IsLinkedToNextAction()
     {
         return hasPending && (pendingScheduleStart - actionEndTime) <= comboLinkWindow;
@@ -1821,8 +1751,8 @@ public class CharacterActionPlayer : MonoBehaviour
     /// (베기 도중 미스 → 피격으로 끊김). 그러지 않으면 트레일이 켜진 채 남는다.
     ///
     /// <para><paramref name="continuesSequence"/>는 이 클립이 <b>같은 시퀀스의 다음 원소</b>인지다. true면
-    /// 아래 여섯을 건너뛴다 — 하나만 빠져도 증상이 다 다르다:
-    /// 복귀 스케줄(1타 만에 종료) · 레이어 웨이트 블렌드(매 타 깜빡임) · Release 래치(중간에 Release 누출) ·
+    /// 아래 다섯을 건너뛴다 — 하나만 빠져도 증상이 다 다르다:
+    /// 복귀 스케줄(1타 만에 종료) · 레이어 웨이트 블렌드(매 타 깜빡임) ·
     /// 히트스톱 플래그(전환이 정지를 삼킴) · 스윙 재발행(<c>swingActive</c>가 잠깐 false → 그 순간 히트스톱이 무시됨) ·
     /// 헤드 리셋(거리 커브의 원점이 원소마다 다시 잡힘).</para>
     /// </summary>
@@ -1879,8 +1809,6 @@ public class CharacterActionPlayer : MonoBehaviour
             blendInStartTime = Time.time;
             blendInFromWeight = animator.GetLayerWeight(attackLayerIndex);
             blendOutLatched = false;
-            releaseTriggered = false;
-            releaseEndTime = 0f;
         }
 
         // CrossFadeInFixedTime의 fixedTimeOffset은 '클립 초'가 아니라 스테이트 speed가 곱해지는 '스테이트 재생 초'로 해석된다.

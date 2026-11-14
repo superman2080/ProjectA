@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5f0f9393e0a425b9805a432e0b43efa, type: 3}
+  m_Name: EffectLibrary
+  m_EditorClassIdentifier: 
+  entries:
+  - id: a88221a8b06445b2a6534cd995115e34
+    cue:
+      label: 
+      prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+      condition: 1
+      timing: 4
+      nodeIndex: -1
+      timeOffset: 0
+      anchor: 3
+      follow: 0
+      bladeT: 1
+      alignToBlade: 0
+      positionOffset: {x: 0, y: 0.8, z: 0}
+      rotationOffset: {x: 0, y: 0, z: 0}
+      scale: 1
+      speed: 1
+      poolSize: 5
+      sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
+      sfxVolume: 0.3
+      sfxPitch: 2
+      libraryEntryId: 
+  - id: 2142680acbe14809846339d587cc9591
+    cue:
+      label: 
+      prefab: {fileID: 5936924111747291301, guid: 0f6ab065396043643bf6ff22a56d9e67, type: 3}
+      condition: 1
+      timing: 4
+      nodeIndex: -1
+      timeOffset: 0
+      anchor: 0
+      follow: 0
+      bladeT: 1
+      alignToBlade: 1
+      positionOffset: {x: 0, y: 0, z: 0}
+      rotationOffset: {x: 0, y: 0, z: 0}
+      scale: 1
+      speed: 1
+      poolSize: 2
+      sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+      sfxVolume: 0.3
+      sfxPitch: 1
+      libraryEntryId: 

@@ -45,7 +45,11 @@ public class PatternEffectDirector : MonoBehaviour
     [Tooltip("전체 On/Off. 끄면 예약도 잡지 않는다.")]
     [SerializeField] private bool effectsEnabled = true;
 
-    [Tooltip("씬 시작 시 미리 인스턴스를 확보해 둘 패턴들. 곡 도중 Instantiate는 히치(=판정 손실)다.")]
+    [Tooltip("이펙트 라이브러리. 원소 전부를 원소의 풀 크기만큼 프리웜한다 — 풀 크기의 주인(docs/EffectLibrary D4).")]
+    [SerializeField] private EffectLibrary library;
+
+    [Tooltip("라이브러리에 연결되지 않은 큐를 쓰는 패턴들. 곡 도중 Instantiate는 히치(=판정 손실)다.\n" +
+             "라이브러리와 겹쳐도 안전하다(풀이 큰 상한을 유지한다).")]
     [SerializeField] private Pattern[] prewarmPatterns;
 
     /// <summary>
@@ -605,6 +609,10 @@ public class PatternEffectDirector : MonoBehaviour
 
     private void Prewarm()
     {
+        if (library != null)
+            foreach (var entry in library.Entries)
+                if (entry != null) PrewarmCue(entry.Cue);
+
         if (prewarmPatterns == null) return;
 
         foreach (var pattern in prewarmPatterns)
@@ -612,17 +620,20 @@ public class PatternEffectDirector : MonoBehaviour
             if (pattern == null || pattern.EffectCues == null) continue;
 
             foreach (var cue in pattern.EffectCues)
-            {
-                if (cue == null || !cue.IsUsable) continue;
-
-                // ⚠ IsUsable이 '소리만 있어도 true'로 넓어졌으므로 여기 null이 도달할 수 있다.
-                // 소리는 풀이 필요 없다 — SfxManager의 보이스 풀이 동시 재생을 감당한다.
-                GameObject prefab = ResolvePrefab(cue.Prefab);
-                if (prefab == null) continue;
-
-                pool.Prewarm(prefab, cue.PoolSize, cue.PoolSize);
-            }
+                PrewarmCue(cue);
         }
+    }
+
+    private void PrewarmCue(PatternEffectCue cue)
+    {
+        if (cue == null || !cue.IsUsable) return;
+
+        // ⚠ IsUsable이 '소리만 있어도 true'로 넓어졌으므로 여기 null이 도달할 수 있다.
+        // 소리는 풀이 필요 없다 — SfxManager의 보이스 풀이 동시 재생을 감당한다.
+        GameObject prefab = ResolvePrefab(cue.Prefab);
+        if (prefab == null) return;
+
+        pool.Prewarm(prefab, cue.PoolSize, cue.PoolSize);
     }
 
     /// <summary>

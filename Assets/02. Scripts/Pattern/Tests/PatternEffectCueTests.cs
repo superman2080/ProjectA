@@ -233,6 +233,34 @@ namespace PatternSpace.Tests
             Assert.Greater(cue.SfxPitch, 0f);
         }
 
+        /// <summary>라이브러리 반영은 "무엇을"만 바꾸고 언제·어디에는 큐 것을 남긴다(docs/EffectLibrary D2).</summary>
+        [Test]
+        public void LibraryValuesOverwriteOnlyWhatFields()
+        {
+            var source = new PatternEffectCue();
+            var s = new SerializedLikeSetter(source);
+            s.Set("scale", 2f);
+            s.Set("poolSize", 7);
+            s.Set("anchor", EffectAnchor.Opponent);
+
+            var cue = Make(EffectTiming.Node, 0.25f, 1, EffectCondition.Success);
+            var c = new SerializedLikeSetter(cue);
+            c.Set("anchor", EffectAnchor.PlayerWeapon);
+            c.Set("positionOffset", Vector3.up);
+
+            Assert.IsTrue(cue.EditorApplyLibraryValues(source));
+            Assert.AreEqual(2f, cue.Scale);
+            Assert.AreEqual(7, cue.PoolSize);
+            Assert.AreEqual(EffectAnchor.PlayerWeapon, cue.Anchor);
+            Assert.AreEqual(Vector3.up, cue.PositionOffset);
+            Assert.AreEqual(EffectTiming.Node, cue.Timing);
+            Assert.AreEqual(0.25f, cue.TimeOffset);
+            Assert.AreEqual(1, cue.NodeIndex);
+            Assert.AreEqual(EffectCondition.Success, cue.Condition);
+            Assert.IsTrue(cue.EditorMatchesLibraryValues(source));
+            Assert.IsFalse(cue.EditorApplyLibraryValues(source));   // 이미 같으면 바뀐 것 없음
+        }
+
         /// <summary>
         /// 직렬화 필드에 값을 넣는 테스트 전용 도구. 큐의 필드는 인스펙터 저장 대상이라 <c>private</c>인데,
         /// 그렇다고 테스트를 위해 세터를 열면 <b>런타임이 값을 바꿀 수 있는 문이 생긴다</b>(패턴은 모양 원본이다).

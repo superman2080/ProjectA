@@ -18,7 +18,7 @@ using UnityEngine;
 /// 화면에 그대로 적혀 있다 — 큐의 시각 계산 자체는 런타임과 <b>같은 함수</b>
 /// (<see cref="PatternEffectCue.ResolveTime"/>)를 쓴다.</para>
 /// </summary>
-public class PatternEffectWindow : StudioPanel
+public partial class PatternEffectWindow : StudioPanel
 {
     private const string TemplateFolder = "Assets/04. Datas/Patterns/Templates";
     private const float PreviewHeight = 300f;
@@ -48,7 +48,7 @@ public class PatternEffectWindow : StudioPanel
 
     private readonly List<Pattern> templates = new List<Pattern>();
     private Vector2 templateScroll;
-    private Vector2 detailScroll;
+    private Vector2 cueColumnScroll;
 
     // ── 시간축 가정 ─────────────────────────────────────────────────────────
     [SerializeField] private float nodeInterval = 0.4f;
@@ -202,8 +202,16 @@ public class PatternEffectWindow : StudioPanel
         cuesProperty.InsertArrayElementAtIndex(index);
 
         var element = cuesProperty.GetArrayElementAtIndex(index);
-        element.FindPropertyRelative("scale").floatValue = 1f;
-        element.FindPropertyRelative("speed").floatValue = 1f;
+
+        // 앞 큐가 있으면 그 사본이라 값이 이미 유효하다 — 0으로 나오는 것은 첫 큐뿐이다.
+        if (index == 0)
+        {
+            element.FindPropertyRelative("scale").floatValue = 1f;
+            element.FindPropertyRelative("speed").floatValue = 1f;
+        }
+
+        // 사본이 라이브러리 연결까지 물려받지 않게 한다 — 연결은 팔레트 배치만 만든다(QA BUG-6).
+        element.FindPropertyRelative("libraryEntryId").stringValue = string.Empty;
 
         list.index = index;
     }
@@ -231,7 +239,8 @@ public class PatternEffectWindow : StudioPanel
         var timeRect = new Rect(condRect.xMax, rect.y, w * 0.26f, rect.height);
         var anchorRect = new Rect(timeRect.xMax, rect.y, w * 0.22f, rect.height);
 
-        EditorGUI.LabelField(labelRect, cue.Label);
+        // [L] = 이펙트 라이브러리 원소와 연결됨(docs/EffectLibrary D2)
+        EditorGUI.LabelField(labelRect, cue.IsLinked ? $"[L] {cue.Label}" : cue.Label);
         // 소리 뱃지 — 그림 없는 큐가 목록에서 빈 줄로 보이면 안 된다.
         if (cue.Sfx != null) EditorGUI.LabelField(sfxRect, "♪");
         EditorGUI.LabelField(condRect, cue.Condition.ToString());
@@ -397,6 +406,12 @@ public class PatternEffectWindow : StudioPanel
     {
         DrawToolbar();
 
+        if (tab == Tab.Library)
+        {
+            DrawLibraryTab();
+            return;
+        }
+
         if (target == null)
         {
             EditorGUILayout.HelpBox("패턴을 선택하세요.", MessageType.Info);
@@ -416,16 +431,20 @@ public class PatternEffectWindow : StudioPanel
 
         DrawPreview();
         DrawPreviewSettings();
+        DrawPalette();
         DrawTimeline();
+        HandleDeleteKey();
 
         using (new EditorGUILayout.HorizontalScope())
         {
             using (new EditorGUILayout.VerticalScope(GUILayout.Width(200f)))
                 DrawTemplateList(position.height - PreviewHeight - TimelineHeight
-                    - (previewSettingsExpanded ? 230f : 130f));
+                    - (previewSettingsExpanded ? 230f : 130f) - paletteHeight);
 
-            using (new EditorGUILayout.VerticalScope())
+            // 큐가 많으면 목록 끝이 창 밖으로 밀린다 — 오른쪽 열을 통째로 스크롤한다(새로 놓은 큐가 끝에 붙는다).
+            using (var scroll = new EditorGUILayout.ScrollViewScope(cueColumnScroll))
             {
+                cueColumnScroll = scroll.scrollPosition;
                 cueList.DoLayoutList();
                 DrawSelectedCue();
             }
@@ -455,6 +474,7 @@ public class PatternEffectWindow : StudioPanel
     {
         if (target != null) AssetDatabase.SaveAssetIfDirty(target);
         else AssetDatabase.SaveAssets();
+        if (library != null) AssetDatabase.SaveAssetIfDirty(library);
 
         hasUnsavedChanges = false;
         base.SaveChanges();
@@ -464,6 +484,11 @@ public class PatternEffectWindow : StudioPanel
     {
         using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
         {
+            EditorGUI.BeginChangeCheck();
+            tab = (Tab)GUILayout.Toolbar((int)tab, new[] { "배치", "라이브러리" }, EditorStyles.toolbarButton, GUILayout.Width(130f));
+            if (EditorGUI.EndChangeCheck()) ClearPreviewEffects();   // 탭마다 띄우는 이펙트가 다르다
+            GUILayout.Space(8f);
+
             using (new EditorGUI.DisabledScope(!hasUnsavedChanges))
             {
                 if (GUILayout.Button(hasUnsavedChanges ? "저장 *" : "저장", EditorStyles.toolbarButton, GUILayout.Width(70f)))
@@ -523,12 +548,15 @@ public class PatternEffectWindow : StudioPanel
         var element = cuesProperty.GetArrayElementAtIndex(cueList.index);
         var cue = SelectedCue();
 
-        using (var scope = new EditorGUILayout.ScrollViewScope(detailScroll))
+        using (new EditorGUILayout.VerticalScope())   // 바깥 열이 스크롤한다 — 안쪽 스크롤을 겹치지 않는다
         {
-            detailScroll = scope.scrollPosition;
 
+            // 라이브러리 연결 — "무엇을" 필드는 원소가 소유한다(잠금). 끊으면 예전처럼 자유 편집(docs/EffectLibrary D2).
+            bool locked = DrawLinkHeader(element, cue);
+            // 이름은 큐가 소유한다(Blood_Node1~5처럼 같은 이펙트를 자리마다 다르게 부른다, QA O-1).
             EditorGUILayout.PropertyField(element.FindPropertyRelative("label"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("prefab"));
+            using (new EditorGUI.DisabledScope(locked))
+                DrawWhatFields(element);
 
             EditorGUILayout.Space(4f);
             EditorGUILayout.LabelField("언제", EditorStyles.boldLabel);
@@ -548,39 +576,51 @@ public class PatternEffectWindow : StudioPanel
 
             EditorGUILayout.Space(4f);
             EditorGUILayout.LabelField("어디에", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("anchor"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("follow"));
-
-            if (cue != null && cue.UsesBlade)
-            {
-                EditorGUI.BeginChangeCheck();
-                EditorGUILayout.PropertyField(element.FindPropertyRelative("bladeT"));
-                if (EditorGUI.EndChangeCheck()) bladeCacheKey = null;   // 경로를 다시 그린다
-
-                EditorGUILayout.PropertyField(element.FindPropertyRelative("alignToBlade"));
-            }
-
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("positionOffset"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("rotationOffset"));
-
-            EditorGUILayout.Space(4f);
-            EditorGUILayout.LabelField("소리", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("sfx"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("sfxVolume"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("sfxPitch"));
-            EditorGUILayout.HelpBox(
-                "소리는 2D로 재생되고 앵커를 쓰지 않습니다 — 프리팹 없이 이것만 채우면 '소리 전용 큐'입니다.\n" +
-                "프리뷰는 소리를 내지 않습니다(스크럽 되감기가 오디오에는 없어 저작을 방해합니다).",
-                MessageType.None);
-
-            EditorGUILayout.Space(4f);
-            EditorGUILayout.LabelField("재생", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("scale"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("speed"));
-            EditorGUILayout.PropertyField(element.FindPropertyRelative("poolSize"));
+            DrawWhereFields(element, cue);
 
             DrawCueWarnings(cue);
         }
+    }
+
+    /// <summary>"무엇을" 필드(이름 제외) — 라이브러리 원소가 소유하는 묶음(<c>PatternEffectCue.EditorApplyLibraryValues</c>와 같은 목록).</summary>
+    private static void DrawWhatFields(SerializedProperty element)
+    {
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("prefab"));
+
+        EditorGUILayout.Space(4f);
+        EditorGUILayout.LabelField("소리", EditorStyles.boldLabel);
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("sfx"));
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("sfxVolume"));
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("sfxPitch"));
+        EditorGUILayout.HelpBox(
+            "소리는 2D로 재생되고 앵커를 쓰지 않습니다 — 프리팹 없이 이것만 채우면 '소리 전용 큐'입니다.\n" +
+            "프리뷰는 소리를 내지 않습니다(스크럽 되감기가 오디오에는 없어 저작을 방해합니다).",
+            MessageType.None);
+
+        EditorGUILayout.Space(4f);
+        EditorGUILayout.LabelField("재생", EditorStyles.boldLabel);
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("scale"));
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("speed"));
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("poolSize"));
+    }
+
+    /// <summary>"어디에" 필드 — 큐가 소유한다(라이브러리 원소에서는 배치 기본값).</summary>
+    private void DrawWhereFields(SerializedProperty element, PatternEffectCue cue)
+    {
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("anchor"));
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("follow"));
+
+        if (cue != null && cue.UsesBlade)
+        {
+            EditorGUI.BeginChangeCheck();
+            EditorGUILayout.PropertyField(element.FindPropertyRelative("bladeT"));
+            if (EditorGUI.EndChangeCheck()) bladeCacheKey = null;   // 경로를 다시 그린다
+
+            EditorGUILayout.PropertyField(element.FindPropertyRelative("alignToBlade"));
+        }
+
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("positionOffset"));
+        EditorGUILayout.PropertyField(element.FindPropertyRelative("rotationOffset"));
     }
 
     /// <summary>
@@ -754,13 +794,17 @@ public class PatternEffectWindow : StudioPanel
 
         float X(float time) => rect.x + (time - min) / span * rect.width;
 
-        void DrawCueBar(float time, float duration, float y, float height, bool valid, EffectCondition condition, bool selected)
+        cueBars.Clear();
+
+        void DrawCueBar(int index, float time, float duration, float y, float height, bool valid, EffectCondition condition, bool selected)
         {
             float x0 = X(time);
             float x1 = X(time + duration);
             Color color = valid ? ConditionColor(condition) : new Color(1f, 0.25f, 0.2f);
 
-            EditorGUI.DrawRect(new Rect(x0, y, Mathf.Max(x1 - x0, 3f), height), color * new Color(1f, 1f, 1f, 0.55f));
+            var bar = new Rect(x0, y, Mathf.Max(x1 - x0, 3f), height);
+            cueBars.Add(new CueBar { rect = bar, index = index, time = time });   // 잡고 옮기기(docs/EffectLibrary D7)
+            EditorGUI.DrawRect(bar, color * new Color(1f, 1f, 1f, 0.55f));
             EditorGUI.DrawRect(new Rect(x0 - 1f, y, 2f, height), color);
             if (selected) EditorGUI.DrawRect(new Rect(x0 - 1f, y - 2f, 2f, height + 4f), Color.white);
         }
@@ -774,6 +818,11 @@ public class PatternEffectWindow : StudioPanel
 
         DrawTick(rect, X(LastNodeTime()), "last", new Color(0.9f, 0.75f, 0.35f));
         DrawTick(rect, X(0f), "impact", new Color(1f, 0.4f, 0.25f));
+
+        // 노드 칼 닿음 눈금(n′) — 팔레트 배치가 여기 붙으면 NodeImpact 큐가 된다. 마지막 노드는 impact와 같은 자리라 뺀다.
+        foreach (var tick in PlacementTicks())
+            if (tick.timing == EffectTiming.NodeImpact)
+                DrawTick(rect, X(tick.time), tick.label, new Color(0.3f, 0.95f, 0.85f, 0.6f), 16f);
 
         // 큐 막대
         if (target.EffectCues != null)
@@ -796,12 +845,12 @@ public class PatternEffectWindow : StudioPanel
                 if (nodeImpact)
                 {
                     foreach (float impact in NodeImpactTimes(cue))
-                        DrawCueBar(impact, EffectDuration(cue), y, laneHeight, valid, cue.Condition, i == cueList.index);
+                        DrawCueBar(i, impact, EffectDuration(cue), y, laneHeight, valid, cue.Condition, i == cueList.index);
                     continue;
                 }
 
                 float time = ResolveCueTime(cue);
-                DrawCueBar(time, EffectDuration(cue), y, laneHeight, valid && cue.IsTimingValid(time, LastNodeTime()),
+                DrawCueBar(i, time, EffectDuration(cue), y, laneHeight, valid && cue.IsTimingValid(time, LastNodeTime()),
                            cue.Condition, i == cueList.index);
             }
         }
@@ -814,7 +863,9 @@ public class PatternEffectWindow : StudioPanel
 
         var label = new Rect(rect.x + 4f, rect.yMax - 16f, rect.width - 8f, 14f);
         EditorGUI.LabelField(label,
-            $"t = {t:0.000}s (임팩트 기준)   ·   노드 간격 {nodeInterval:0.00}s 가정   ·   드래그로 스크럽",
+            SelectedEntry() != null
+                ? $"t = {t:0.000}s   ·   클릭 = '{SelectedEntry().Cue.Label}' 놓기 (눈금에 붙음, Alt = 안 붙음)   ·   막대 드래그 = 이동 (Shift = 기준 갈아타기)   ·   우클릭 = 메뉴"
+                : $"t = {t:0.000}s (임팩트 기준)   ·   노드 간격 {nodeInterval:0.00}s 가정   ·   드래그로 스크럽   ·   막대 드래그 = 이동",
             EditorStyles.miniLabel);
     }
 
@@ -831,29 +882,15 @@ public class PatternEffectWindow : StudioPanel
         }
     }
 
-    private static void DrawTick(Rect rect, float x, string label, Color color)
+    private static void DrawTick(Rect rect, float x, string label, Color color, float labelY = 2f)
     {
         EditorGUI.DrawRect(new Rect(x, rect.y, 1f, rect.height - 18f), color * new Color(1f, 1f, 1f, 0.7f));
-        var labelRect = new Rect(x + 3f, rect.y + 2f, 60f, 14f);
+        var labelRect = new Rect(x + 3f, rect.y + labelY, 60f, 14f);
 
         var previous = GUI.color;
         GUI.color = color;
         EditorGUI.LabelField(labelRect, label, EditorStyles.miniLabel);
         GUI.color = previous;
-    }
-
-    private void HandleTimelineInput(Rect rect, float min, float span)
-    {
-        Event e = Event.current;
-        if (!rect.Contains(e.mousePosition)) return;
-
-        if (e.type == EventType.MouseDown || (e.type == EventType.MouseDrag && e.button == 0))
-        {
-            t = min + (e.mousePosition.x - rect.x) / rect.width * span;
-            isPlaying = false;
-            e.Use();
-            Repaint();
-        }
     }
 
     // ── 프리뷰 ──────────────────────────────────────────────────────────────
@@ -1456,11 +1493,24 @@ public class PatternEffectWindow : StudioPanel
     /// </summary>
     private void SyncPreviewEffects()
     {
+        // 라이브러리 탭은 고른 원소 하나만 띄운다 — 그 원소의 기본 배치(대개 Impact)에서.
+        if (tab == Tab.Library)
+        {
+            var entry = SelectedEntry();
+            if (entry != null) SyncPreviewEffect(entry.Cue);
+            return;
+        }
+
         if (target.EffectCues == null) return;
 
         foreach (var cue in target.EffectCues)
+            SyncPreviewEffect(cue);
+    }
+
+    private void SyncPreviewEffect(PatternEffectCue cue)
+    {
         {
-            if (cue == null || !cue.IsUsable) continue;
+            if (cue == null || !cue.IsUsable) return;
 
             float fireTime = ResolveCueTime(cue);
             float elapsed = (t - fireTime) * cue.Speed;
@@ -1469,14 +1519,14 @@ public class PatternEffectWindow : StudioPanel
             {
                 if (previewEffects.TryGetValue(cue, out var hidden) && hidden != null)
                     hidden.SetActive(false);
-                continue;
+                return;
             }
 
             var instance = EnsurePreviewEffect(cue);
-            if (instance == null) continue;
+            if (instance == null) return;
 
             Transform anchor = PreviewAnchor(cue.Anchor);
-            if (anchor == null) { instance.SetActive(false); continue; }
+            if (anchor == null) { instance.SetActive(false); return; }
 
             instance.SetActive(true);
 
@@ -1594,11 +1644,20 @@ public class PatternEffectWindow : StudioPanel
         Repaint();
     }
 
-    private void ClearPreview()
+    /// <summary>
+    /// 프리뷰 파티클만 치운다. 큐를 넣고 빼면 리스트 원소 객체가 새로 만들어질 수 있어
+    /// 사전 키(큐 객체)가 낡는다 — 구조가 바뀔 때 부른다(다음 리페인트가 다시 만든다).
+    /// </summary>
+    private void ClearPreviewEffects()
     {
         foreach (var pair in previewEffects)
             if (pair.Value != null) DestroyImmediate(pair.Value);
         previewEffects.Clear();
+    }
+
+    private void ClearPreview()
+    {
+        ClearPreviewEffects();
 
         if (impactProxy != null) DestroyImmediate(impactProxy.gameObject);
         impactProxy = null;
