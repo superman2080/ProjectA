@@ -117,6 +117,7 @@ Assets/
 │   ├── SceneTransition.cs           # 씬 전환의 유일 관리 지점(§9-1)
 │   ├── PlayerHealth.cs              # 목숨(§7-6)
 │   └── SongSelectManager.cs         # 곡 선택 → GameSession 등록 → 씬 전환
+├── 03. Prefabs/Player_KiraGirl.prefab # 플레이어(Kira_Girl.vrm 바리언트, §6 칼 소켓) — 옛 Char_School_Katana_FullBody는 에디터 툴 기본값·비교용으로만 남았다
 ├── 03. Prefabs/StoryProps/          # 배경 프롭 낱개 프리팹(툴 산출물, §13)
 ├── 04. Datas/
 │   ├── Patterns/Templates/          # Pattern 에셋(모양 원본)
@@ -279,6 +280,7 @@ Assets/
 - **겹침 방지 배속**: 다음 패턴까지의 여유(`NextLastNodeTime`)보다 클립이 길면 `AttackSpeed`로 압축하되 `maxAttackSpeed`(기본 2.5) 상한. 상한으로도 안 담기면 다음 액션 CrossFade가 현재 액션을 끊는다(의도된 동작). 상세: `docs/CharacterAction/`
 - **공격 종료 후 복귀**: (⚠ 다음 교전 출발이 상한에 걸리면 `CutForDeparture`가 트림 끝을 지금으로 당긴다 — §11-2 · docs/ArrivalSnap) 트림 끝(`actionEndTime`)은 재생 끝이 아니라 **복귀 시작점**이다(클립은 계속 재생되며 마무리 동작이 이어진다). 여기서 `AttackSpeed`를 1로 되돌리고, `recoveryHoldDuration` 동안 마무리 동작을 노출한 뒤(공통) **세 경로**로 갈린다 — ① 다음 공격이 `comboLinkWindow`(1.0초) 안이면서 `minRunExposure`(0.35초)보다 촘촘히 붙으면 **웨이트 1을 유지**한 채 바로 잇고(깜빡임 방지), ② `comboLinkWindow` 안이되 간격에 여유가 있으면 웨이트를 0으로 내려 **그 사이 Sprint(`Sprint_HS`)를 노출**한 뒤 다음 공격에서 다시 올리며(실측상 주 경로 ≈95%), ③ `comboLinkWindow` 밖(곡 공백)이면 **곧바로 Idle로 페이드**한다. ⚠ **납도(`Release`)는 제거됐다** — Idle이 칼을 든 자세라 넣을 일이 없다(애니메이터의 `Release` 스테이트는 남아 있지만 아무도 안 부른다). **Idle은 언제나 `Idle_Anim`이다** — `Awake`가 base Idle 스테이트(`Katana_Idle`)의 클립을 `endPoseIdleClip`으로 한 번 갈아 끼운다. 클립의 끝 포즈가 `Idle_Anim` 첫 프레임과 같으면(`CharacterActionPlayer.idleEndingClips` — 에디터 컨텍스트 메뉴 `끝 포즈 Idle 클립 계산`이 구워 둔 목록, 루프 클립 제외) **클립을 끝까지** 재생하고 그 순간 base Idle을 0초부터 재생, 웨이트를 즉시 0으로 내린다. 클립을 추가·수정하면 메뉴를 다시 눌러야 한다. 상세: `docs/IdleEndPose/` **base 로코모션 클립은 경로에 따라 갈린다** — 경로 ②는 Sprint, 경로 ③은 Idle로 코드가 base `Running Layer`를 CrossFade(`SwitchBaseState`). ⚠ **경로 ②의 Sprint는 '수렴 중일 때만' 참이다** — `SwitchBaseStateUnlessConverging`는 수렴 중에는 물러나므로, 이미 도착해 서 있으면(사슬처럼 이동이 0인 구간) Idle로 떨어진다. 안 그러면 제자리에서 다리만 젓는다. 옛 Release 설계: `docs/ReleaseRecovery/`
 - **확장 포인트**: `OnSwingBegan` / `OnSwingEnded` — 스윙(베기) 트림 구간의 시작·끝. **성공 베기에서만** 발행되고(피격 클립은 제외), 트림 끝뿐 아니라 **인터럽트(연계·미스)에서도 종료가 나온다**. '칼을 휘두르는 동안'에만 붙는 연출은 이 이벤트만 구독한다.
+- **⚠ 칼은 손 뼈에 붙어 있다**(`Player_KiraGirl`: `hand.R/WeaponSocket_R`, 칼집 `hips/WeaponSocket_Waist`, docs/PlayerModelSwap). 클립에 구워진 `root/add_weapon_r/l` 커브는 옛 리그 경로라 새 모델에서는 바인딩되지 않는다 — 칼을 손 안에서 돌리거나 바꿔 쥐는 동작은 안 보인다. 에디터 툴(`WeaponBoneBaker`·`SlashPathAnalyzer`·키 세트 굽기)은 여전히 옛 프리팹·옛 뼈 이름으로 돈다.
 - **칼날 트레일은 애니메이션 클립 이벤트가 켜고 끈다** — 코드가 관여하지 않는다. ⚠ **키 베기(§1-1)만 예외**다 — 이벤트가 없는 클립(MediumAttk1·2)이 있고 Start보다 뒤에 찍힌 이벤트는 준비 동작 동안 트레일을 안 켜므로, `HandleKeySlash`가 같은 메시지를 Animator 오브젝트에 보내 켜고 그 스윙의 `RaiseSwingEnded`(트림 끝·인터럽트)에서 끈다. 이벤트를 구독해 제어하던 `WeaponTrailController`는 그 방식으로 갈아탄 뒤 어디에도 배선돼 있지 않아 삭제했다. ⚠ 그래서 지금 `OnSwingBegan`/`OnSwingEnded`는 **구독자가 없는 확장 포인트**다(발행은 계속된다 — `swingActive` 플래그가 히트스톱 가드로 쓰이므로 발행 경로 자체를 지우면 안 된다). 옛 설계: `docs/WeaponTrail/`
 
 ### 6-1. 합 — 노드마다 재생되는 클립 (DuelStandoff)

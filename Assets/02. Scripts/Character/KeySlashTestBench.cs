@@ -34,7 +34,8 @@ public class KeySlashTestBench : MonoBehaviour
     [Tooltip("시체를 보여 주는 시간(초). 지나면 시체를 치우고 적을 다시 세운다.")]
     [SerializeField] private float corpseHold = 2.5f;
 
-    private GameObject corpse;
+    private GameObject corpse;   // 시체가 있는 동안 non-null(배치 고정 판정용)
+    private readonly List<GameObject> corpses = new List<GameObject>();
     private readonly List<GameObject> corpsePieces = new List<GameObject>();   // Launch가 부모에서 떼므로 따로 든다
     private Coroutine cutRoutine;
 
@@ -209,12 +210,14 @@ public class KeySlashTestBench : MonoBehaviour
     {
         if (input != null) input.OnKeyPressed += HandleKey;
         if (comboPlayButton != null) comboPlayButton.onClick.AddListener(PlaySelectedCombo);
+        if (comboDropdown != null) comboDropdown.onValueChanged.AddListener(SelectFormation);
     }
 
     void OnDisable()
     {
         if (input != null) input.OnKeyPressed -= HandleKey;
         if (comboPlayButton != null) comboPlayButton.onClick.RemoveListener(PlaySelectedCombo);
+        if (comboDropdown != null) comboDropdown.onValueChanged.RemoveListener(SelectFormation);
     }
 
     void Start()
@@ -226,6 +229,7 @@ public class KeySlashTestBench : MonoBehaviour
             Vector3 toEnemy = Vector3.ProjectOnPlane(enemy.transform.position - player.transform.position, Vector3.up);
             if (toEnemy.sqrMagnitude > 1e-6f) duelAxis = toEnemy.normalized;
             groundY = player.transform.position.y;
+            enemyHome = enemy.transform.position;
         }
 
 #if UNITY_EDITOR
@@ -249,6 +253,7 @@ public class KeySlashTestBench : MonoBehaviour
         var names = new List<string>();
         foreach (var c in combos) names.Add(c.name);
         comboDropdown.AddOptions(names);
+        SelectFormation(comboDropdown.value);
     }
 
     private void HandleKey(int key)
@@ -281,14 +286,19 @@ public class KeySlashTestBench : MonoBehaviour
         return variant != null ? variant.clip.ResolvedDuration / variant.clip.Speed : 60f / Mathf.Max(bpm, 1f);
     }
 
+    private float[] NodeTimesOf(Pattern combo, float start)
+    {
+        var nodeTimes = new float[combo.AllData.Count];
+        for (int i = 0; i < nodeTimes.Length; i++) { nodeTimes[i] = start; start += NodeInterval(combo, i); }
+        return nodeTimes;
+    }
+
     private IEnumerator PlayCombo(Pattern combo)
     {
         int nodes = combo.AllData.Count;
 
         // 노드 시각 — 아래 루프가 치는 순간과 같다. 커브·패턴 시각 큐·마지막 노드 정렬이 같이 쓴다.
-        var nodeTimes = new float[nodes];
-        float at = Time.time;
-        for (int i = 0; i < nodes; i++) { nodeTimes[i] = at; at += NodeInterval(combo, i); }
+        var nodeTimes = NodeTimesOf(combo, Time.time);
         float deadline = nodeTimes[nodes - 1] + GoodWindowApprox;
 
         shots.Clear();
@@ -343,13 +353,66 @@ public class KeySlashTestBench : MonoBehaviour
             if (comboRoutine == null && rel > curvePattern.DuelCurveEndTime(curveNodeEndRel) + 0.5f) curveStatus += " · 종료(홀드)";
         }
 
-        Vector3 position = enemy.transform.position - duelAxis * gap;
+        if (corpse == null) PlaceFormation();
+        Vector3 position = enemyHome - duelAxis * gap;
         position.y = groundY + height;
         player.transform.position = position;
         lastGap = gap;
     }
 
     private float lastGap;
+
+    // 교전 배치(docs/PatternMultiTarget) — 드롭다운에서 고른 패턴의 engageOffsets만큼 적을 세운다.
+    // 벤치 적이 0번(대표), 나머지는 그 복제다. 자리는 런타임과 같은 EngageSlots.Resolve(원점 = 임팩트 순간 플레이어 자리).
+    private readonly List<EnemyView> extraEnemies = new List<EnemyView>();
+    private Vector3 enemyHome;            // 대표 적의 결투 기준점(EnemyDirector의 plan.EnemyPosition) — 플레이어는 이것을 기준으로 선다
+    private Pattern formationPattern;
+
+    private IEnumerable<EnemyView> Enemies()
+    {
+        if (enemy != null) yield return enemy;
+        foreach (var e in extraEnemies) if (e != null) yield return e;
+    }
+
+    private void SelectFormation(int index)
+    {
+        formationPattern = index >= 0 && index < combos.Count ? combos[index] : null;
+        int want = formationPattern != null ? formationPattern.EngagedCount - 1 : 0;
+        if (enemy == null) want = 0;
+
+        while (extraEnemies.Count > want)
+        {
+            int last = extraEnemies.Count - 1;
+            if (extraEnemies[last] != null) Destroy(extraEnemies[last].gameObject);
+            extraEnemies.RemoveAt(last);
+        }
+        while (extraEnemies.Count < want)
+        {
+            var clone = Instantiate(enemy.gameObject, enemy.transform.parent);
+            clone.name = $"{enemy.name} ({extraEnemies.Count + 1})";
+            clone.SetActive(true);
+            extraEnemies.Add(clone.GetComponent<EnemyView>());
+        }
+    }
+
+    /// <summary>적들을 자리에 세운다 — 간격 슬라이더·커브의 임팩트 간격을 따라 매 프레임.</summary>
+    private void PlaceFormation()
+    {
+        var offsets = formationPattern != null ? formationPattern.EngageOffsets : null;
+        // 콤보 재생 중(커브 구동)엔 임팩트 간격 기준 — 플레이어가 움직여도 적은 고정. 쉬는 동안엔 지금 플레이어 자리(슬라이더 간격)가 원점이다.
+        float impactGap = curvePattern != null ? curvePattern.DuelGapAt(0f, duelGap, curveNodeEndRel) : duelGap;
+        Vector3 origin = enemyHome - duelAxis * impactGap;
+
+        int i = 0;
+        foreach (var view in Enemies())
+        {
+            Vector3 slot = EngageSlots.Resolve(offsets, i++, origin, duelAxis, impactGap);
+            slot.y = enemyHome.y;
+            view.transform.position = slot;
+            Vector3 toPlayer = Vector3.ProjectOnPlane(origin - slot, Vector3.up);
+            if (toPlayer.sqrMagnitude > 1e-6f) view.transform.rotation = Quaternion.LookRotation(toPlayer);
+        }
+    }
 
     void OnGUI()
     {
@@ -385,7 +448,7 @@ public class KeySlashTestBench : MonoBehaviour
     {
         ClearCut();
         if (player != null) player.PlayKeySlash(info);
-        if (enemy != null) enemy.CancelPendingKeyReaction();   // 새 입력이 앞선 베기를 끊는다(EnemyDirector와 같은 규칙)
+        foreach (var view in Enemies()) view.CancelPendingKeyReaction();   // 새 입력이 앞선 베기를 끊는다(EnemyDirector와 같은 규칙)
 
         var variant = keySlashSet.Resolve(info);
         // 방어: 막기 변주의 적 클립 → 없으면 그 키의 베기 클립(플레이어 공격 모션)을 적이 휘두른다.
@@ -408,7 +471,7 @@ public class KeySlashTestBench : MonoBehaviour
         }
 
         KeySlashPlayback.ResolveEnemy(hitClip, play, now, out float speed, out float skip, out float delay);
-        enemy.PlayKeyReaction(hitClip, speed, skip, delay);
+        foreach (var view in Enemies()) view.PlayKeyReaction(hitClip, speed, skip, delay);   // 교전 적 전원이 맞는다(런타임 PlayKeyReaction과 같다)
 
         Debug.Log($"[KeySlashTestBench] {tag}키 {info.PointIndex + 1} #{info.PressCount}: {variant.clip.Clip?.name} / {hitClip.Clip?.name} " +
                   $"x{speed:0.00} 칼 +{(play.ImpactAt - now) * 1000f:0}ms 적 시작 +{delay * 1000f:0}ms", this);
@@ -441,16 +504,21 @@ public class KeySlashTestBench : MonoBehaviour
 
         if (set == null || !set.Skinned || set.CorpsePrefab == null) yield break;
 
-        corpse = Instantiate(set.CorpsePrefab);
-        var view = corpse.GetComponent<CorpseView>();
-        var source2 = enemy.SourceSkinned;
-        foreach (var piece in corpse.GetComponentsInChildren<SlicePiece>(true)) corpsePieces.Add(piece.gameObject);
-        if (view != null)
+        foreach (var target in new List<EnemyView>(Enemies()))
         {
-            view.AdoptPose(enemy.transform, source2 != null ? source2.bones : null);
-            view.Burst(2.5f, 180f, LayerMask.NameToLayer("SlicePiece"), null);
+            var body = Instantiate(set.CorpsePrefab);
+            corpses.Add(body);
+            corpse ??= body;
+            var view = body.GetComponent<CorpseView>();
+            var source2 = target.SourceSkinned;
+            foreach (var piece in body.GetComponentsInChildren<SlicePiece>(true)) corpsePieces.Add(piece.gameObject);
+            if (view != null)
+            {
+                view.AdoptPose(target.transform, source2 != null ? source2.bones : null);
+                view.Burst(2.5f, 180f, LayerMask.NameToLayer("SlicePiece"), null);
+            }
+            target.gameObject.SetActive(false);
         }
-        enemy.gameObject.SetActive(false);
 
         yield return new WaitForSeconds(corpseHold);
         ClearCut();
@@ -477,10 +545,12 @@ public class KeySlashTestBench : MonoBehaviour
     {
         if (cutRoutine != null) StopCoroutine(cutRoutine);
         cutRoutine = null;
-        if (corpse != null) Destroy(corpse);
+        foreach (var body in corpses) if (body != null) Destroy(body);
+        corpses.Clear();
         corpse = null;
         foreach (var piece in corpsePieces) if (piece != null) Destroy(piece);
         corpsePieces.Clear();
         if (enemy != null && !enemy.gameObject.activeSelf) enemy.gameObject.SetActive(true);
+        foreach (var e in extraEnemies) if (e != null && !e.gameObject.activeSelf) e.gameObject.SetActive(true);
     }
 }

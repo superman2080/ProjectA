@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 297f4fd10214bd14fb0b8fb0fbdf0d11, type: 3}
+  m_Name: Samurai_Male_Combo_Attack_Combo_02_01_Anim(8,5,1)_ComboLast
+  m_EditorClassIdentifier: Assembly-CSharp::SliceSpace.SliceSet
+  originalPrefab: {fileID: 7891724665517407530, guid: 0b6c0dc99f690d6448862df79bfe876c, type: 3}
+  piecePrefabs: []
+  pieceLocalOffsets: []
+  pieceScatterDirs: []
+  bakedPlanes:
+  - normal: {x: -0.65858686, y: -0.7095199, z: 0.25068864}
+    distance: -0.25013223
+  bakedBladePlane:
+    normal: {x: -0.65858686, y: -0.70952, z: 0.25068852}
+    distance: 0.49812308
+  hasBakedBladePlane: 1
+  bakedBladePlanes:
+  - normal: {x: -0.65858686, y: -0.70952, z: 0.25068852}
+    distance: 0.49812308
+  shape: 5
+  skinned: 1
+  corpsePrefab: {fileID: 2969961950618653475, guid: d4fd4292f564ea44bab15ee67acb67f2, type: 3}
+  rootPieceIndex: 0
+  bakedPoseClip: {fileID: 7400000, guid: a98b857c4e80fd34c8aaddd4b1388fe6, type: 3}
+  bakedPoseTime: 0.38
+  initialPoolSize: 2
+  maxPoolSize: 8

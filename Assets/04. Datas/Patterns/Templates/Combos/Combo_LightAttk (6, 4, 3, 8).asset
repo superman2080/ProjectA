@@ -208,7 +208,10 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  engageOffsets: []
+  engageOffsets:
+  - {x: 0, y: 1}
+  - {x: 0.8576923, y: 0.37692308}
+  - {x: -0.8269231, y: 0.3923077}
   isMash: 0
   mashTargetHits: 10
   mashStrikes: []
@@ -235,6 +238,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: VFX_BloodSplash_1
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
     condition: 0
@@ -253,6 +257,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: VFX_BloodSplash_2
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
     condition: 0
@@ -271,6 +276,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: VFX_BloodSplash_3
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
     condition: 0
@@ -289,6 +295,83 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
+  - label: 
+    prefab: {fileID: 5936924111747291301, guid: 0f6ab065396043643bf6ff22a56d9e67, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 0
+    timeOffset: 0
+    anchor: 1
+    follow: 0
+    bladeT: 1
+    alignToBlade: 1
+    positionOffset: {x: 0, y: 1, z: 0}
+    rotationOffset: {x: 180, y: 120, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 2
+    sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1
+    libraryEntryId: 2142680acbe14809846339d587cc9591
+  - label: 
+    prefab: {fileID: 5936924111747291301, guid: 0f6ab065396043643bf6ff22a56d9e67, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 1
+    timeOffset: 0
+    anchor: 1
+    follow: 0
+    bladeT: 1
+    alignToBlade: 1
+    positionOffset: {x: 0, y: 1, z: 0}
+    rotationOffset: {x: 45, y: 100, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 2
+    sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1
+    libraryEntryId: 2142680acbe14809846339d587cc9591
+  - label: 
+    prefab: {fileID: 5936924111747291301, guid: 0f6ab065396043643bf6ff22a56d9e67, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 2
+    timeOffset: 0
+    anchor: 1
+    follow: 0
+    bladeT: 1
+    alignToBlade: 1
+    positionOffset: {x: 0, y: 1, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 150}
+    scale: 1
+    speed: 1
+    poolSize: 2
+    sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1
+    libraryEntryId: 2142680acbe14809846339d587cc9591
+  - label: GroundHit
+    prefab: {fileID: 2100832715853093563, guid: 9084b7d1a19604a499cc783f9ef9043f, type: 3}
+    condition: 1
+    timing: 4
+    nodeIndex: -1
+    timeOffset: 0
+    anchor: 1
+    follow: 0
+    bladeT: 1
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1, z: 1}
+    rotationOffset: {x: 90, y: 0, z: 0}
+    scale: 0.75
+    speed: 1
+    poolSize: 2
+    sfx: {fileID: 8300000, guid: ef18a5a7071e4a54ba749b93057e0864, type: 3}
+    sfxVolume: 0.6
+    sfxPitch: 2
+    libraryEntryId: 
   comboVariants:
   - clip:
       clip: {fileID: 7400000, guid: 0e2fcbecedc05a742bfb97b18957bb73, type: 2}
@@ -320,14 +403,14 @@ MonoBehaviour:
       beats: 0
       libraryEntryId: 
     enemyClip:
-      clip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
+      clip: {fileID: 7400000, guid: 681b322cea2d3b146bebfcace0bd4fbc, type: 2}
       startOffset: 0
-      duration: 0.393658
-      impactTime: 0.09834385
+      duration: 0.37665617
+      impactTime: 0.08422713
       speed: 1
       extraImpactTimes: []
       beats: 0
-      libraryEntryId: bdc6dda420f442c19af762601bb15ea5
+      libraryEntryId: 6905cd8d213e43098635eb3ab0e6c525
     bladePlanes: []
     definitionCuts: []
   - clip:
@@ -387,6 +470,7 @@ MonoBehaviour:
         distance: 0.93795365
       - normal: {x: -0.9775753, y: 0.20362228, z: -0.05370806}
         distance: -0.21455695
+  comboPlaysAlways: 0
   comboAllCuts:
   - definition: {fileID: 11400000, guid: 717046d96ae1fdd48a90a1a922ee9cac, type: 2}
     planes:

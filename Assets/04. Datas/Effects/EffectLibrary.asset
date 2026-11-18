@@ -55,3 +55,45 @@ MonoBehaviour:
       sfxVolume: 0.3
       sfxPitch: 1
       libraryEntryId: 
+  - id: 760e5a51ef9d4125839cfe5bf703ea3f
+    cue:
+      label: 
+      prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
+      condition: 1
+      timing: 4
+      nodeIndex: -1
+      timeOffset: 0
+      anchor: 0
+      follow: 0
+      bladeT: 1
+      alignToBlade: 0
+      positionOffset: {x: 0, y: 1, z: 0}
+      rotationOffset: {x: 0, y: 0, z: 0}
+      scale: 1
+      speed: 1
+      poolSize: 2
+      sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+      sfxVolume: 0.35
+      sfxPitch: 2
+      libraryEntryId: 
+  - id: fa8ddcef60dc4bd3995e97b83f7b73da
+    cue:
+      label: GroundHit
+      prefab: {fileID: 2100832715853093563, guid: 9084b7d1a19604a499cc783f9ef9043f, type: 3}
+      condition: 1
+      timing: 4
+      nodeIndex: -1
+      timeOffset: 0
+      anchor: 3
+      follow: 0
+      bladeT: 1
+      alignToBlade: 0
+      positionOffset: {x: 0, y: 0, z: 0}
+      rotationOffset: {x: 0, y: 0, z: 0}
+      scale: 1
+      speed: 1
+      poolSize: 2
+      sfx: {fileID: 8300000, guid: ef18a5a7071e4a54ba749b93057e0864, type: 3}
+      sfxVolume: 0.6
+      sfxPitch: 2
+      libraryEntryId: 
