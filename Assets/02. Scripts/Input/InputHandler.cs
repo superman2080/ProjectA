@@ -49,6 +49,12 @@ public class InputHandler : MonoBehaviour
     /// </summary>
     public event Action OnInteractPressed;
 
+    /// <summary>
+    /// 탐색 중 숫자키(1~9) 입력. 인자는 인덱스(0~8). <c>Explore</c> 모드에서만 발행된다 —
+    /// 탐색 교전의 개시 링(docs/ExploreCombat Step 5)이 듣는다. 판정 입력(<see cref="OnKeyPressed"/>)과 섞이지 않게 이벤트를 나눈다.
+    /// </summary>
+    public event Action<int> OnExploreKeyPressed;
+
     /// <summary>지금 켜져 있는 맵.</summary>
     public PlayerInputMode Mode { get; private set; } = PlayerInputMode.Combat;
 
@@ -120,6 +126,22 @@ public class InputHandler : MonoBehaviour
 
     private InputAction interactAction;
     private InputAction sprintAction;
+
+    // ponytail: 탐색 숫자키는 액션 맵을 안 거치고 키보드를 직접 읽는다(IngameInputs는 자동생성이라 맵을 늘리면
+    // 에셋·래퍼를 같이 고쳐야 한다). 패드·리바인딩을 지원할 때 Explore 맵에 액션으로 옮긴다.
+    void Update()
+    {
+        if (Mode != PlayerInputMode.Explore || OnExploreKeyPressed == null) return;
+
+        var keyboard = Keyboard.current;
+        if (keyboard == null) return;
+
+        for (int i = 0; i < PointCount; i++)
+        {
+            if (keyboard[Key.Digit1 + i].wasPressedThisFrame || keyboard[Key.Numpad1 + i].wasPressedThisFrame)
+                OnExploreKeyPressed.Invoke(i);
+        }
+    }
 
     void OnDestroy()
     {

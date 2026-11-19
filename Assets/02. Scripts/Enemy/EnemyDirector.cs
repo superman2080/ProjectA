@@ -1473,6 +1473,9 @@ namespace EnemySpace
 
         private void AssignStandby(Reservation r, DuelPlan plan, float window)
         {
+            // 탐색 교전은 다음 상대를 탐색 쪽이 정한다(대기열) — 후보를 따로 끌어오지 않는다.
+            if (exploreMode) return;
+
             standbyEnd = plan.EnemyPosition - plan.Axis * DuelDistanceOf(r.template, CurveEndTime, r.nodeEndRel);
             standbyEnd.y = Center.y;
             standbyLaneA = plan.PlayerPosition;
@@ -1674,7 +1677,7 @@ namespace EnemySpace
         {
             // ⚠ 마름 방지 — 적 수는 채보가 정하므로(PrepareStage) 여기가 빈다는 것은 채보와 런타임이 어긋났다는 뜻이다.
             // 조용히 무연출로 흘리지 않고, 한 명 세워 전투를 이어 가면서 저작자에게 알린다.
-            if (ring.Count == 0 && currentOpponent == null)
+            if (ring.Count == 0 && currentOpponent == null && !exploreMode)
             {
                 Debug.LogWarning(
                     "[EnemyDirector] 무대에 적이 없는데 처치 패턴이 남아 있습니다 - " +
@@ -2176,7 +2179,8 @@ namespace EnemySpace
             if (currentOpponent != null && !engagedOpponents.Contains(currentOpponent))
                 engagedOpponents.Insert(0, currentOpponent);
 
-            int want = r.template != null ? r.template.EngagedCount : 1;
+            // 탐색 교전은 언제나 1:1이다 — 다수 교전 패턴이 와도 대기열 적(명단에 있다)을 끌어오지 않는다(docs/ExploreCombat QA BUG-2).
+            int want = exploreMode ? 1 : (r.template != null ? r.template.EngagedCount : 1);
 
             // ⚠ 남으면 먼저 놓아준다. 교전에 들 때 ring에서 빠지므로(TakeNearestTarget) 그냥 목록에서만 지우면
             //   ring에도 목록에도 없는 <b>미아</b>가 되어 배회·이격·기습 후보·실루엣에서 통째로 사라진다.
@@ -3204,6 +3208,14 @@ namespace EnemySpace
             engagedOpponents.Remove(view);
 
             view.ResetState();
+
+            // 탐색 씬에 서 있던 적(docs/ExploreCombat)은 풀에서 나온 게 아니다 — 파괴하지 않고 끈다(재생성이 다시 켠다).
+            if (view.GetComponent<PooledInstance>() == null)
+            {
+                view.gameObject.SetActive(false);
+                return;
+            }
+
             pool.Release(view.gameObject);
         }
 

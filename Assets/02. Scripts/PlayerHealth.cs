@@ -20,6 +20,9 @@ public class PlayerHealth : MonoBehaviour
     /// <summary>피격으로 줄어든 순간. 남은 수치를 전달한다(UI·연출용).</summary>
     public event Action<int> OnDamaged;
 
+    /// <summary>값이 바뀐 순간(피격·회복 모두). (현재, 최대) — 목숨 HUD가 듣는다(docs/ExploreCombat Step 10).</summary>
+    public event Action<int, int> OnHealthChanged;
+
     /// <summary>0에 도달한 순간. 곡 클리어 실패.</summary>
     public event Action OnDepleted;
 
@@ -42,6 +45,7 @@ public class PlayerHealth : MonoBehaviour
     public void ResetHealth()
     {
         Current = Mathf.Max(1, maxHealth);
+        OnHealthChanged?.Invoke(Current, Max);
     }
 
     private void HandleHit()
@@ -50,6 +54,7 @@ public class PlayerHealth : MonoBehaviour
 
         Current--;
         OnDamaged?.Invoke(Current);
+        OnHealthChanged?.Invoke(Current, Max);
 
         if (Current <= 0) OnDepleted?.Invoke();
     }

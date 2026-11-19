@@ -20,9 +20,49 @@ public class MusicPlayer : MusicPlayerBase
     [Min(1f)]
     [SerializeField] private float bpm = 120f;
 
+    [Tooltip("첫 박까지의 초(SongChart.beatOffset과 같은 뜻). 탐색 교전이 이 곡의 박에 패턴을 놓는다(docs/ExploreCombat).")]
+    [Min(0f)]
+    [SerializeField] private float beatOffset = 0f;
+
     [SerializeField] private bool playOnStart = true;
 
     public override float Bpm => bpm;
+
+    /// <summary>
+    /// 지금 흐르는 배경음 하나. 탐색 교전(리그 씬)이 탐색 씬의 곡을 찾는 통로다 — 씬을 넘는 참조를 정적 접근자 하나로 둔다.
+    /// 마지막으로 켜진 것이 이긴다.
+    /// </summary>
+    public static MusicPlayer Current { get; private set; }
+
+    private bool warnedNoClock;
+
+    /// <summary>
+    /// <see cref="Time.time"/> 기준 시각 <paramref name="earliest"/> 이후의 첫 박(또는 첫 <paramref name="beatsPerUnit"/>박 단위)의 <see cref="Time.time"/>.
+    ///
+    /// <para>판정은 <c>Time.time</c>으로 돌고 곡은 오디오 시계로 돈다 — 이 함수가 그 둘을 <b>지금 한 번</b> 잇는다.
+    /// 호출부는 패턴마다 한 번 부른다.</para>
+    /// </summary>
+    // ponytail: 패턴 하나(수 초) 동안의 Time.time ↔ 오디오 드리프트는 무시한다. 어긋남이 실측되면 노드마다 다시 읽는다.
+    public float NextBeatTime(float earliest, int beatsPerUnit = 1)
+    {
+        double beat = 60.0 / Mathf.Max(bpm, 1f);
+        float now = Time.time;
+
+        // 곡이 안 흐르면 고정 템포의 Time.time 격자로 폴백한다 — 전투가 멈추는 것보다 낫다.
+        if (audioSource == null || audioSource.clip == null || !audioSource.isPlaying)
+        {
+            if (!warnedNoClock)
+            {
+                warnedNoClock = true;
+                Debug.LogWarning("[MusicPlayer] 곡이 흐르지 않아 고정 템포 격자로 박을 잽니다.", this);
+            }
+
+            return now + (float)EnemySpace.ExploreBeat.DelayToNextBeat(now, 0, beat, earliest - now, beatsPerUnit);
+        }
+
+        double position = audioSource.timeSamples / (double)audioSource.clip.frequency;
+        return now + (float)EnemySpace.ExploreBeat.DelayToNextBeat(position, beatOffset, beat, earliest - now, beatsPerUnit);
+    }
 
     protected override void Awake()
     {
@@ -36,6 +76,7 @@ public class MusicPlayer : MusicPlayerBase
     protected override void OnEnable()
     {
         base.OnEnable();
+        Current = this;
 
         if (playOnStart) Play();
     }
@@ -49,5 +90,22 @@ public class MusicPlayer : MusicPlayerBase
     public override void Stop()
     {
         if (audioSource != null) audioSource.Stop();
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        if (Current == this) Current = null;
+    }
+
+    private void OnValidate()
+    {
+        // 루프마다 박 격자가 이어지려면 곡 길이가 박의 정수배여야 한다(CLAUDE.md §5 ⑤와 같은 위험).
+        if (clip == null || bpm <= 0f) return;
+
+        // 루프가 이어지려면 곡 전체 길이가 박의 정수배여야 한다(오프셋은 루프마다 같은 자리에 온다).
+        double beats = clip.length / (60.0 / bpm);
+        if (System.Math.Abs(beats - System.Math.Round(beats)) > 0.05)
+            Debug.LogWarning($"[MusicPlayer] '{clip.name}' 길이가 박의 정수배가 아닙니다({beats:0.00}박) - 루프마다 박 격자가 밀립니다.", this);
     }
 }

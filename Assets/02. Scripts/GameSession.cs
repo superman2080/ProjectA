@@ -42,6 +42,22 @@ public class GameSession : Singleton<GameSession>
     /// </summary>
     public ChartGen.StageMode? StageModeOverride { get; set; }
 
+    // ── 탐색 씬 진행(docs/ExploreCombat Step 9) ──
+    // 스토리 스테이지를 다녀오면 탐색 씬이 다시 로드된다 — 처치한 탐색 적과 도달한 체크포인트를 여기서 되살린다.
+    // ponytail: 메모리라 게임을 껐다 켜면 사라진다. 저장 시스템이 생기면 GameProgress로 옮긴다.
+
+    /// <summary>아래 기록이 속한 탐색 씬. 다른 씬이면 기록을 버린다.</summary>
+    public string ExploreScene { get; set; }
+
+    /// <summary>처치한 탐색 적의 enemyId.</summary>
+    public System.Collections.Generic.HashSet<string> ExploreKilled { get; } = new System.Collections.Generic.HashSet<string>();
+
+    /// <summary>도달한 체크포인트 index.</summary>
+    public System.Collections.Generic.HashSet<int> ExploreReached { get; } = new System.Collections.Generic.HashSet<int>();
+
+    /// <summary>가장 앞으로 도달한 체크포인트 index. 없으면 −1.</summary>
+    public int ExploreLastCheckpoint { get; set; } = -1;
+
     protected override void Awake()
     {
         // 씬을 넘어와 이미 살아있는 인스턴스가 있으면(중복) 자신을 파기한다.

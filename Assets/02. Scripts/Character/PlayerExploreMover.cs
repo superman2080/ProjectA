@@ -43,6 +43,12 @@ public class PlayerExploreMover : MonoBehaviour
 
     [SerializeField] private bool invertY = false;
 
+    // 모드 전환 = 이 컴포넌트 비활성(PlayerModeDirector). 탐색을 떠나면 전투 자세로 되돌린다.
+    void OnDisable()
+    {
+        if (actionPlayer != null) actionPlayer.ExitExploreStance();
+    }
+
     void Update()
     {
         if (inputHandler == null) return;

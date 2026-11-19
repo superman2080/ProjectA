@@ -184,13 +184,13 @@ public class KeySlashTestBench : MonoBehaviour
     private const float ExposureApprox = 0.5f;
 
     /// <summary>
-    /// 노드 입력 하나의 이펙트·소리 — 런타임과 같은 규칙: 판정음(정타 = Perfect), 합 큐(NodeHit, 마지막 노드 제외)는 지금,
+    /// 노드 입력 하나의 이펙트·소리 — 런타임과 같은 규칙: 합 큐(NodeHit, 마지막 노드 제외)는 지금,
     /// 칼 닿는 순간 큐(NodeImpact)는 그 칼의 <paramref name="impactAt"/>에. 앞 입력의 아직 안 뜬 NodeImpact는 버린다(그 베기는 끊겼다).
+    /// 판정음은 없다(런타임에서도 뺐다).
     /// </summary>
     private void FireNodeEffects(KeySlashInfo info, float impactAt)
     {
         shots.RemoveAll(s => s.nodeImpact);
-        SfxManager.Instance.Play(SfxTrigger.Perfect);
 
         var cues = info.Template != null ? info.Template.EffectCues : null;
         if (cues == null || effects == null) return;

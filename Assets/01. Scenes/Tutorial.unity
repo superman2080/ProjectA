@@ -19634,6 +19634,7 @@ MonoBehaviour:
   volumeScale: 1
   clip: {fileID: 8300000, guid: ba99a099c6d9a3a47a61fbf9cd5f3818, type: 3}
   bpm: 120
+  beatOffset: 0
   playOnStart: 1
 --- !u!1001 &1860149931
 PrefabInstance:
@@ -22356,8 +22357,8 @@ MonoBehaviour:
   inputHandler: {fileID: 1565592733}
   actionPlayer: {fileID: 6328205791487977059}
   cameraTransform: {fileID: 0}
-  moveSpeed: 4
-  sprintSpeedMultiplier: 1.75
+  moveSpeed: 2
+  sprintSpeedMultiplier: 3.5
   turnDuration: 0.12
   orbit: {fileID: 0}
   lookSensitivity: 0.15

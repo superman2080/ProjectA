@@ -235,6 +235,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: VFX_BloodSplash_1
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
     condition: 4
@@ -253,6 +254,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: VFX_BloodSplash_2
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
     condition: 4
@@ -271,6 +273,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: VFX_BloodSplash_3
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
     condition: 4
@@ -289,6 +292,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 3df9bbbc130ccb344af5f3fc793a630f, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: Impact_0
     prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
     condition: 0
@@ -307,6 +311,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: Impact_1
     prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
     condition: 0
@@ -325,6 +330,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 80502e18f68bb734b9dded7bb8d2e750, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: Impact_2
     prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
     condition: 0
@@ -343,6 +349,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 80502e18f68bb734b9dded7bb8d2e750, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: Impact_3
     prefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
     condition: 0
@@ -361,6 +368,64 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
+  - label: 
+    prefab: {fileID: 5936924111747291301, guid: 0f6ab065396043643bf6ff22a56d9e67, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 0
+    timeOffset: 0
+    anchor: 1
+    follow: 0
+    bladeT: 1
+    alignToBlade: 1
+    positionOffset: {x: 0, y: 0.8, z: 0.5}
+    rotationOffset: {x: -60, y: 0, z: 90}
+    scale: 1
+    speed: 1
+    poolSize: 2
+    sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1
+    libraryEntryId: 2142680acbe14809846339d587cc9591
+  - label: 
+    prefab: {fileID: 5936924111747291301, guid: 0f6ab065396043643bf6ff22a56d9e67, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 1
+    timeOffset: 0
+    anchor: 1
+    follow: 0
+    bladeT: 1
+    alignToBlade: 1
+    positionOffset: {x: 0, y: 1, z: 0.5}
+    rotationOffset: {x: 60, y: 0, z: -90}
+    scale: 1
+    speed: 1
+    poolSize: 2
+    sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1
+    libraryEntryId: 2142680acbe14809846339d587cc9591
+  - label: 
+    prefab: {fileID: 5936924111747291301, guid: 0f6ab065396043643bf6ff22a56d9e67, type: 3}
+    condition: 0
+    timing: 7
+    nodeIndex: 2
+    timeOffset: 0
+    anchor: 1
+    follow: 0
+    bladeT: 1
+    alignToBlade: 1
+    positionOffset: {x: 0, y: 1, z: 0.5}
+    rotationOffset: {x: -60, y: 0, z: 90}
+    scale: 1
+    speed: 1
+    poolSize: 2
+    sfx: {fileID: 8300000, guid: d8bf57a57cb4a7e4a97d06ab4b136fca, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 1
+    libraryEntryId: 2142680acbe14809846339d587cc9591
   comboVariants:
   - clip:
       clip: {fileID: 7400000, guid: 1fce615e660122d45b99d8ea2b4f572d, type: 2}
@@ -452,6 +517,7 @@ MonoBehaviour:
       planes:
       - normal: {x: -0.964554, y: -0.0096116355, z: -0.26371044}
         distance: 0.10929003
+  comboPlaysAlways: 0
   comboAllCuts:
   - definition: {fileID: 11400000, guid: 717046d96ae1fdd48a90a1a922ee9cac, type: 2}
     planes:

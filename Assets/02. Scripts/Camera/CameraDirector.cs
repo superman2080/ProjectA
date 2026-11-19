@@ -417,6 +417,12 @@ public class CameraDirector : MonoBehaviour
     }
 
     /// <summary>
+    /// 리그 yaw를 지금 값으로 맞춘다. 탐색 vcam → 게임플레이 vcam 전환 직전에 탐색 시점의 yaw를 넘겨
+    /// 전환 순간 카메라가 시작 구도(<see cref="shoulderYaw"/>)로 홱 돌지 않게 한다(docs/ExploreCombat Step 8).
+    /// </summary>
+    public void SnapRigYaw(float yaw) => AimRig(yaw);
+
+    /// <summary>
     /// 게임플레이 vcam을 리그 yaw 방향의 자리에 놓는다. vcam이 <c>LockToTarget</c>이고 그룹 회전이 항등이라
     /// <c>FollowOffset</c>이 곧 월드 오프셋이다 — 씬 오프셋을 yaw만큼 돌려 쓰면 된다.
     /// </summary>

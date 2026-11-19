@@ -101,6 +101,9 @@ public class CharacterActionPlayer : MonoBehaviour
     [SerializeField] private AnimationClip quickshiftBackClip;
     [Tooltip("Sprint 스테이트의 Speed Multiplier 파라미터 이름.")]
     [SerializeField] private string sprintSpeedParam = "SprintSpeed";
+    [Tooltip("탐색 걷기 스테이트 이름. 없으면 걷기도 Sprint 스테이트의 클립 교체로 간다(블렌드 없음).")]
+    [SerializeField] private string walkStateName = "Walk";
+    [SerializeField] private string walkSpeedParam = "WalkSpeed";
     [Tooltip("Sprint 스테이트에 물려 있는 클립. 탐색 걷기/달리기 교체의 키로 쓴다. 애니메이터의 Sprint 스테이트에 실제로 물린 그 클립이어야 한다(키가 안 맞으면 교체가 조용히 무시된다).")]
     [SerializeField] private AnimationClip sprintClip;
     [Tooltip("Sprint 애니메이션이 1배속으로 보일 이동 속도(m/s). 배속 = 실제 이동속도 ÷ 이 값.\n" +
@@ -235,6 +238,10 @@ public class CharacterActionPlayer : MonoBehaviour
     private int quickshiftStateHash;
     private int quickshiftSpeedHash;
     private int sprintSpeedHash;
+    private int walkStateHash;
+    private int walkSpeedHash;
+    private bool hasWalkState;
+    private AnimationClip appliedWalkClip;
 
     /// <summary>
     /// 이 시각까지는 <b>수렴 로코모션이 base 레이어의 주인</b>이다.
@@ -451,6 +458,9 @@ public class CharacterActionPlayer : MonoBehaviour
         quickshiftStateHash = Animator.StringToHash(quickshiftStateName);
         quickshiftSpeedHash = Animator.StringToHash(quickshiftSpeedParam);
         sprintSpeedHash = Animator.StringToHash(sprintSpeedParam);
+        walkStateHash = Animator.StringToHash(walkStateName);
+        walkSpeedHash = Animator.StringToHash(walkSpeedParam);
+        hasWalkState = runningLayerIndex >= 0 && animator.HasState(runningLayerIndex, walkStateHash);
         currentBaseStateHash = idleStateHash; // base 레이어의 default 스테이트는 Idle이다.
 
         // 없는 스테이트로 CrossFade하면 Unity가 조용히 무시한다 — base가 이전 포즈에 굳어 버린다.
@@ -808,8 +818,20 @@ public class CharacterActionPlayer : MonoBehaviour
     [Tooltip("탐색이 base 레이어를 쥐고 있는 시간(초). 매 프레임 갱신되므로 짧아도 된다 — 탐색이 멈추면 저절로 풀린다.")]
     [SerializeField] private float exploreLocomotionLatch = 0.1f;
 
-    [Tooltip("탐색 걷기 클립(Walk). 비우면 Sprint 스테이트의 원본 클립 그대로 — 예전 동작.")]
+    [Tooltip("탐색 걷기 클립 — 전투 자세(Idle_Anim). Walk 스테이트에 물린 원본 클립과 같아야 한다(납도 걷기 교체의 키). 비우면 Sprint 스테이트의 원본 클립 그대로.")]
     [SerializeField] private AnimationClip exploreWalkClip;
+
+    [Tooltip("탐색 걷기 클립 — 납도 자세(Katana_Idle). 비우면 exploreWalkClip.")]
+    [SerializeField] private AnimationClip exploreSheathedWalkClip;
+
+    [Tooltip("납도 클립(Take). 탐색에서 sheatheDelay 동안 서 있으면 한 번 재생하고 납도 자세로 바뀐다. 비우면 납도하지 않는다.")]
+    [SerializeField] private AnimationClip sheatheClip;
+
+    [Min(0f)]
+    [SerializeField] private float sheatheDelay = 3f;
+
+    [Tooltip("칼·칼집 위치(docs/WeaponSheathe). 비우면 칼은 언제나 오른손, 칼집은 허리(예전 동작).")]
+    [SerializeField] private WeaponHolder weaponHolder;
 
     [Tooltip("탐색 달리기 클립(Run). LShift를 누르고 있는 동안 이 클립으로 갈아 끼운다.")]
     [SerializeField] private AnimationClip exploreRunClip;
@@ -843,25 +865,112 @@ public class CharacterActionPlayer : MonoBehaviour
 
         // 탐색이 base를 쥔다. 매 프레임 갱신되므로 호출이 멎으면 복귀 로직이 저절로 되찾아간다.
         convergeUntil = Time.time + Mathf.Max(exploreLocomotionLatch, 0.01f);
+        exploreLatchFrame = Time.frameCount;
 
         if (travelSpeed < exploreMoveThreshold)
         {
-            SwitchBaseState(idleStateHash, instant ? 0f : baseCrossFadeDuration);
+            if (exploreStillSince < 0f) exploreStillSince = Time.time;
+            TickSheathe();
+            // 납도 중에는 Quickshift 스테이트가 Take를 재생하고 있다 — Idle로 덮지 않는다.
+            if (exploreStance != ExploreStance.Sheathing)
+                SwitchBaseState(idleStateHash, instant ? 0f : baseCrossFadeDuration);
             return;
+        }
+
+        exploreStillSince = -1f;
+        if (exploreStance == ExploreStance.Sheathing) // 움직이면 납도 취소
+        {
+            exploreStance = ExploreStance.Drawn;
+            if (weaponHolder != null) weaponHolder.SetDrawn();
         }
 
         // 걷기/달리기는 스테이트가 아니라 클립으로 갈린다 — 새 스테이트도 새 파라미터도 없다
         // (백스텝이 Quickshift 클립만 갈아 끼우는 것과 같은 관용구).
-        AnimationClip clip = sprinting ? exploreRunClip : exploreWalkClip;
+        AnimationClip walkClip = exploreStance == ExploreStance.Sheathed && exploreSheathedWalkClip != null
+            ? exploreSheathedWalkClip
+            : exploreWalkClip;
+        float fade = instant ? 0f : baseCrossFadeDuration;
+
+        // 걷기는 자기 스테이트(Walk)가 있다 — 걷기 <-> 대시가 같은 스테이트의 클립 교체면 블렌드 없이 튄다.
+        // 키는 Walk 스테이트에 물린 원본 클립(= exploreWalkClip, Walk_F_Anim)이다.
+        if (!sprinting && hasWalkState && exploreWalkClip != null)
+        {
+            if (overrideController != null && appliedWalkClip != walkClip)
+            {
+                overrideController[exploreWalkClip] = walkClip;
+                appliedWalkClip = walkClip;
+            }
+            animator.SetFloat(walkSpeedHash, ExploreClipSpeed(travelSpeed, walkClip, exploreWalkReferenceSpeed));
+            SwitchBaseState(walkStateHash, fade);
+            return;
+        }
+
+        AnimationClip clip = sprinting ? exploreRunClip : walkClip;
         ApplySprintClip(clip != null ? clip : sprintClip);
+        animator.SetFloat(sprintSpeedHash,
+            ExploreClipSpeed(travelSpeed, sprinting ? null : clip, sprinting ? exploreRunReferenceSpeed : exploreWalkReferenceSpeed));
+        SwitchBaseState(sprintStateHash, fade);
+    }
 
-        float reference = sprinting ? exploreRunReferenceSpeed : exploreWalkReferenceSpeed;
+    /// <summary>발이 지면을 긁지 않게 실제 이동 속도에 배속을 맞춘다. 기준 속도는 클립 자체 이동 속도(없으면 <paramref name="fallbackReference"/>).</summary>
+    private float ExploreClipSpeed(float travelSpeed, AnimationClip clip, float fallbackReference)
+    {
+        float clipSpeed = clip != null ? clip.averageSpeed.magnitude : 0f;
+        float reference = clipSpeed > 0.01f ? clipSpeed : fallbackReference;
+        return Mathf.Clamp(travelSpeed / Mathf.Max(reference, 0.01f), sprintSpeedRange.x, sprintSpeedRange.y);
+    }
 
-        // 발이 지면을 긁지 않도록 실제 이동 속도에 배속을 맞춘다(수렴 경로와 같은 식).
-        float runSpeed = Mathf.Clamp(travelSpeed / Mathf.Max(reference, 0.01f),
-                                     sprintSpeedRange.x, sprintSpeedRange.y);
-        animator.SetFloat(sprintSpeedHash, runSpeed);
-        SwitchBaseState(sprintStateHash, instant ? 0f : baseCrossFadeDuration);
+    private enum ExploreStance { Drawn, Sheathing, Sheathed }
+
+    private ExploreStance exploreStance;
+    private float exploreStillSince = -1f; // 음수 = 움직이는 중
+    private float sheatheEndTime;
+
+    /// <summary>
+    /// 탐색에서 <see cref="sheatheDelay"/> 동안 서 있으면 납도한다 — Take를 Quickshift 스테이트로 한 번 재생하고
+    /// 끝나면 Idle 클립을 원본(<see cref="baseIdleClip"/> = Katana_Idle)으로 되돌린다. 새 스테이트는 없다.
+    /// </summary>
+    private void TickSheathe()
+    {
+        switch (exploreStance)
+        {
+            case ExploreStance.Drawn:
+                if (sheatheClip == null || Time.time - exploreStillSince < sheatheDelay) return;
+                ApplyQuickshiftClip(sheatheClip);
+                animator.SetFloat(quickshiftSpeedHash, 1f);
+                animator.CrossFadeInFixedTime(quickshiftStateHash, baseCrossFadeDuration, runningLayerIndex, 0f);
+                currentBaseStateHash = quickshiftStateHash;
+                sheatheEndTime = Time.time + sheatheClip.length;
+                exploreStance = ExploreStance.Sheathing;
+                if (weaponHolder != null) weaponHolder.BeginRelease();
+                return;
+
+            case ExploreStance.Sheathing:
+                if (Time.time < sheatheEndTime) return;
+                SetIdleClip(baseIdleClip);
+                exploreStance = ExploreStance.Sheathed;
+                if (weaponHolder != null) weaponHolder.SetSheathed();
+                return;
+        }
+    }
+
+    /// <summary>
+    /// 탐색을 떠난다(<see cref="PlayerExploreMover"/> 비활성) — 전투 자세로 즉시 되돌린다(발도 연출 없음).
+    /// Idle은 다시 Idle_Anim, Sprint 스테이트는 원본 대시 클립.
+    /// </summary>
+    public void ExitExploreStance()
+    {
+        exploreStance = ExploreStance.Drawn;
+        exploreStillSince = -1f;
+        SetIdleClip(endPoseIdleClip);
+        ApplySprintClip(sprintClip);
+        if (weaponHolder != null) weaponHolder.SetDrawn();
+    }
+
+    private void SetIdleClip(AnimationClip clip)
+    {
+        if (overrideController == null || baseIdleClip == null || clip == null) return;
+        overrideController[baseIdleClip] = clip;
     }
 
     /// <summary>
@@ -923,9 +1032,13 @@ public class CharacterActionPlayer : MonoBehaviour
     /// 매 프레임 Idle/Sprint로 되돌린다. 그대로 두면 <see cref="HandleDuelScheduled"/>가 건 수렴 모션이
     /// <b>다음 프레임에 즉시 덮인다</b> — 로그에는 Quickshift가 찍히는데 화면에는 안 나오는 이유다.</para>
     /// </summary>
+    // 탐색 래치를 프레임으로도 잡는다 — 시간 래치(exploreLocomotionLatch)만 두면 0.1초 넘는 프레임 하나에 풀려
+    // 복귀 로직이 Release 도중 Idle로 덮었다(실측: 화면 캡처 히치). 탐색은 매 프레임 부르므로 직전 프레임이면 아직 주인이다.
+    private int exploreLatchFrame = -10;
+
     private void SwitchBaseStateUnlessConverging(int stateHash)
     {
-        if (Time.time < convergeUntil) return;
+        if (Time.time < convergeUntil || Time.frameCount - exploreLatchFrame <= 1) return;
         SwitchBaseState(stateHash);
     }
 

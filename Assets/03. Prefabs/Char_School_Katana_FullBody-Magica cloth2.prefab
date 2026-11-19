@@ -3261,6 +3261,8 @@ MonoBehaviour:
   quickshiftClip: {fileID: 7400000, guid: 444be3fccd1081146bb844a62b44a6ed, type: 2}
   quickshiftBackClip: {fileID: 7400000, guid: 57e9cb9b7517d8649a0cdf45a7a3485c, type: 2}
   sprintSpeedParam: SprintSpeed
+  walkStateName: Walk
+  walkSpeedParam: WalkSpeed
   sprintClip: {fileID: 0}
   sprintReferenceSpeed: 2
   sprintSpeedRange: {x: 0.6, y: 2}
@@ -3284,6 +3286,9 @@ MonoBehaviour:
   exploreMoveThreshold: 0.1
   exploreLocomotionLatch: 0.1
   exploreWalkClip: {fileID: 0}
+  exploreSheathedWalkClip: {fileID: 0}
+  sheatheClip: {fileID: 0}
+  sheatheDelay: 3
   exploreRunClip: {fileID: 0}
   exploreWalkReferenceSpeed: 1.6
   exploreRunReferenceSpeed: 4.5

@@ -21,6 +21,7 @@ SongSelectManager ─(GameSession.SelectedChart)→ ChartPlayer ─(SetPattern)�
 Assets/
 ├── 01. Scenes/
 │   ├── BattleScene.unity           # 메인 게임플레이 씬 (구 DefaultScene — 오래된 문서는 옛 이름으로 부른다)
+│   ├── CombatRig.unity             # 탐색 씬에 가산으로 올리는 전투 일습 + 플레이어(§18)
 │   └── SongSelectScene.unity       # 곡 선택 씬
 ├── 02. Scripts/
 │   ├── Input/
@@ -113,6 +114,12 @@ Assets/
 │   │   └── IPoolable.cs             # OnSpawn/OnDespawn 인터페이스
 │   ├── Util/
 │   │   └── Singleton.cs             # MonoBehaviour 싱글톤 베이스
+│   ├── Explore/                     # 탐색 전투(§18) — 적 배치·프로필·교전 진행·체크포인트
+│   │   ├── ExploreEnemyProfile.cs   # SO - 적 종류의 패턴 목록(공격/적 공격) · 박 간격
+│   │   ├── ExploreEnemy.cs          # 탐색 씬의 적 하나(제자리/순찰 · 시야 · 사거리 · 전투 구역)
+│   │   ├── ExploreCombatDirector.cs # 탐색 교전의 유일 관리 지점(리그에 하나)
+│   │   ├── ExploreCheckpoint.cs     # 체크포인트 트리거
+│   │   └── ExploreSceneDirector.cs  # 탐색 씬 진행(체크포인트·사망 재시작·재생성·처치 기록)
 │   ├── GameSession.cs               # 씬 간 SelectedChart 전달(DontDestroyOnLoad 싱글톤)
 │   ├── SceneTransition.cs           # 씬 전환의 유일 관리 지점(§9-1)
 │   ├── PlayerHealth.cs              # 목숨(§7-6)
@@ -280,7 +287,7 @@ Assets/
 - **겹침 방지 배속**: 다음 패턴까지의 여유(`NextLastNodeTime`)보다 클립이 길면 `AttackSpeed`로 압축하되 `maxAttackSpeed`(기본 2.5) 상한. 상한으로도 안 담기면 다음 액션 CrossFade가 현재 액션을 끊는다(의도된 동작). 상세: `docs/CharacterAction/`
 - **공격 종료 후 복귀**: (⚠ 다음 교전 출발이 상한에 걸리면 `CutForDeparture`가 트림 끝을 지금으로 당긴다 — §11-2 · docs/ArrivalSnap) 트림 끝(`actionEndTime`)은 재생 끝이 아니라 **복귀 시작점**이다(클립은 계속 재생되며 마무리 동작이 이어진다). 여기서 `AttackSpeed`를 1로 되돌리고, `recoveryHoldDuration` 동안 마무리 동작을 노출한 뒤(공통) **세 경로**로 갈린다 — ① 다음 공격이 `comboLinkWindow`(1.0초) 안이면서 `minRunExposure`(0.35초)보다 촘촘히 붙으면 **웨이트 1을 유지**한 채 바로 잇고(깜빡임 방지), ② `comboLinkWindow` 안이되 간격에 여유가 있으면 웨이트를 0으로 내려 **그 사이 Sprint(`Sprint_HS`)를 노출**한 뒤 다음 공격에서 다시 올리며(실측상 주 경로 ≈95%), ③ `comboLinkWindow` 밖(곡 공백)이면 **곧바로 Idle로 페이드**한다. ⚠ **납도(`Release`)는 제거됐다** — Idle이 칼을 든 자세라 넣을 일이 없다(애니메이터의 `Release` 스테이트는 남아 있지만 아무도 안 부른다). **Idle은 언제나 `Idle_Anim`이다** — `Awake`가 base Idle 스테이트(`Katana_Idle`)의 클립을 `endPoseIdleClip`으로 한 번 갈아 끼운다. 클립의 끝 포즈가 `Idle_Anim` 첫 프레임과 같으면(`CharacterActionPlayer.idleEndingClips` — 에디터 컨텍스트 메뉴 `끝 포즈 Idle 클립 계산`이 구워 둔 목록, 루프 클립 제외) **클립을 끝까지** 재생하고 그 순간 base Idle을 0초부터 재생, 웨이트를 즉시 0으로 내린다. 클립을 추가·수정하면 메뉴를 다시 눌러야 한다. 상세: `docs/IdleEndPose/` **base 로코모션 클립은 경로에 따라 갈린다** — 경로 ②는 Sprint, 경로 ③은 Idle로 코드가 base `Running Layer`를 CrossFade(`SwitchBaseState`). ⚠ **경로 ②의 Sprint는 '수렴 중일 때만' 참이다** — `SwitchBaseStateUnlessConverging`는 수렴 중에는 물러나므로, 이미 도착해 서 있으면(사슬처럼 이동이 0인 구간) Idle로 떨어진다. 안 그러면 제자리에서 다리만 젓는다. 옛 Release 설계: `docs/ReleaseRecovery/`
 - **확장 포인트**: `OnSwingBegan` / `OnSwingEnded` — 스윙(베기) 트림 구간의 시작·끝. **성공 베기에서만** 발행되고(피격 클립은 제외), 트림 끝뿐 아니라 **인터럽트(연계·미스)에서도 종료가 나온다**. '칼을 휘두르는 동안'에만 붙는 연출은 이 이벤트만 구독한다.
-- **⚠ 칼은 손 뼈에 붙어 있다**(`Player_KiraGirl`: `hand.R/WeaponSocket_R`, 칼집 `hips/WeaponSocket_Waist`, docs/PlayerModelSwap). 클립에 구워진 `root/add_weapon_r/l` 커브는 옛 리그 경로라 새 모델에서는 바인딩되지 않는다 — 칼을 손 안에서 돌리거나 바꿔 쥐는 동작은 안 보인다. 에디터 툴(`WeaponBoneBaker`·`SlashPathAnalyzer`·키 세트 굽기)은 여전히 옛 프리팹·옛 뼈 이름으로 돈다.
+- **⚠ 칼은 손 뼈에 붙어 있다**(`Player_KiraGirl`: `hand.R/WeaponSocket_R`, 칼집 `hips/WeaponSocket_Waist`, docs/PlayerModelSwap). **납도 자세·Release에서는 `WeaponHolder`가 월드 자세를 덮어쓴다**(docs/WeaponSheathe — 칼은 칼집 안 `SheathedBladeSocket`, 칼집은 `WeaponSocket_WaistSheathed`, Release는 옛 프리팹에서 구운 표, `Tools/Weapon Sheathe/Bake Player_KiraGirl`). ⚠ Animator 계층 안에서 `SetParent`로 옮기지 않는다 — 부모만 남기고 `LateUpdate`에서 자세를 쓴다. 클립에 구워진 `root/add_weapon_r/l` 커브는 옛 리그 경로라 새 모델에서는 바인딩되지 않는다 — 칼을 손 안에서 돌리거나 바꿔 쥐는 동작은 안 보인다. 에디터 툴(`WeaponBoneBaker`·`SlashPathAnalyzer`·키 세트 굽기)은 여전히 옛 프리팹·옛 뼈 이름으로 돈다.
 - **칼날 트레일은 애니메이션 클립 이벤트가 켜고 끈다** — 코드가 관여하지 않는다. ⚠ **키 베기(§1-1)만 예외**다 — 이벤트가 없는 클립(MediumAttk1·2)이 있고 Start보다 뒤에 찍힌 이벤트는 준비 동작 동안 트레일을 안 켜므로, `HandleKeySlash`가 같은 메시지를 Animator 오브젝트에 보내 켜고 그 스윙의 `RaiseSwingEnded`(트림 끝·인터럽트)에서 끈다. 이벤트를 구독해 제어하던 `WeaponTrailController`는 그 방식으로 갈아탄 뒤 어디에도 배선돼 있지 않아 삭제했다. ⚠ 그래서 지금 `OnSwingBegan`/`OnSwingEnded`는 **구독자가 없는 확장 포인트**다(발행은 계속된다 — `swingActive` 플래그가 히트스톱 가드로 쓰이므로 발행 경로 자체를 지우면 안 된다). 옛 설계: `docs/WeaponTrail/`
 
 ### 6-1. 합 — 노드마다 재생되는 클립 (DuelStandoff)
@@ -414,7 +421,7 @@ Assets/
 ### 7. 이펙트 시스템 (Effect)
 - **`EffectManager`**: Canvas 이펙트의 유일 관리 지점. `PatternHandler`의 확장 이벤트(판정/라인연결/패턴완성)만 구독해 카탈로그에서 프리팹을 골라 재생. **PatternHandler는 이펙트를 위해 수정하지 않는다(관심사 분리).**
 - **`EffectCatalog`**: `EffectTrigger` enum(Perfect/Good/Miss/PatternCompleteFull/PatternComplete/NodeConnected) + `EffectEntry`(트리거→프리팹+풀 크기). **이펙트 추가 = 카탈로그에 한 줄 추가**(코드 수정 없음). 프리팹 비면 무연출.
-- **효과음도 여기서 낸다** — `SoundManager`는 게임플레이를 모르고(어느 씬에도 놓이는 싱글톤) `Play(SfxTrigger)` 요청만 받는다. 판정음(`Perfect`/`Good`/`Miss`)은 `OnFocusRingResolved`에서 즉시, **`PatternImpact`는 `Deadline + ImpactOffset`에 예약해서** 낸다(§6·§11과 같은 `info.ImpactTime()`).
+- **효과음도 여기서 낸다** — `SoundManager`는 게임플레이를 모르고(어느 씬에도 놓이는 싱글톤) `Play(SfxTrigger)` 요청만 받는다. **판정음(`Perfect`/`Good`/`Miss`)은 내지 않는다**(노트를 누를 때 소리가 없다 — `SfxTrigger` 값과 카탈로그 항목은 남아 있지만 부르는 곳이 없다). **`PatternImpact`는 `Deadline + ImpactOffset`에 예약해서** 낸다(§6·§11과 같은 `info.ImpactTime()`).
   - **⚠ 패턴 완료 순간에 울리면 안 된다.** 완료 = 마지막 노드 입력이고 칼이 닿는 것은 거기서 `goodWindow`(0.1초) + 보정만큼 뒤다. **예약은 최대 하나**(§7-1과 같은 근거), `OnDisable`에서 회수한다.
   - **⚠ 히트스톱과 시계가 안 어긋난다.** 예약이 `Time.time`이고 히트스톱은 `timeScale`을 안 쓰므로(§7-3) 정지 창 안에서도 제때 울린다 — 타격감 관점에서도 **멈추는 그 순간**에 나는 것이 맞다.
   - **⚠ 소리 층은 소리 층이 든다.** `HitStopDirector`가 이미 같은 시각에 예약하고 있어 거기 한 줄이 더 짧지만, §7-3의 층 분리("`HitStopDirector`는 카메라를 안 만지고 `CameraDirector`는 애니메이터를 안 만진다")를 깬다.
@@ -435,18 +442,23 @@ Assets/
 - **`SongSelectManager`**: 곡 선택 씬에서 버튼으로 `SelectChart(chart)` → `GameSession.SelectedChart`에 등록 후 `BattleScene` 로드. 씬 이름은 `gameplaySceneName` 인스펙터 값이 진실의 원천이다(코드 기본값은 새 인스턴스용 폴백).
 - **`GameSession`**(Singleton, DontDestroyOnLoad): 씬을 넘어 `SelectedChart`를 전달. `ChartPlayer`가 읽어 사용.
 
-#### ⚠ 이 구조는 스토리 모드에서 폐기된다 (씬 배선만 미구현 — 코드는 있다)
+#### ⚠ 탐색 + 전투 씬 분리 구조 (씬 배선만 미구현 — 코드는 있다)
 
-**`곡 선택 씬 → 전투 씬 → 종료 → 다시 곡 선택 씬`은 스토리 모드에 존재하지 않는다.** 플레이어는 **심상세계를 3인칭으로 직접 걸어 다니고**, 괴물이 고여 있는 무대에 들어서면 곡이 시작되며, 끝나면 **떠난 그 자리에 선 채** 세계가 이어진다. 근거와 서사 규율은 `docs/Story/Story_Overview.md` §1-1·§2-4에 있다.
+> **⚠ 이 구조는 폐기된 옛 스토리(심상세계)를 위해 만들어졌다.** 새 스토리(`docs/StoryRevenge/`, §13)도 **스테이지 사이를 탐색 씬으로 잇기로 정했다**(`Story_Revenge.md` §8-1) — 그래서 탐색 + 전투 씬 분리 코드는 그대로 쓸 후보다. 다만 아래의 서사적 근거로 적힌 문장(이음매·대사 프롬프트·엔딩 분기)은 옛 스토리의 것이고, **새 스토리는 엔딩이 하나다**.
+> **구현됨 — §18 탐색 전투.** 탐색 씬은 열릴 때 `CombatRig.unity`(플레이어 · 전투 일습 · 카메라)를 가산으로 올린다.
+> **⚠ 탐색 중 전투는 탐색 씬 안에서 일어난다 — 씬을 넘기지 않는다**(`Story_Revenge.md` §8-1). 탐색의 적은 **지금의 전투(포커스 링 · 키 베기 · 판정)를 그대로 쓰는, 짧은 패턴이 사슬로 이어진 적**이다. 마주치면 패턴으로 처치, 선공하면 막은 뒤(방어 패턴) 처리.
+> **⚠ 그래서 아래의 "탐색 씬에 전투를 심지 않는다"·"잡몹·튜토리얼 전투도 `Encounter`다(전투 씬을 오간다)"는 탐색의 적에 대해 폐기된다.** 그 규칙의 근거(전투 오브젝트 일습을 한 벌만 유지)는 살아 있으므로, 유력한 길은 아래에 이미 적힌 문 — **전투 일습을 `CombatRig.unity`로 추출해 탐색 씬에 Additive로 올리는 것**이다. 구현(일습 추출 · 탐색 ↔ 전투 위치 주인 교대 · 무대 원점 전제 · 스테이지 전투와의 관계)은 설계(Research/Plan) 전이다.
+
+**`곡 선택 씬 → 전투 씬 → 종료 → 다시 곡 선택 씬` 대신**, 플레이어가 **탐색 씬을 3인칭으로 걸어 다니고** 무대에 들어서면 곡이 시작되며, 끝나면 **떠난 그 자리에 선 채** 이어지는 구조다.
 
 - **씬은 셋으로 나뉜다** — `Explore_Stage{N}`(탐색 + 그 무대의 복제 구조) / `BattleScene`(전투 오브젝트 일습 한 벌) / `StageBackground_Stage{N}`(프롭·라이트만, 전투 씬에 **가산 로드**).
   - **⚠ 나눈 이유는 하나뿐이다** — 전투 오브젝트 일습(Canvas·`PatternHandler`·`EnemyDirector`·`CameraDirector`·vcam들·`Pool`)을 **한 벌만 유지**하는 것. 탐색 씬마다 복제하면 노브 하나가 여섯 씬 수정이 된다. **그 이득이 사라지는 변경(탐색 씬에 전투를 심는 것)은 하지 않는다.**
   - **⚠ 배경이 프리팹이 아니라 씬인 이유**: 베이크 라이트맵은 씬에 딸린다. 실시간 전환은 불가하다 — `BattleScene`의 라이트가 **Point 12 + Directional 1**인데 URP `PC_RPAsset`의 `AdditionalLightsPerObjectLimit`이 **4**라, 오브젝트당 4개만 골라 쓰고 나머지를 버려 **바닥과 벽이 다른 라이트로 켜진다**.
-  - **⚠ 성립 조건은 "이음매가 안 보인다" 하나다.** 경계에 로딩 화면·진행바·확인 창·스테이지 이름을 두지 않는다(`ScreenFader`의 검은 페이드뿐). 하나라도 띄우면 세계가 자기가 스테이지들의 묶음이라고 자백한 셈이 되어 `Story_Overview.md` §0이 깨진다.
+  - **⚠ 성립 조건은 "이음매가 안 보인다" 하나다.** 경계에 로딩 화면·진행바·확인 창·스테이지 이름을 두지 않는다(`ScreenFader`의 검은 페이드뿐). (옛 스토리의 규율 — 세계가 스테이지들의 묶음이라고 자백하지 않는다.)
   - **⚠ 탐색 씬에도 그 무대를 같은 배치표로 세우고 중심을 월드 원점에 맞춘다**(§13 `Build Stage Layout`을 그 씬에서 한 번 더 돌린다). 전환 전후로 플레이어가 같은 자리에 서게 하는 것이 페이드의 일을 절반으로 줄인다.
-  - **⚠ 4스테이지는 탐색 씬이 둘이다**(`Explore_Stage4a`/`4b` — 「면을 쓴 자」의 4-b가 같은 실내의 안쪽 방이다). 원점에 놓을 수 있는 무대가 하나뿐이라서다. 그래서 **스테이지 수와 탐색 씬 수가 다르고**, 씬 이름을 `stageIndex`에서 파생시키면 안 된다.
+  - **⚠ 한 스테이지에 무대가 둘이면 탐색 씬도 둘이다** — 원점에 놓을 수 있는 무대가 씬마다 하나뿐이라서다. 그래서 **스테이지 수와 탐색 씬 수가 다를 수 있고**, 씬 이름을 `stageIndex`에서 파생시키면 안 된다.
 - **⚠ 스테이지가 끝나는 조건은 §16이 든다** — 스토리 모드는 `StageMode.Loop`(모든 패턴을 해결해야 끝난다)이고, 곡 길이로 끝나는 예전 동작은 `Linear`로 남았다. **`GameMode`와 `StageMode`는 직교한다**(§16). 목숨 0 외에 **포기**(`BattleSceneBootstrap.Abandon`)로도 나갈 수 있고, 그쪽도 아무것도 기록하지 않는다.
-- **모드가 둘로 갈린다**(`GameMode`) — **Story**(심상세계, 곡 선택 없음) / **FreePlay**(해금된 곡만 다시 치기). **`SongSelectScene`·`SongSelectManager`는 삭제하지 않는다** — FreePlay 전용으로 소속만 바뀐다. **`GameSession.ReturnScene`이 비어 있는 것이 곧 FreePlay**이고, 그러면 `BattleSceneBootstrap`이 곡 선택 씬으로 돌아가며 **`GameProgress`에 아무것도 남기지 않는다**(쌓이면 서사가 성적표의 부산물이 된다).
+- **모드가 둘로 갈린다**(`GameMode`) — **Story**(곡 선택 없음) / **FreePlay**(해금된 곡만 다시 치기). **`SongSelectScene`·`SongSelectManager`는 삭제하지 않는다** — FreePlay 전용으로 소속만 바뀐다. **`GameSession.ReturnScene`이 비어 있는 것이 곧 FreePlay**이고, 그러면 `BattleSceneBootstrap`이 곡 선택 씬으로 돌아가며 **`GameProgress`에 아무것도 남기지 않는다**(쌓이면 서사가 성적표의 부산물이 된다).
 - **곡은 고르는 것이 아니라 자리에 딸린다** — `Encounter`가 자기 `SongChart`를 들고, `EncounterDirector`가 진입 감지 → 복귀 정보 기입 → 전투 씬 로드를 맡는다. **`ChartPlayer`·`PatternHandler`는 한 줄도 안 고쳤다** — `GameSession.SelectedChart` 경로가 그대로 살아 있다(`SongSelectManager`가 이미 하던 일이라 **새 파이프라인이 아니라 그 경로의 재사용**이다).
 - **무대의 상태는 넷이고 전부 `GameProgress`에서 파생된다**(`Encounter.State`는 게터다 — 저장하면 등급과 어긋난 상태가 표현 가능해진다):
 
@@ -458,18 +470,17 @@ Assets/
 | `Done` | `SSS` | 없음 | 아무 일도 안 일어난다 |
 
 - **⚠ `Locked`과 `Done`은 화면에서 똑같이 조용하다.** 일렁임의 뜻이 "지금 여기 볼일이 있다"로 통일되기 때문이고, 그래서 자물쇠 아이콘·"아직 갈 수 없습니다" 문구가 하나도 필요 없다.
-- **⚠ 재도전 프롬프트는 기능 안내가 아니라 대사다**(`Encounter.retryText`, 예: *"아직 전부 처리하지 않았어"*). `"E — 다시 도전"`을 띄우지 않는다 — 게임이 자기 구조를 설명하는 것이라 §0이 막는 부류다. **찜찜함이 곧 유도**다.
-  - **⚠ 이것이 §13 프롬프트 금지의 유일한 예외다** — 배경 도상과 「닫힌 문」에는 여전히 아무것도 안 붙는다. 도상 쪽에 프롬프트가 하나라도 생기면 예외가 규칙을 잠식한 것이다.
-  - **⚠ 멈춰 세우지 않는다.** 모드는 `Explore` 그대로이고 창을 띄워 확인받는 구조가 아니다 — 걸어 다니는 채로 한 줄이 떠 있고 키 하나가 살아 있는 것뿐이라 복구 경로가 필요 없다.
+- **⚠ 재도전 프롬프트는 기능 안내가 아니라 대사다**(`Encounter.retryText`, 예: *"아직 전부 처리하지 않았어"*). `"E — 다시 도전"`을 띄우지 않는다 — 게임이 자기 구조를 설명하는 것이라 옛 스토리의 규율이 막았다. **찜찜함이 곧 유도**다.
+    - **⚠ 멈춰 세우지 않는다.** 모드는 `Explore` 그대로이고 창을 띄워 확인받는 구조가 아니다 — 걸어 다니는 채로 한 줄이 떠 있고 키 하나가 살아 있는 것뿐이라 복구 경로가 필요 없다.
   - **⚠ 대사 창의 주인이 둘이 되는 문제는 `DialogUI`가 끝낸다** — `SetDialog`(브리핑)가 언제나 이기고, 그 대사가 끝나면 프롬프트가 되돌아온다(`ShowPrompt`/`HidePrompt`). 그래서 `Encounter`는 시퀀스가 도는지 알 필요가 없다.
   - **⚠ `Fresh`에는 프롬프트가 없다.** 처음에도 확인을 요구하면 그 확인 창이 곧 "스테이지 선언"이다. **새로 배우는 규칙은 "끝낸 자리는 말을 걸어야 다시 열린다" 하나뿐**이다.
-- **진행의 조건은 완곡이지 성적이 아니다.** 등급이 `D`여도 다음으로 간다 — **⚠ 이것은 엔딩이 갈리기 위한 필수 조건이다**: 성적으로 잠그면 못 깬 플레이어가 끝에 도달할 수 없어 **배드 엔딩이 표현 불가능**해진다(`Story_Overview.md` §6).
+- **진행의 조건은 완곡이지 성적이 아니다.** 등급이 `D`여도 다음으로 간다 — 성적으로 잠그면 못 깬 플레이어가 끝에 도달할 수 없다(옛 스토리에서는 배드 엔딩의 필수 조건이었다 — 새 스토리는 엔딩이 하나다, `Story_Revenge.md` §8-1).
   - **완곡은 플래그 하나를 세운다**(`Encounter.completeFlag`). **해금 플래그와 같은 이름 공간**이라 시퀀스의 `WaitFlagStep`도 다음 무대의 `unlockFlag`도 그대로 읽는다 — 세우는 주체만 다르다(`UnlockStep` vs `BattleSceneBootstrap`).
   - **⚠ 도중에 끊기면 아무것도 기록하지 않는다.** 목숨이 0이면(§7-6) 곡을 끊고 되돌아가며 등급도 완곡 플래그도 안 남는다. **패배 화면이 없다** — 그 무대는 `Fresh` 그대로라 다시 들어서면 곧바로 시작된다. ⚠ 여기서 `ReportGrade`가 새어 나가면 죽은 곡의 낮은 등급이 박혀 **`Fresh`가 `Retry`로 바뀐다**.
 - **해금은 시퀀스가 하나씩 연다**(§15). 스토리 씬의 특정 지점을 지나면 `SequenceZoneTrigger`가 시퀀스를 재생하고, 그 시퀀스의 `UnlockStep`이 플래그를 세운다. **해금 순서표·의존 그래프를 만들지 않는다** — "하나씩"은 시퀀스가 재생되는 순서가 이미 표현하고 있고, 순서를 두 곳에 적으면 어긋난 조합이 조용히 만들어진다.
   - **⚠ 브리핑이 "그 장소를 처음 열 때만" 재생되는 것도 같은 플래그가 한다**(`SequenceZoneTrigger.onceFlag`). "들었다"를 기록하는 상태를 새로 만들지 않는다.
   - **⚠ `SequenceRunner.SetFlag`와 `GameProgress.SetFlag`는 다른 물건이다.** 러너 쪽은 **씬 한정 런타임 조건**이라 전투 씬을 다녀오면 사라지고, `GameProgress` 쪽은 영구 진행도다. 합치지 않는다.
-- **잡몹·튜토리얼 전투도 `Encounter`다** — 적 1~2마리(채보의 처치 엔트리 수가 그대로 총원이다, §11-6), 패턴 2~3개, 10초 안팎의 짧은 `SongChart`. **탐색 씬에 전투를 심지 않는다**: 이 게임에서 벤다는 것은 `PatternHandler` 입력 → 판정 → `CharacterActionPlayer` 재생이라 연습용 적 한 마리도 전투 오브젝트 일습을 통째로 요구한다.
+- **(⚠ 탐색의 적에 대해서는 폐기 — 위 경고) 잡몹·튜토리얼 전투도 `Encounter`다** — 적 1~2마리(채보의 처치 엔트리 수가 그대로 총원이다, §11-6), 패턴 2~3개, 10초 안팎의 짧은 `SongChart`. **탐색 씬에 전투를 심지 않는다**: 이 게임에서 벤다는 것은 `PatternHandler` 입력 → 판정 → `CharacterActionPlayer` 재생이라 연습용 적 한 마리도 전투 오브젝트 일습을 통째로 요구한다.
   - **연습 모드를 따로 만들지 않는다** — `Retry` 상태가 이미 반복 진입이라 튜토리얼 자리가 그대로 연습장이다.
   - **⚠ 짧은 곡일수록 전환 비용이 도드라진다.** 잡몹은 길목마다 뿌리지 말고 몇 군데에만 둔다. 그것이 실제로 리듬을 끊으면 그때 여는 문은 **전투 일습을 `CombatRig.unity`로 추출해 Additive로 올리는 것**이다(그러면 전환이 통째로 사라진다).
 - **진행도 저장은 `GameProgress` 하나가 든다**(자리별 최고 등급 + 플래그). **⚠ `PlayerPrefs`는 임시 백엔드**이고, 저장 시스템이 생길 때까지 **다른 클래스가 `PlayerPrefs`를 직접 부르지 않는다** — 창구가 하나라 교체가 그 파일 안에서 끝난다.
@@ -597,7 +608,7 @@ Assets/
 - **구간이 둘이다 — 이동과 수축.** 이동(`spawnWarpDuration`, 기본 1초) 동안 꼬리가 균열에 앉은 채 줄이 길어지고, 도착 뒤 수축(`spawnRetractDuration`, 기본 0.35초)에서 길이가 0으로 줄며 스캔 띠가 꼬리에서 머리로 쓸려 온다. **⚠ 도착과 동시에 놓으면 줄이 끊기는 것으로 보인다** — 그 0.35초가 '원복'의 그림 전부다.
 - **연출 중인 적은 아무 일도 맡지 않는다.** `EnemyView.BusyReasonBy`에 한 줄(`"등장 연출 중"`)이면 배회·기습 후보·매 프레임 이격이 **한 술어로 동시에** 빠진다(§11-2·§11-8과 같은 진실의 원천). **상대 배정(`TakeNearestTarget`)만 따로 막는다** — 거긴 일부러 좁은 술어(`HasPendingAction`)를 써서 이동 중을 안 막기 때문이고, 안 막으면 **늘어난 몸에 칼이 닿는다**. ⚠ 후보가 0일 때의 폴백은 그대로 둔다(상대가 없으면 그 패턴에 벨 대상이 아예 없다).
 - **소멸(§11-3 `Dissolve`)의 시간축을 뒤집은 쌍둥이다.** `DissolveSwap` 인스턴스를 **같이 쓴다** — 죽는 것과 태어나는 것은 동시에 일어날 수 없고, 그래서 스왑·원복·**풀 반납 함정(`ResetState`)이 공짜로 따라온다**. ⚠ 평소 입는 툰 머티리얼에는 `_Warp`가 없다 — **갈아끼우는 단계가 있어야 화면에 보인다**.
-- **⚠ 프리웜은 `PrepareStage`와 떼어 낼 수 있어야 한다**(`EnemyDirector.PrewarmStage`). 등장을 늦추는 연출(튜토리얼: 미오가 도착하는 순간에 허물이 나온다)에서 `PrepareStage`를 늦추면 **적과 절단 세트의 `Instantiate`가 판정 직전에** 온다(§5). ⚠ `PrefabPool.Prewarm`은 **멱등이 아니라서** `Prewarm`에 `prewarmed` 가드가 있다 — 없으면 두 번째 호출이 인스턴스를 다시 만들고 상한 넘은 만큼 파기해 **피하려던 히치를 그대로 낸다**.
+- **⚠ 프리웜은 `PrepareStage`와 떼어 낼 수 있어야 한다**(`EnemyDirector.PrewarmStage`). 등장을 늦추는 연출(예: 컷신이 끝나는 순간에 적이 나온다)에서 `PrepareStage`를 늦추면 **적과 절단 세트의 `Instantiate`가 판정 직전에** 온다(§5). ⚠ `PrefabPool.Prewarm`은 **멱등이 아니라서** `Prewarm`에 `prewarmed` 가드가 있다 — 없으면 두 번째 호출이 인스턴스를 다시 만들고 상한 넘은 만큼 파기해 **피하려던 히치를 그대로 낸다**.
 - 튜닝은 `EnemySpawnWarpMaterial` 한 곳(`_EdgeColor`·`_EdgeWidth`)과 디렉터의 시간 노브 둘뿐이다. ⚠ `_WarpStretch`·`_WarpSpan`·`_WarpAxisOS`·`_WarpCenterOS`는 **런타임이 채운다** — 인스펙터 값은 툴 미리보기용이다.
 - 상세: `docs/EnemySpawnWarp/`
 
@@ -810,6 +821,13 @@ Assets/
 
 ---
 
+## Unity 에디터 조작 — Unity CLI가 먼저다
+
+- **에디터를 조작할 때는 Unity CLI(`unity` 명령)를 먼저 쓴다.** 씬·게임오브젝트·에셋 편집, C# 실행(`unity command script eval`), 컴파일 확인(`unity recompile`), 테스트(`unity test`), 플레이 모드 등 대부분의 기능이 CLI로 된다. 시작 전에 `unity status`로 연결된 에디터를 확인한다.
+- **UnityMCP(`mcp__UnityMCP__*`)는 CLI로 안 되는 것만 쓴다** — MCP 서버는 연결돼 있지만 기능이 CLI보다 좁다.
+- 에디터가 연결돼 있으면 `.unity` · `.prefab` · `.asset` YAML을 손으로 고치지 않는다(에디터가 모르는 변경이 된다).
+- 명령을 찾을 때는 `unity command --query <단어>`로 검색한다(`--help`를 grep하지 않는다).
+
 ## ⚠️ 개발 파이프라인 (가장 중요 — 반드시 준수)
 
 새로운 기능/설계 작업을 시작할 때는 아래 절차를 예외 없이 따른다. 사용자가 명시적으로 절차를 생략하라고 요청하지 않는 한 절대 건너뛰지 않는다.
@@ -925,33 +943,29 @@ Assets/
 - 상세: `docs/FinaleSilhouette/`
 
 ### 13. 서사와 배경 프롭 (Story · StoryProps)
-- **서사 설계의 진실의 원천은 `docs/Story/`의 여섯 문서이고, 그중 `Story_Events.md`가 서사 진행과 용어에 관해 나머지를 이긴다** — `Story_Overview.md`(구조: 층·엔딩·시스템 연결) / `Story_Narrative.md`(인물·장소·사건) / `Story_Script.md`(대사·이미지·샷·자산) / `Story_Music.md`(곡) / `Story_Playthrough.md`(**손과 화면만** — 사건 순서는 여기 없다) / `Story_Events.md`(**사건 여덟 — 플레이어가 겪는 순서와 그때마다 바뀌는 질문. 전체 흐름을 볼 때 여기부터 읽는다**). **CLAUDE.md는 "어떻게 보이는가", Story 문서는 "왜 그렇게 보이는가"**를 다룬다 — 둘이 겹치면 성질에 맞는 쪽으로 보낸다. (설계 과정의 Research/Plan 문서들은 확정 후 폐기했다.)
-- **용어**: 무대가 서 있는 지점은 **균열**, 그 균열의 허물을 전부 소멸시키는 것은 **봉인한다**이다(구 `자리`·`닫는다`는 폐기). ⚠ **봉인은 가둬 두는 말이라 소멸이 아니다** — 세계의 교리와 단어가 어긋나 있고 아무도 지적하지 않는다(`Story_Events.md`).
-- **진행은 여덟 사건이다**(`Story_Events.md`). 사건마다 모양이 다르고, 끝날 때마다 플레이어가 품는 질문이 바뀐다. ⚠ **카시마는 사건 0~2에서 진짜로 다정하고**, 격앙은 한 사건에 한 단씩만 오른다. 그의 물음표는 전 대본에서 하나(사건 4), 느낌표는 사건 6에만 있다.
-- ⚠ **서사의 제1원칙은 `Story_Overview.md` §0이다** — 플레이어는 이곳이 심상세계라는 것을 모르고, **어떤 NPC도 세계를 설명하지 않는다.** 적은 기억이 아니라 세계를 무너뜨리는 괴물이고, 최종 보스의 얼굴은 **참수 순간 한 프레임**에만 드러난다. 연출을 붙일 때 이 셋을 먼저 확인한다.
-- **가짜 흑막이 있다** — 「면을 쓴 자」(`Story_Overview.md` §4-3). 4스테이지 씬 **안의 두 번째 무대(4-b)**에서 그를 베지만 아무것도 끝나지 않는다. 그가 요구하는 **신규 코드는 0개**다 — 적 수가 채보에서 나오므로(§11-6) "한 씬에 `Encounter`가 둘이라 인원을 씬 단위로 못 둔다"는 문제가 사라졌고(`clusterSizeOverride`는 그래서 제거됐다), 나머지는 전부 기존 파라미터(`killOnSuccess` 사슬 · `DeathSliceSet` 조각 교체 · 이격 규칙)다. ⚠ **그에게 목소리·발광·아웃라인·전용 스팅어를 주지 않는다.**
-- **⚠ 서사 진행과 전투는 같은 공간·같은 흐름 안에 있다**(`Story_Overview.md` §1-1) — 곡 선택 씬과 전투 씬을 오가던 구조는 스토리 모드에서 폐기됐다. **§9가 그 구조를, §11-2가 그 유일한 위험 지점(위치 소유권)을 다룬다.** 여기서는 그것이 서사에 요구하는 것만 적는다:
-  - 튜토리얼·결과·수집·엔딩 **씬 4개가 폐기됐다** — 각각 1스테이지 시작 구간 / 무대 위 오버레이 / 오버레이 / 5스테이지 씬 안에서의 연속으로 흡수. **신규 씬은 심상세계 5 + 병실 1**뿐이다.
-  - **카시마의 브리핑은 화면이 아니라 자리다** — 무대로 가는 통로 옆에 서서 한 줄 하고 물러난다. ⚠ **그 장소를 처음 열 때만 재생된다**(되돌아가면 없다 — 반복되면 대사가 환경음이 되고 태도 곡선이 죽는다). 저작 수단은 §15의 시퀀스이고, 이동을 멈추지 않으므로 **`holdMode = Keep`**이다.
-  - **⚠ 「등을 보인 사람」의 "다가갈 수 없다"는 근거가 바뀌었다.** 예전 근거(무대 원 8m 밖 = 구조적 도달 불가)는 탐색이 생기며 무효다. 지금은 **다가가면 페이드 아웃하고 다시 안 나타난다** — ⚠ 벽·프롬프트로 막지 않는다(막으면 "게임이 아껴 둔 캐릭터"가 된다).
-  - **⚠ 「닫힌 문」과 모든 배경 도상 앞에 상호작용 프롬프트를 두지 않는다.** (⚠ 이 규칙의 **유일한 예외는 `Retry` 상태의 무대**다 — §9. 그것도 기능 안내가 아니라 대사이며, 도상 쪽에 프롬프트가 하나라도 생기면 예외가 규칙을 잠식한 것이다.) 이제 걸어가서 들여다볼 수 있지만 **가까이 가도 아무 일이 없어야** 한다. 콜라이더는 이때 처음 필요해지지만 **무대 원 안에는 여전히 두지 않는다**(전투 이동이 물리를 안 본다).
-  - **읽히는 것은 종이뿐이다** — 탐색 중에 상호작용해 읽는 문건 일곱 장(`Story_Overview.md` §2-6, 원문은 `Story_Script.md` §10-A). ⚠ **도상 쪽 프롬프트 금지는 이것 때문에 느슨해지지 않는다** — 규칙이 종류로 갈린다(글씨가 적힌 것만 읽힌다). 근접 표시는 기능 안내가 아니라 **그 종이에 적힌 제목 한 줄**이며(`Retry` 프롬프트와 같은 관용구), 수집률·목록·획득음이 없다. 신규 코드는 근접·상호작용 컴포넌트 **하나**뿐이다 — 지면 뷰는 트루 엔딩의 서류철 다섯 장이 이미 요구한다.
-  - **⚠ 탐색 구간에 목표 마커·미니맵·퀘스트 로그가 없다.** 길은 "괴물이 있는 쪽만 무너져 있다"가 정한다.
-- **서사가 요구하는 신규 코드는 이것이 전부다**(전부 미구현, 근거는 `Story_Overview.md` §9):
-  0. **`PlayerExploreMover` · `EncounterDirector` + `Encounter` · 자리별 최고 등급 저장 · 일렁임 VFX on/off · `GameMode`(Story/FreePlay)** — §9의 개편분. 전부 작은 소비자이고 기존 전투 코드를 수정하지 않는다.
-  1. `SongChart.stageIndex` — 적·무대·파편·힌트·배경이 전부 이 한 필드에서 파생된다.
-  2. **`DodgeDirector.OnDodgeSucceeded`** — 지금 `DodgeDirector`는 이벤트를 하나도 안 내보낸다. `Succeed()`에서 한 줄 발행.
-  3. **`SilentWitnessDirector`** — 위 이벤트만 구독해 「등을 보인 사람」(§Overview 4-2)을 무대 밖에 세웠다 지우는 순수 소비자. **`CameraDirector`·`HitStopDirector`와 같은 관례**(판정에 개입 없음, 배선이 비면 조용히 비활성). ⚠ 그녀는 **적이 아니다** — `EnemyDirector`의 타겟·이격·판정 어디에도 들어가면 안 되고, **소리·발광·아웃라인이 금지**다(아웃라인은 이미 기습자 강조가 쓰고 있어 겹치면 "공격해 오는 것"으로 읽힌다, §11-8).
-  4. 보스 참수 후 **머리 조각 교체** — 기존 `SliceSet` 파이프라인(§11)에 인간 머리 프리팹 1개.
-  5. 기습 보이스 1줄(`Fire()`에서 `SoundManager.Play` + 쿨다운) · 「마지막 선택」 결과 bool 1개 · 닫힌 문 프롭.
-- ⚠ **새 연출은 판정을 방해하면 안 된다** — 그녀의 페이드 인은 포커스 링 수축 중에는 시작하지 않는다(§Overview 4-2). 콤보 포스트FX 색수차 규율(§12)과 같은 근거.
+- **서사의 진실의 원천은 `docs/StoryRevenge/`다** — `Story_Revenge.md`(설정·줄거리·인물·스테이지 구성·미정 사항·남은 작업) / `Character_Brief.md`(캐릭터 겉모습 — 모델 제작 브리프, 어긋나면 `Story_Revenge.md`를 따른다). **CLAUDE.md는 "어떻게 보이는가", 스토리 문서는 "왜 그렇게 보이는가"**를 다룬다.
+  - **⚠ 옛 스토리(심상세계 · 미오 · 카시마 · 균열/봉인 · 「등을 보인 사람」 · 「면을 쓴 자」)는 폐기됐다.** `docs/Story/`의 문서와 `docs/StoryRework/`는 삭제됐고, 코드·문서에 남은 그 이름들은 옛 설계의 흔적이다(§9 탐색 구조, §11-11 균열 등장, 아래 `StageLayoutBuilder` 배치표). 새 기능의 근거로 인용하지 않는다.
+- **한 줄 요약**: 1999년 12월, 일본의 가상 대도시. 스승(오가타)을 베라는 명령을 거절한 이름 없는 칼잡이 소녀 **키라**가, 가짜 이름과 자기 얼굴이 실린 절연장 한 장으로 조직(쿠로즈카파) 전체의 표적이 되는 복수극. 8곡(튜토리얼 0 + 스테이지 1~7), 연말 닷새.
+- **이야기가 장르를 설명한다**(`Story_Revenge.md` §2) — 게임 시스템과의 대응은 그 문서 §7이 든다:
+  - **포커스 링 = 상대가 움직이는 박자**(오가타의 검술 '拍子'). 정타 = 정해진 박에 정해진 칼, 변칙타 = 박은 맞았지만 칼이 흐트러져 막힌다, 헛손질 = 박을 못 읽었다(§1-1의 세 갈래 그대로).
+  - **스테이지 곡 = 오가타가 남긴 테이프의 트랙**(0은 헌 테이프, 1~7은 새 테이프). 트랙 7 끝에 오가타의 목소리가 한 번 나온다.
+- **스테이지 구조**: 각 스테이지는 **도입 → 전투(곡) → 대면(간부와 진실) → 마무리**. 스테이지 3~6은 간부 하나씩(정예 사슬 `EnemyCue.elite`), 7은 본가 — 친위대 「黒衣」와 친위대장(정예), 회장은 **칼을 뽑지 않고 앉은 채 베인다**(특별 처치 · 마무리 실루엣 §14).
+- **핵심 규칙**(연출을 붙일 때 먼저 확인한다):
+  - 주인공은 **대사가 없다**. 감정은 표정과 손으로만 — 얼굴은 화면에 나오지만 **팩스 사진 속 얼굴만은 뭉개진다**(서류 위에 없는 사람).
+  - **진실은 간부의 입으로만 나온다** — 내레이션·회상 컷·일기를 쓰지 않는다. 모든 스테이지가 진실 한 조각을 내놓는다.
+  - 1대 다수의 이유가 단계적으로 커진다(본대 → 현상금을 노리는 거리 → 간부 직속 → 친위대).
+- **확정**(`Story_Revenge.md` §8-1):
+  - 제목 **`KILLER TUNE`**. **엔딩은 하나**(등급·선택으로 갈리지 않는다).
+  - 배경은 **일본의 가상 대도시** — 실제 지명을 쓰지 않는다(도시·동네 이름은 미정).
+  - **스테이지 사이는 탐색 씬**이다(§9). 탐색 도중 만나는 적은 둘 — **마주친 적은 패턴으로 처치**, **선공하는 적은 공격을 막은 뒤 처리**(방어 패턴 → 처치). **전투는 씬을 넘기지 않고 탐색 씬 안에서** 하고, 탐색의 적은 **짧은 패턴이 사슬로 이어진 적**이다(구현은 설계 전, §9 상단 경고).
+- ⚠ **새 연출은 판정을 방해하면 안 된다** — 콤보 포스트FX 색수차 규율(§12)과 같은 근거.
 - **아직 런타임 코드가 없다.** 지금 있는 것은 **에디터 전용 파이프라인 셋**(`Assets/02. Scripts/Props/Editor/`, 네임스페이스 `StoryProps.EditorTools`)이고 빌드에 들어가지 않는다. 순서대로 쓴다:
   1. `Tools/Story Props/Setup Materials` — `06. Models/Props`의 FBX 임포트 설정 + URP/Lit 머티리얼(`07. Materials/Props`) 생성·리맵. **멱등**(재실행해도 값만 갱신).
   2. `Tools/Story Props/Extract Prefabs` — FBX 하나에 여러 프롭이 든 경우를 낱개 프리팹(`03. Prefabs/StoryProps`)으로 분해. **이미 있는 프리팹은 안 건드린다**(씬 배치의 참조가 끊기면 안 되므로).
-  3. `Tools/Story Props/Build Stage Layout/…` — 스테이지별 배치표를 현재 씬에 세운다(스테이지 1~5 + 트루 엔딩 병실). ⚠ **배치표의 진실의 원천은 `StageLayoutBuilder.cs`의 좌표 테이블**이다(설계 문서는 폐기됨) — 무대가 무엇을 뜻하는지는 `Story_Overview.md` §5, 놓이는 물건의 근거는 `Story_Narrative.md` §3-3에 있다.
-- **⚠ 무대 원 안은 반드시 평면이다**(반경 8m, 5스테이지는 3.5m). 플레이어·적 이동이 전부 `transform.position` **대입**이라 경사면을 못 탄다(§11-2) — 경사·계단·단차는 **무대 원 밖 배경으로만** 놓는다.
+  3. `Tools/Story Props/Build Stage Layout/…` — 스테이지별 배치표를 현재 씬에 세운다. ⚠ **지금 배치표(`StageLayoutBuilder.cs`의 좌표 테이블, 스테이지 1~5 + 병실)는 폐기된 옛 스토리의 것이다** — 새 스토리의 장소(`Story_Revenge.md` §5)로 다시 짜야 한다.
+- **⚠ 무대 원 안은 반드시 평면이다**(반경 8m). 플레이어·적 이동이 전부 `transform.position` **대입**이라 경사면을 못 탄다(§11-2) — 경사·계단·단차는 **무대 원 밖 배경으로만** 놓는다.
 - 무대 중심은 월드 원점이고 씬의 `Stage` 오브젝트가 거기 있다(§11-2) — 배치표도 그 전제 위에서 좌표를 적는다.
-- 상세: `docs/Story/`
+- 상세: `docs/StoryRevenge/`
 
 ### 15. 시퀀스 (SequenceSystem)
 - **대사·브리핑·컷신을 에셋으로 저작하고 씬에서 재생한다.** 셋으로 갈린다 — **정의는 `SequenceAsset`(SO), 실행과 씬 배선은 `SequenceRunner`(씬), 로직은 `SequenceStep`(코드)**. 예전에는 씬에 상태 게임오브젝트를 여러 개 늘어놓는 방식이라 대사 한 줄 고치는 데 씬을 열어야 했고 씬 diff가 오염됐다.
@@ -987,3 +1001,24 @@ Assets/
 - **노드 키 편집은 상단 바의 `노드 편집`**이다(docs/PatternNodeEdit) — 키 팝업(1~9) · 끝에 추가 · 삭제. 노드 수에 묶인 리스트(콤보 변주 · 합 · 노드 거리 커브 · 이펙트 큐 노드 번호 · 콤보 전체 칼질 면)는 `Pattern.EditorAddNode`/`EditorRemoveNode` 한 곳이 맞춘다(지운 노드를 가리키던 큐는 −1로). ⚠ 채보가 쓰는 패턴의 노드 수를 바꾸면 그 엔트리는 재생 때 건너뛰어진다(입력 시각 개수 불일치) — 확인 창이 채보·엔트리 수를 알려 주고 채보는 자동으로 안 고친다. 이름 끝 `(…)`는 편집 전 이름의 규칙(일반 = 0부터 인덱스, 콤보 = 1부터 키)으로 따라 바뀐다. 저장 안 된 패널이 있으면 막힌다.
 - **마크 편집 UI는 `ClipMarkEditor` 한 벌**이다(박 라이브러리 · 키 세트 · 동작이 공유). 무엇을 저장하는가는 부르는 쪽이 정한다.
 - 가이드: `docs/!Guides/Guide_PatternStudio.md` · 상세: `docs/PatternStudio/`
+
+---
+
+### 18. 탐색 전투 (ExploreCombat)
+- **탐색 씬의 적과 그 자리에서 싸운다 — 씬을 넘기지 않는다.** 스토리 스테이지(0~7)는 지금처럼 `Encounter` → `BattleScene`이다. 가이드: `docs/!Guides/Guide_ExploreEnemy.md` · 설계: `docs/ExploreCombat/`
+- **⚠ 전투 일습이 세 벌이다** — `BattleScene` · `CombatRig`(탐색용 복사본) · `Tutorial`. **조정값(판정 창 · 카메라 · 이펙트 · 히트스톱 · 키 세트 배선 등)을 바꾸면 각 씬에 따로 맞춰야 한다.** 스토리 스테이지도 씬 전환 없이 가기로 할 때 `BattleScene`을 리그로 합친다(Plan Step 1 결정).
+  - `CombatRig`에는 맵·라이트·`Rift`·점수·콤보(`ScoreDirector` · `ScoreHudView` · `ComboPostFxView` · `ComboPostFxVolume`)가 없다. 목숨 HUD(`PlayerHealthBarView`, 임시 `Scrollbar`)가 있다.
+  - 씬을 넘는 참조는 **탐색 씬 → 리그** 한 방향뿐이고 정적 접근자로 찾는다(`ExploreCombatDirector.Instance` · `MusicPlayer.Current`). 부트스트랩이 리그를 올린 뒤 `EncounterDirector.Bind` · `ExploreSceneDirector.Initialize`를 부른다.
+- **진행은 채보가 아니라 드릴 일반화다** — `ExploreCombatDirector`가 적 프로필(`ExploreEnemyProfile`)의 패턴을 `EnqueueCue` → `SetPattern`으로 흘린다(`PatternDrillStep`과 같은 규율). 순서는 순수 클래스 `ExploreBoutSequencer`(`Enemy/Core`, 테스트됨) 하나가 정한다:
+  - 적 선공이면 적 공격 패턴부터. 공격 패턴을 **전부 Perfect 정타**면 바로 다음 공격, 아니면 적 공격 패턴 하나(목록을 차례로) → 다음 공격. 공격을 다 쓰고 체력이 남으면 잔여(`ResidualSplit`).
+  - 체력 = 공격 노트 합 × `matchDamage`, 첫 cue의 `chainHealth`로 한 번 잡는다. 처치 가능 패턴(마지막 공격 · 잔여)만 `killOnSuccess`이고 살아남으면 체력을 들고 간다(`carryResidual` 켜짐).
+  - **⚠ 패턴은 겹치지 않는다** — 다음 패턴이 앞 패턴의 Perfect 여부로 정해지므로 완료 뒤에 고른다(그래서 패턴 사이가 최소 `leadSeconds`). 완료 디스패치 안에서 `SetPattern`을 부르지 않고 다음 프레임에 낸다.
+- **박은 탐색 BGM이 준다** — `MusicPlayer.NextBeatTime`(BPM · `beatOffset` · 재생 위치 → `Time.time`)을 **패턴마다 한 번** 읽는다(`ponytail:` 패턴 안 드리프트 무시). 곡이 없으면 고정 템포 격자로 폴백한다.
+- **누가 먼저 치는가**(`ExploreEnemy.Sense`): 시야(각·거리) 안 → 적 선공. 시야 밖 + `attackRange` 안 → 적 몸에 **개시 링**(`PatternHandler.ShowPromptRing`, 판정 대상 아님·줄지 않음) — 그 키(첫 공격 패턴의 첫 노드)를 누르면 플레이어 선공이고 **그 입력이 곧 첫 노드다**(첫 노드를 지금에 두고 `PatternHandler.InjectKey`로 판정 — 베기가 바로 나가고 다시 누르지 않는다. 나머지 노드는 0.5초 이상 뒤 박부터). 탐색 숫자키는 `InputHandler.OnExploreKeyPressed`(판정 입력 `OnKeyPressed`와 분리).
+- **교전 상대는 언제나 하나** — 교전 중 시야에 든 적은 대기열에 올라 전투 구역 가장자리에서 기다리고(`EnemyDirector` 명단에 올라 **기존 기습의 후보**가 된다), 지금 적이 죽으면 곧바로 이어 싸운다(적 선공). 대기열이 비면 마지막 액션 복귀(`ActionSettleTime`) 뒤 탐색 모드.
+- **`EnemyDirector`의 탐색 경로**(`EnemyDirector.Explore.cs`): `BeginExploreMode`(보충·배회·다음 상대 후보 끔, 프리웜) · `SetArena`(무대 중심·반경을 교전마다 옮긴다 — **교전 사이에만**) · `EngageExplore` · `AddExploreWaiting` · `ResetExploreBout`.
+  - **⚠ 씬의 적은 풀에서 나온 게 아니다** — `ReleaseEnemy`는 `PooledInstance`가 없으면 파괴하지 않고 끈다. 재생성은 `ExploreEnemy.Respawn`이 같은 몸을 다시 켠다(바꿔치기 없음).
+  - **⚠ 사망 재시작에서 `ClearAllPatterns(false)`다** — `true`면 `EnemyDirector`가 곡 종료로 읽어 `DissolveAll`로 명단의 적을 지운다.
+- **체크포인트**(`ExploreSceneDirector`): 닿으면 언제나 전부 회복. **처음 도달한 앞쪽 체크포인트만** 적을 안 되살리고, 재방문 · 되돌아감 · 사망 재시작은 씬의 적 전부 재생성. 마지막 체크포인트는 가장 앞 도달 지점을 유지. 처치한 적·도달 체크포인트는 `GameSession`에 실려 스테이지 왕복을 넘는다(`ponytail:` 앱 재시작은 넘지 않는다 — 저장 시스템이 생기면 `GameProgress`로).
+- **탐색에서는 Idle이 납도 자세로 바뀐다**(docs/ExploreLocomotion) — 탐색 중 `sheatheDelay`(3초) 서 있으면 납도 클립(`sheatheClip` = `Special/Release.anim`)을 Quickshift 스테이트로 끝까지 재생하고(블렌드 인 · 끝나면 `Katana_Idle`로 블렌드) Idle 클립을 `Katana_Idle`로 되돌린다(§6의 "Idle은 언제나 Idle_Anim"은 전투 자세에만 해당). 걷기는 **base 레이어의 `Walk` 스테이트**(`WalkSpeed`, 키 = `exploreWalkClip` = Walk_F_Anim — 납도 자세면 `exploreSheathedWalkClip` = Sp_Walk로 교체, 배속 기준 = 클립 자체 이동 속도), 대시는 `Sprint` 스테이트의 원본 `Sprint_HS`. ⚠ 걷기와 대시가 같은 스테이트의 클립 교체면 블렌드 없이 튄다 — 그래서 스테이트를 나눴다. Release 중 이동은 납도 취소. ⚠ 탐색의 base 레이어 래치는 시간 + 프레임 둘이다(시간만이면 0.1초 넘는 프레임 하나에 복귀 로직이 Release를 Idle로 덮는다). 탐색을 떠나면(`PlayerExploreMover.OnDisable` → `ExitExploreStance`) 즉시 `Idle_Anim`.
+- **탐색 교전 카메라** — 전환 직전 `CameraDirector.SnapRigYaw(탐색 vcam yaw)`로 게임플레이 vcam이 홱 돌지 않게 한다. 복귀 때 탐색 궤도 yaw는 이어받지 않는다(`ponytail:`).

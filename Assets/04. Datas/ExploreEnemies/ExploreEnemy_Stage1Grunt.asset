@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca6db9ce725476548974d54a44f39c89, type: 3}
+  m_Name: ExploreEnemy_Stage1Grunt
+  m_EditorClassIdentifier: Assembly-CSharp::ExploreEnemyProfile
+  definition: {fileID: 11400000, guid: 96490b6e9479250438249733a0a768de, type: 2}
+  attackPatterns:
+  - {fileID: 11400000, guid: e4da3a17d49b2124da7e23bdd632c32c, type: 2}
+  - {fileID: 11400000, guid: 472103f6f1d5843418438abc704fc676, type: 2}
+  - {fileID: 11400000, guid: f51eb06465bc47846afbf443f8170709, type: 2}
+  enemyAttackPatterns:
+  - {fileID: 11400000, guid: e08c2b988d67d1f489963854a042d187, type: 2}
+  - {fileID: 11400000, guid: 7ae21e8dfeadce242949667a8896cf69, type: 2}
+  nodeGapBeats: 1
+  patternGapBeats: 2
+  leadSeconds: 1

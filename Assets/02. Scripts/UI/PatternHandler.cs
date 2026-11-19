@@ -343,6 +343,47 @@ public class PatternHandler : MonoBehaviour
             var local = RingLocalPosition(node.owner, node.position);
             if (local.HasValue) node.view.SetAnchoredPosition(local.Value);
         }
+
+        if (promptRing != null)
+        {
+            var anchor = AnchorLocalOf(promptAnchor != null ? promptAnchor.position : (Vector3?)null);
+            if (anchor.HasValue) promptRing.SetAnchoredPosition(anchor.Value + KeyDirection(promptKey) * ringKeyOffset);
+        }
+    }
+
+    // ── 개시 링(docs/ExploreCombat Step 5) ──
+    // 탐색에서 플레이어 선공을 알리는 링 하나. 판정 대상이 아니다 — 줄어들지 않고(고리 크기 그대로) 그 키를 누르면 교전이 시작된다.
+    // 판정 링과 같은 프리팹·같은 투영을 쓰되 활성 링 목록(activeFocusRings)에는 넣지 않는다.
+    private FocusRingView promptRing;
+    private Transform promptAnchor;
+    private int promptKey;
+
+    /// <summary>개시 링을 띄운다(또는 옮긴다). <paramref name="anchor"/>는 적 몸 기준점, <paramref name="key"/>는 0~8.</summary>
+    public void ShowPromptRing(Transform anchor, int key)
+    {
+        promptAnchor = anchor;
+        promptKey = Mathf.Clamp(key, 0, 8);
+
+        if (promptRing == null)
+        {
+            promptRing = Pool.Instance.Get<FocusRingView>(PoolKey.FocusRing, r =>
+            {
+                r.transform.SetParent(focusRingParent, false);
+                r.Initialize(promptKey + 1, Color.white, NodeType.Start, Vector2.zero, 1f, 0f);
+            });
+        }
+
+        promptRing.SetLabel((promptKey + 1).ToString());
+    }
+
+    /// <summary>개시 링을 거둔다. 없으면 아무 일도 없다.</summary>
+    public void HidePromptRing()
+    {
+        if (promptRing == null) return;
+
+        Pool.Release(PoolKey.FocusRing, promptRing);
+        promptRing = null;
+        promptAnchor = null;
     }
 
     /// <summary>입력 시한(마지막 입력 시각 + goodWindow)이 지난 패턴을 종료한다. 남은 노드는 미입력이므로 전체 정답 보너스를 취소한다.</summary>
@@ -522,6 +563,21 @@ public class PatternHandler : MonoBehaviour
     /// <summary>
     /// 키 하나. 가드 둘(승계 직후 · 같은 키 채터링)을 지나면 <b>반드시</b> <see cref="OnKeySlash"/>를 한 번 낸다.
     /// </summary>
+    /// <summary>
+    /// 키 입력을 판정 경로에 직접 넣는다(가드 포함). 탐색 교전의 개시 입력이 그대로 첫 노드가 되게 할 때 쓴다(docs/ExploreCombat).
+    /// 그 순간 전투 입력 맵은 아직 꺼져 있었으므로 <c>InputHandler.OnKeyPressed</c>를 거치지 못한 입력이다.
+    /// </summary>
+    /// <param name="onTime"><c>true</c>면 정시 입력으로 판정한다 — 개시 입력처럼 이미 박에 맞춰 누른 입력을 프레임 경계에서 늦게 넣을 때(QA BUG-8).</param>
+    public void InjectKey(int index, bool onTime = false)
+    {
+        injectOnTime = onTime;
+        HandleKey(index, false);
+        injectOnTime = false;
+    }
+
+    // 다음 판정 한 번을 정시(delta 0)로 본다. InjectKey만 세운다.
+    private bool injectOnTime;
+
     private void HandleKey(int index, bool ignoreGuards)
     {
         if (index < 0 || index >= KeyCount) return;
@@ -571,7 +627,7 @@ public class PatternHandler : MonoBehaviour
             return;
         }
 
-        float delta = Mathf.Abs(Time.time - target.ExpectedTime);
+        float delta = injectOnTime ? 0f : Mathf.Abs(Time.time - target.ExpectedTime);
 #if UNITY_EDITOR
         bool forced = debugForcedResult.HasValue;
 #else
@@ -730,7 +786,14 @@ public class PatternHandler : MonoBehaviour
         if (focusRingParent == null) return null;
 
         int queueIndex = owner != null ? activePatterns.IndexOf(owner) : 0;
-        Vector3? anchor = RingAnchorProvider?.Invoke(Mathf.Max(queueIndex, 0));
+        return AnchorLocalOf(RingAnchorProvider?.Invoke(Mathf.Max(queueIndex, 0)));
+    }
+
+    /// <summary>월드 앵커(없으면 화면 중앙)를 포커스 링 부모의 로컬 좌표로. 카메라 뒤면 null.</summary>
+    private Vector2? AnchorLocalOf(Vector3? anchor)
+    {
+        if (focusRingParent == null) return null;
+
         var cam = worldCamera != null ? worldCamera : Camera.main;
 
         Vector2 screen;

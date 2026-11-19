@@ -249,9 +249,10 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: ed27823a6a2e08f49bfcdfd8132e5993, type: 3}
     sfxVolume: 0.5
     sfxPitch: 3
+    libraryEntryId: 
   - label: 
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
-    condition: 0
+    condition: 1
     timing: 4
     nodeIndex: 1
     timeOffset: 0
@@ -267,6 +268,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: df7b0527bedef454c888055c076048ed, type: 3}
     sfxVolume: 0.4
     sfxPitch: 2
+    libraryEntryId: 
   - label: 
     prefab: {fileID: 0}
     condition: 0
@@ -285,6 +287,26 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 28406bf68add30e4e89d6cd063fb84e6, type: 3}
     sfxVolume: 0.35
     sfxPitch: 0.8
+    libraryEntryId: 
+  - label: 
+    prefab: {fileID: 0}
+    condition: 4
+    timing: 7
+    nodeIndex: 1
+    timeOffset: 0
+    anchor: 1
+    follow: 0
+    bladeT: 0
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 0.8, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 0
+    sfx: {fileID: 8300000, guid: 8ba1ce15e8593064aa781b941381f053, type: 3}
+    sfxVolume: 1
+    sfxPitch: 2
+    libraryEntryId: 
   comboVariants:
   - clip:
       clip: {fileID: 7400000, guid: c51f38b749014a243a5192a9af33cb5e, type: 2}

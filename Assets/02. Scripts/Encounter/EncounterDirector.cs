@@ -45,6 +45,22 @@ public class EncounterDirector : MonoBehaviour
         if (inputHandler != null) inputHandler.OnInteractPressed += HandleInteract;
     }
 
+    /// <summary>
+    /// 플레이어·입력이 리그 씬(<c>CombatRig</c>)에 있을 때 부트스트랩이 런타임에 이어 준다(docs/ExploreCombat Step 2).
+    /// 인스펙터에서 이미 배선돼 있으면 그것을 유지한다.
+    /// </summary>
+    public void Bind(Transform rigPlayer, PlayerModeDirector rigModeDirector, InputHandler rigInputHandler)
+    {
+        if (player == null) player = rigPlayer;
+        if (modeDirector == null) modeDirector = rigModeDirector;
+
+        if (inputHandler == null && rigInputHandler != null)
+        {
+            inputHandler = rigInputHandler;
+            if (isActiveAndEnabled) inputHandler.OnInteractPressed += HandleInteract;
+        }
+    }
+
     void OnDisable()
     {
         if (inputHandler != null) inputHandler.OnInteractPressed -= HandleInteract;
