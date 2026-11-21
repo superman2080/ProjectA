@@ -78,7 +78,7 @@ public static class GameProgress
     /// <summary>설정이 바뀌었다. 살아 있는 화면 요소가 즉시 반영하려고 듣는다.</summary>
     public static event System.Action OnSettingsChanged;
 
-    /// <summary>포커스 링에 키 번호(1~9)를 쓰는가. 기본 켜짐.</summary>
+    /// <summary>레인의 다가오는 표시에 다음 키 번호(1~9)를 작게 쓰는가. 기본 켜짐. 가운데 숫자는 이 설정과 무관하게 늘 보인다(docs/FocusRingLane D9).</summary>
     public static bool ShowRingKeyLabel
     {
         get => PlayerPrefs.GetInt(RingKeyLabelKey, 1) != 0;

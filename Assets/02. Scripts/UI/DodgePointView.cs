@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.Serialization;
 
 /// <summary>
-/// 기습 회피의 <b>닷지 포인트</b>. 화면 <b>우하단 고정 자리</b>에서 포커스 링이 수축한다.
+/// 기습 회피의 <b>닷지 포인트</b>. 화면 <b>우하단 고정 자리</b>로 포커스 링(양옆 표시)이 다가온다.
 /// 패턴인풋의 Point와 같은 성질의 입력 지점이라 이름도 그 계열을 따른다 — "프롬프트"는 UI 안내문으로 읽힌다.
 ///
 /// <para><b>⚠ 적을 따라가지 않는다.</b> 예전에는 기습자의 월드 위치에 붙어 있었고, 그래서 두 문제를 동시에 안고 있었다 —
@@ -26,14 +26,11 @@ public class DodgePointView : MonoBehaviour, IPointerDownHandler
     [Tooltip("링이 앉을 자리이자 아이콘 본체. 비우면 이 오브젝트의 RectTransform.")]
     [SerializeField] private RectTransform root;
 
-    [Tooltip("링의 시작 크기 배율. 패턴 링(PatternHandler.focusRingStartScale)과 같은 값이어야 감각이 같다.")]
-    [SerializeField] private float ringStartScale = 2f;
-
     [FormerlySerializedAs("promptScale")]
     [Tooltip("닷지 포인트 전체(아이콘 + 링) 배율. 주변시로 읽어야 하므로 크게 띄운다.\n" +
-             "⚠ 링의 endSize는 여기서 못 만진다 — FocusRing 프리팹은 패턴 링과 '같은 풀'을 쓰므로\n" +
-             "그 값을 키우면 패턴 노드 링까지 같이 커진다. 그래서 배율을 루트에 건다.\n" +
-             "아이콘과 링이 함께 커져 '링이 아이콘 크기가 되는 순간이 입력'이라는 단서는 그대로 유지된다.")]
+             "⚠ 링 크기·표시 거리는 여기서 못 만진다 — FocusRing 프리팹은 패턴 링과 '같은 풀'을 쓰므로\n" +
+             "그 값을 바꾸면 레인 표시까지 같이 바뀐다. 그래서 배율을 루트에 건다.\n" +
+             "아이콘과 표시가 함께 커져 '표시가 아이콘에 닿는 순간이 입력'이라는 단서는 그대로 유지된다.")]
     [SerializeField] private float pointScale = 1.8f;
 
     [FormerlySerializedAs("promptMargin")]
@@ -83,7 +80,7 @@ public class DodgePointView : MonoBehaviour, IPointerDownHandler
 #endif
 
     /// <summary>
-    /// 닷지 포인트를 띄우고 링 수축을 시작한다. <b>자리는 인자가 아니다</b> — 언제나 같은 곳이다.
+    /// 닷지 포인트를 띄우고 표시가 다가오기 시작한다. <b>자리는 인자가 아니다</b> — 언제나 같은 곳이다.
     /// 링은 <b>이 오브젝트의 자식</b>이라 포인트만 움직이면 따라온다.
     /// </summary>
     public void Show(float duration)
@@ -96,9 +93,11 @@ public class DodgePointView : MonoBehaviour, IPointerDownHandler
         ring = Pool.Instance.Get<FocusRingView>(PoolKey.FocusRing, r =>
         {
             r.transform.SetParent(root, false);
-            // 부모가 곧 자리다 → 로컬 (0,0). 표시 인덱스는 안 쓰지만(라벨 비활성) 시그니처상 1을 넘긴다.
-            r.Initialize(1, ringColor, NodeType.Start, Vector2.zero, ringStartScale, duration);
+            // 부모가 곧 자리다 → 로컬 (0,0). 표시 인덱스는 안 쓰지만 시그니처상 1을 넘긴다.
+            // 패턴 링과 같은 프리팹이라 양옆 표시가 아이콘으로 다가온다(docs/FocusRingLane — 레인 전용 뷰가 생기면 다시 본다).
+            r.Initialize(1, ringColor, NodeType.Start, Vector2.zero, duration);
         });
+        ring.HideKeyNumber();
     }
 
     /// <summary>닷지 포인트를 걷는다. 성패 어느 쪽이든 같은 정리를 탄다.</summary>

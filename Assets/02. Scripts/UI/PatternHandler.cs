@@ -11,9 +11,9 @@ using UnityEngine.InputSystem;
 /// 가이드 캡슐·통과 노드·판정 영역 축소)는 걷어냈다. 키 하나 = 공격 하나이고, 링 창 안의 입력은
 /// 정타(링이 가리키는 키) / 변칙타(다른 키)로, 창 밖은 헛손질로 갈린다(<see cref="KeySlashKind"/>).</para>
 ///
-/// <para><b>포커스 링은 교전 중인 적의 몸 둘레에 키패드 배치로 뜬다.</b> 어느 적인지는 이 클래스가 모른다 —
-/// <see cref="RingAnchorProvider"/>(<c>EnemyDirector</c>가 등록)가 큐 순번마다 월드 앵커를 준다.
-/// 비면 화면 중앙(튜토리얼 드릴·디버그 경로).</para>
+/// <para><b>포커스 링은 화면 중하단 고정 레인(<see cref="laneCenter"/>)에 뜬다</b>(docs/FocusRingLane) — 가운데 숫자(<see cref="KeyLaneView"/>)가
+/// 지금 눌러야 할 키이고, 노드마다 표시 한 쌍(<see cref="FocusRingView"/>)이 양옆에서 다가와 정각에 닿는다.
+/// 적 몸에 붙는 건 탐색 개시 링(<see cref="ShowPromptRing"/>)뿐이다.</para>
 /// </summary>
 public class PatternHandler : MonoBehaviour
 {
@@ -40,11 +40,16 @@ public class PatternHandler : MonoBehaviour
     [Header("Focus Ring")]
     [SerializeField] private RectTransform focusRingParent;
     [SerializeField] private Color[] focusRingColorPalette;
-    [Tooltip("링의 시작 크기 배율. 수축 끝 크기(FocusRingView.endSize)의 몇 배에서 줄어들기 시작할지.")]
-    [SerializeField] private float focusRingStartScale = 2f;
-    [Tooltip("키패드 배치 간격(캔버스 단위). 7은 기준점에서 (-간격, +간격), 5는 기준점 그대로.")]
+    [Tooltip("레인 가운데. 루트 Canvas 직속에 둔다 — focusRingParent(1400 정사각형) 밑이면 앵커 높이가 화면 비율이 아니게 된다(QA BUG-01).\n" +
+             "다가오는 표시와 판정 이펙트가 이 자리에 난다(위치만 읽는다). 비우면 부모 가운데.")]
+    [SerializeField] private RectTransform laneCenter;
+    [Tooltip("레인 가운데 숫자(지금 눌러야 할 키 · 연타 남은 타수 · 베어짐 반응). 비우면 없음.")]
+    [SerializeField] private KeyLaneView keyLane;
+
+    [Header("Prompt Ring (탐색 개시 링 — 적 몸에 붙는다)")]
+    [Tooltip("개시 링의 키패드 방향 간격(캔버스 단위). 7은 기준점에서 (-간격, +간격), 5는 기준점 그대로.")]
     [SerializeField] private float ringKeyOffset = 180f;
-    [Tooltip("링 묶음을 화면 안에 붙잡아 둘 때의 여백(캔버스 단위) — 링 시작 반경 정도.")]
+    [Tooltip("개시 링을 화면 안에 붙잡아 둘 때의 여백(캔버스 단위).")]
     [SerializeField] private float ringScreenMargin = 120f;
     [Tooltip("적 앵커를 투영할 카메라. 비우면 Camera.main.")]
     [SerializeField] private Camera worldCamera;
@@ -201,12 +206,6 @@ public class PatternHandler : MonoBehaviour
     /// <summary>판정 대상이 있는가 — 헛손질이 콤보를 끊을지(곡 공백에서는 안 끊는다) 정하는 데 쓴다.</summary>
     public bool HasJudgeTarget => JudgeTarget != null;
 
-    /// <summary>
-    /// 링 묶음의 기준점(월드). 인자는 <b>큐 순번</b>(0 = 판정 대상). null이면 화면 중앙.
-    /// <c>EnemyDirector</c>가 등록한다 — 이 클래스는 적을 모른다(§7의 관심사 분리).
-    /// </summary>
-    public Func<int, Vector3?> RingAnchorProvider { get; set; }
-
     /// <summary>마지막으로 패턴이 완료/만료된 시각. 승계 직후의 잔여 입력을 거르는 데 쓴다.</summary>
     private float lastCompletionTime = -999f;
 
@@ -336,14 +335,9 @@ public class PatternHandler : MonoBehaviour
 
     void LateUpdate()
     {
-        // 카메라(Brain)가 이번 프레임 자리를 잡은 뒤에 투영한다 — Update에서 하면 한 프레임 미끄러진다.
-        for (int i = 0; i < activeFocusRings.Count; i++)
-        {
-            var node = activeFocusRings[i];
-            var local = RingLocalPosition(node.owner, node.position);
-            if (local.HasValue) node.view.SetAnchoredPosition(local.Value);
-        }
+        UpdateLane();
 
+        // 카메라(Brain)가 이번 프레임 자리를 잡은 뒤에 투영한다 — Update에서 하면 한 프레임 미끄러진다.
         if (promptRing != null)
         {
             var anchor = AnchorLocalOf(promptAnchor != null ? promptAnchor.position : (Vector3?)null);
@@ -352,7 +346,7 @@ public class PatternHandler : MonoBehaviour
     }
 
     // ── 개시 링(docs/ExploreCombat Step 5) ──
-    // 탐색에서 플레이어 선공을 알리는 링 하나. 판정 대상이 아니다 — 줄어들지 않고(고리 크기 그대로) 그 키를 누르면 교전이 시작된다.
+    // 탐색에서 플레이어 선공을 알리는 링 하나. 판정 대상이 아니다 — 표시 없이 고리와 숫자만(FocusRingView.ShowStatic), 그 키를 누르면 교전이 시작된다.
     // 판정 링과 같은 프리팹·같은 투영을 쓰되 활성 링 목록(activeFocusRings)에는 넣지 않는다.
     private FocusRingView promptRing;
     private Transform promptAnchor;
@@ -369,11 +363,11 @@ public class PatternHandler : MonoBehaviour
             promptRing = Pool.Instance.Get<FocusRingView>(PoolKey.FocusRing, r =>
             {
                 r.transform.SetParent(focusRingParent, false);
-                r.Initialize(promptKey + 1, Color.white, NodeType.Start, Vector2.zero, 1f, 0f);
+                r.ShowStatic(promptKey);
             });
         }
 
-        promptRing.SetLabel((promptKey + 1).ToString());
+        promptRing.ShowStatic(promptKey);
     }
 
     /// <summary>개시 링을 거둔다. 없으면 아무 일도 없다.</summary>
@@ -400,7 +394,11 @@ public class PatternHandler : MonoBehaviour
                 bool wasCorrect = expired.AllCorrect;
                 expired.MarkIncorrect();
                 if (wasCorrect) OnJudgeTargetFirstMiss?.Invoke();
+                if (keyLane != null && !expired.IsMash) keyLane.Drop(KeyText(expired));
             }
+
+            // 연타는 노드를 진행하지 않아 IsComplete가 서지 않는다 — 타수로 성패를 본다.
+            if (keyLane != null && expired.IsMash && expired.MashHits < expired.Template.MashTargetHits) keyLane.Drop(null);
 
             CompletePattern(expired);
         }
@@ -422,6 +420,7 @@ public class PatternHandler : MonoBehaviour
             bool wasCorrect = target.AllCorrect;
             target.MarkIncorrect();
             if (wasCorrect) OnJudgeTargetFirstMiss?.Invoke();
+            if (keyLane != null) keyLane.Drop(KeyText(target));
             target.Advance();
         }
     }
@@ -548,6 +547,7 @@ public class PatternHandler : MonoBehaviour
         activeFocusRings.Clear();
         scheduledSpawns.Clear();
         activePatterns.Clear();
+        if (keyLane != null) keyLane.Clear();
 
         if (notify) OnAllPatternsCleared?.Invoke();
     }
@@ -658,7 +658,7 @@ public class PatternHandler : MonoBehaviour
         }
 
         NodeType nodeType = target.GetNodeType(position);
-        Vector3 ringPosition = RingWorldPosition(target, position);
+        Vector3 ringPosition = LaneWorldPosition();
         bool isLast = position == target.NodeCount - 1;
 
         ReleaseRingOf(target, position);
@@ -671,6 +671,9 @@ public class PatternHandler : MonoBehaviour
             animates = position >= target.NextComboNode;
             if (animates) target.NextComboNode = position + 1;
         }
+
+        // 가운데 숫자 반응은 Advance 전에 — 방금 판정된 노드의 숫자를 벤다. 다음 숫자는 LateUpdate가 띄운다.
+        if (keyLane != null) keyLane.Cut(KeyText(target), index, matched);
 
         RaiseKeySlash(index, pressCount, matched ? KeySlashKind.Matched : KeySlashKind.OffKey, target.Template, position, isLast, animates);
 
@@ -695,7 +698,7 @@ public class PatternHandler : MonoBehaviour
 
         OnKeySlash?.Invoke(new KeySlashInfo(index, pressCount, kind, template, position, isLast, deadline,
                                             songBpm, NextNoteTime(position), animates));
-        OnNodeConnected?.Invoke(index, KeyWorldPosition(index));
+        OnNodeConnected?.Invoke(index, LaneWorldPosition());
     }
 
     /// <summary>
@@ -753,43 +756,62 @@ public class PatternHandler : MonoBehaviour
 
         if (scored) OnJudged?.Invoke(JudgementResult.Perfect, index);
 
-        UpdateMashRingLabel(target);
+        if (keyLane != null)
+        {
+            // 목표 타수를 채운 타격 — 남은 숫자(1)를 벤다(대각 기본 = 키 1 방향). 그다음 0을 띄운다.
+            if (scored && target.MashHits == target.Template.MashTargetHits) keyLane.Cut(null, 0, true);
+            keyLane.SetMashCount(MashRemaining(target), punch: true);
+        }
 
         OnMashHit?.Invoke(new MashHitInfo(
             target.Template, index, scored, target.MashHits, target.Template.MashTargetHits));
     }
 
-    /// <summary>게이지 링에 남은 타수를 쓴다. 링 수축이 남은 시간을, 라벨이 남은 타수를 말한다.</summary>
-    private void UpdateMashRingLabel(ActivePattern target)
+    private static int MashRemaining(ActivePattern target) =>
+        Mathf.Max(target.Template.MashTargetHits - target.MashHits, 0);
+
+    private static string KeyText(ActivePattern target) => (target.ExpectedPointIndex + 1).ToString();
+
+    // ─────────────────────────── 레인 ───────────────────────────
+
+    /// <summary>
+    /// 가운데 숫자 = 판정 대상의 현재 노드 키(연타면 남은 타수). 표시는 그 노드의 쌍만 불투명(docs/FocusRingLane D3).
+    /// 숫자는 노드가 판정·넘김될 때까지 남는다 — 표시가 정각에 회수된 뒤의 늦은 Good 창에도 보인다(D8).
+    /// </summary>
+    private void UpdateLane()
     {
-        int remaining = Mathf.Max(target.Template.MashTargetHits - target.MashHits, 0);
+        var target = JudgeTarget;
+
+        if (keyLane != null)
+        {
+            if (target == null) keyLane.Hide();
+            else if (target.IsMash) keyLane.SetMashCount(MashRemaining(target), punch: false);
+            else keyLane.Show(target.ExpectedPointIndex);
+        }
 
         for (int i = 0; i < activeFocusRings.Count; i++)
         {
-            if (activeFocusRings[i].owner != target) continue;
-            activeFocusRings[i].view.SetLabel(remaining.ToString());
-            return;
+            var node = activeFocusRings[i];
+            bool current = node.owner == target && node.position == target.CurrentPosition;
+            node.view.SetQueued(!current);
         }
     }
 
-    // ─────────────────────────── 링 위치 ───────────────────────────
+    /// <summary>키패드 배치 방향(키 0 = 좌하 … 8 = 우상, 4 = 0). §1-1의 "칼이 끝나는 방향"과 같은 축 — 베어짐 칼선(<see cref="KeyLaneView"/>)도 이것을 쓴다.</summary>
+    public static Vector2 KeyDirection(int key) => new Vector2(key % 3 - 1, key / 3 - 1);
 
-    /// <summary>키패드 배치 방향(키 0 = 좌하 … 8 = 우상, 4 = 0).</summary>
-    private static Vector2 KeyDirection(int key) => new Vector2(key % 3 - 1, key / 3 - 1);
-
-    /// <summary>
-    /// 이 패턴의 링 묶음 기준점(포커스 링 부모의 로컬 좌표). 앵커가 카메라 뒤면 null(직전 위치 유지).
-    /// 화면 밖이면 여백만큼 안쪽으로 붙잡는다.
-    /// </summary>
-    private Vector2? AnchorLocal(ActivePattern owner)
+    /// <summary>레인 가운데(포커스 링 부모의 로컬). 비면 부모 가운데.</summary>
+    private Vector2 LaneLocal()
     {
-        if (focusRingParent == null) return null;
-
-        int queueIndex = owner != null ? activePatterns.IndexOf(owner) : 0;
-        return AnchorLocalOf(RingAnchorProvider?.Invoke(Mathf.Max(queueIndex, 0)));
+        if (laneCenter == null || focusRingParent == null) return Vector2.zero;
+        return focusRingParent.InverseTransformPoint(laneCenter.position);
     }
 
-    /// <summary>월드 앵커(없으면 화면 중앙)를 포커스 링 부모의 로컬 좌표로. 카메라 뒤면 null.</summary>
+    /// <summary>판정·키 입력 이펙트 자리(부모 기준 월드 = 오버레이 캔버스 좌표) — 레인 가운데 하나.</summary>
+    private Vector3 LaneWorldPosition() =>
+        focusRingParent != null ? focusRingParent.TransformPoint(LaneLocal()) : transform.position;
+
+    /// <summary>개시 링 기준점: 적 몸 월드 앵커(없으면 화면 중앙)를 포커스 링 부모의 로컬 좌표로. 카메라 뒤면 null.</summary>
     private Vector2? AnchorLocalOf(Vector3? anchor)
     {
         if (focusRingParent == null) return null;
@@ -818,39 +840,6 @@ public class PatternHandler : MonoBehaviour
         return local;
     }
 
-    /// <summary>노드 하나의 링 자리(로컬). 연타는 기준점 그대로(5번 자리).</summary>
-    private Vector2? RingLocalPosition(ActivePattern owner, int position)
-    {
-        var anchor = AnchorLocal(owner);
-        if (!anchor.HasValue) return null;
-        if (owner.IsMash) return anchor.Value;
-
-        return anchor.Value + KeyDirection(owner.GetPointIndex(position)) * ringKeyOffset;
-    }
-
-    private Vector3 LocalToWorld(Vector2 local) =>
-        focusRingParent != null ? focusRingParent.TransformPoint(local) : (Vector3)local;
-
-    /// <summary>노드 링 자리의 위치(이펙트용, 부모 기준 월드 = 오버레이 캔버스 좌표). 링이 살아 있으면 그 실제 자리.</summary>
-    private Vector3 RingWorldPosition(ActivePattern owner, int position)
-    {
-        for (int i = 0; i < activeFocusRings.Count; i++)
-        {
-            var node = activeFocusRings[i];
-            if (node.owner == owner && node.position == position) return node.view.transform.position;
-        }
-
-        var local = RingLocalPosition(owner, position);
-        return local.HasValue ? LocalToWorld(local.Value) : transform.position;
-    }
-
-    /// <summary>키 입력 이펙트 자리 — 판정 대상 기준점 + 그 키의 방향.</summary>
-    private Vector3 KeyWorldPosition(int key)
-    {
-        var anchor = AnchorLocal(JudgeTarget);
-        if (!anchor.HasValue) return transform.position;
-        return LocalToWorld(anchor.Value + KeyDirection(key) * ringKeyOffset);
-    }
 
     // ─────────────────────────── 합 신호 ───────────────────────────
 
@@ -1018,18 +1007,18 @@ public class PatternHandler : MonoBehaviour
             : Color.white;
         spawnCounter++;
 
-        Vector2 targetLocalPos = RingLocalPosition(owner, position) ?? Vector2.zero;
+        Vector2 targetLocalPos = LaneLocal();
         NodeType nodeType = owner.GetNodeType(position);
 
         var ring = Pool.Instance.Get<FocusRingView>(PoolKey.FocusRing, r =>
         {
             r.transform.SetParent(focusRingParent, false);
-            r.Initialize(pointIndex + 1, color, nodeType, targetLocalPos, focusRingStartScale, duration);
+            r.Initialize(pointIndex + 1, color, nodeType, targetLocalPos, duration);
         });
         ring.OnArrived += HandleFocusRingArrived;
 
-        // 연타 게이지는 남은 타수를 단다(키 번호 설정과 무관). 스폰 시점에는 아직 한 대도 안 쳤으므로 목표 그대로다.
-        if (owner.IsMash) ring.SetLabel(owner.Template.MashTargetHits.ToString());
+        // 연타 표시는 키 숫자를 달지 않는다 — 남은 타수는 가운데 숫자(keyLane)가 든다.
+        if (owner.IsMash) ring.HideKeyNumber();
 
         activeFocusRings.Add(new ActiveNode { owner = owner, position = position, view = ring });
 

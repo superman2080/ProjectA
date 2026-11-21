@@ -1,0 +1,75 @@
+# ChartGen — 채보·진행 상세
+
+> 루트 `CLAUDE.md`에서 옮겨 온 섹션이다(§ 번호 유지). 이 폴더 파일을 다룰 때 자동으로 읽힌다. 다른 §는 루트의 '섹션 위치' 표를 본다.
+
+### 5. 채보 시스템 (ChartGen)
+- **`SongChart`**(ScriptableObject): `song`(AudioClip), `level`, `bpm`, `beatOffset`, `entries[]`. 각 `SongChartEntry`는 `template`(Pattern), `onsetTimes`(판정 절대시각), `exposureDurations`(노출시간), `spawnTimes`(스폰 절대시각 스냅샷), `enemyCue`(전투 지시).
+- **도입부 + 반복부 곡**(docs/IntroLoopSong): `SongChart.intro`가 있으면 앞에 **한 번만** 나오고 `song`이 **반복부**다(비우면 반복부만). `ChartPlayer`가 두 소스를 `PlayScheduled`로 **샘플 단위에 잇는다**(도입부 소스는 런타임 생성). 채보 시각은 도입부 시작이 0. ⚠ **둘 다 마디 정수배 · PCM · Preload**여야 한다(어긋나면 반복부 첫 박부터 밀린다). ⚠ **일시정지는 `ChartPlayer.PauseSong`/`ResumeSong`** — `timeScale = 0`이 DSP 시계를 안 멈춰서, 도입부 중이면 반복부 예약을 취소했다가 남은 샘플로 다시 건다. 굽기 툴은 **Loop 모드만** 도입부를 지원한다(`Intro Clip` 필드 · `반복 바퀴` 수 · 도입부 끝/바퀴 끝 경계선 · 경계를 넘는 미리듣기).
+- **`EnemyCue`에는 `killOnSuccess`와 `projectile`만 있다.** `Attacker`와 `impactOffset`은 **패턴이 소유한다**(모션의 성질 — 채보에 두면 엔트리마다 어긋난다). `Pattern Chart Tool`은 패턴 소유 값을 **회색 읽기 전용**으로만 보여준다.
+- **`SongChart.patternPool`**: 이 곡이 쓸 패턴 목록. **비우면 템플릿 폴더 전체**. 굽기 툴만 읽고 런타임은 안 읽는다.
+- **`ChartPlayer`**: `GameSession.SelectedChart`(없으면 `debugChart`)를 순차적으로 `PatternHandler.SetPattern`에 흘려보낸다. **투입 판단은 `audioSource.time`이 아니라 `ChartTime`이다**(§16). 재생 가이드: `docs/!Guides/Guide_ChartPlayback.md`
+- **`SongChart.beatsPerBar`(기본 4)는 런타임도 읽는다** — 마디 올림(§16)과 굽기 툴의 루프 규격 검사가 요구한다. ⚠ **`BeatGrid`는 마디를 모른다**(`subdivisionsPerBeat`만 안다) — 마디 계산은 툴과 런타임이 하고 그 struct는 Unity 비의존 순수 코어로 남는다.
+- **`SongChart.authoredWith`(`ChartAuthoring`)는 저작 메타데이터다** — 굽기 툴이 어느 화면으로 열지를 정하고 **런타임은 읽지 않는다**. ⚠ **`StageMode`와 직교한다**(저쪽은 재생 방식, 이쪽은 저작 방식). 기본값 `Linear`.
+- **`countdownDuration`(`[Min(3f)]`, 기본 3초)은 곡 시작 전 대기 구간**이다 — ① **프리웜**(`EnemyDirector.PrepareStage`; 곡 도중 `Instantiate`는 히치 = 판정 손실) ② **카메라 인트로 창**(§7-2). 시작 순간 `OnCountdownStarted(duration)`을 발행한다(프리웜 **뒤**라 구독자는 적이 배치된 무대를 본다).
+- **굽기 툴은 모드가 둘이다**(`Pattern Studio › 6 채보 배치` 상단 토글 — **한 창에 담는다**: 나누면 저장 검증이 복제된다). **중간 표현(`ChartEntryDraft`)과 저장 경로(`Save`)를 공유하고 채우는 방법만 다르다** — `SongChart.entries` 스키마가 같고 **런타임은 모드를 모른다**.
+  - **`Linear`**: 온셋 분석 → 그룹핑 → 라운드로빈 배정. 삭제하면 기존 채보를 다시 못 굽는다.
+  - **`Loop`**(`PatternChartWindow.Loop.cs`): **분석기가 아니라 스텝 시퀀서다.** 마디 격자(가로=스텝, **세로=마디 한 줄**) 위에 클릭으로 놓고 드래그로 옮긴다. ⚠ 분석이 성립하지 않는다 — 시계 밀기(§16)가 온셋과 음악 트랜지언트의 대응을 지우고, 격자 위에 놓으면 밀려도 격자 위에 앉는다.
+    - **⚠ 드래프트가 `onsetSteps`(스텝 인덱스)를 진실의 원천으로 든다**(초가 원천이면 BPM을 고치는 순간 격자 밖으로 밀린다). `onsetSteps == null`이 곧 "Linear 드래프트"다.
+    - **엔트리 = (시작 스텝, 노드 간격, 템플릿)이고 온셋은 `start + i × gap`으로 자동 생성된다** — "노드 수 = 온셋 수"가 구조적으로 보장된다(노드 수 불일치 검사는 Linear용으로 남는다). 불규칙 리듬은 행 편집에서 **스텝 단위로** 개별 이동한다.
+    - **⚠ `level → subdivision` 매핑을 쓰지 않는다** — 저작자가 해상도(`stepsPerBeat`)를 직접 고르고 `level`은 표시용 난이도다.
+    - **⚠ 캔버스가 `clip.length`에서 끝나지 않는다** — 마디 수를 저작자가 늘릴 수 있고, 곡 1바퀴 경계에 세로선만 긋는다.
+    - **미리듣기**: 선택 마디부터 곡 재생 + 캔버스 재생 커서. ⚠ 에디터 오디오는 공개 API가 없어 **리플렉션이 막히면 조용히 비활성되고 커서만 남는다**. ⚠ **온셋마다 클릭은 못 낸다** — 미리듣기 채널이 하나뿐이다.
+- **Linear 굽기의 노트 수는 레벨이 직접 정한다** — 레벨 → 초당 노트 수(NPS, `ChartDensity`, Lv1~30 선형) → 목표 개수(첫~마지막 온셋 구간 기준). 칸당 가장 센 온셋(`BeatGrid.SnapStrongest`)을 후보로 두고 **세기 × 박 위치 가중**으로 솎는다(`OnsetThinner`).
+  - **⚠ 해상도(`LevelToSubdivision`)는 후보 범위만 정한다.**
+  - **⚠ 솎기는 구간(`솎기 구간`, 기본 2마디)마다 같은 비율이다** — 세기가 절대 RMS 증가량이라 전역 상위 N이면 조용한 구간이 사라진다. 후보가 목표보다 적으면 경고만 한다(감지 임계를 몰래 낮추지 않는다). 밀도 노브는 툴 필드라 `SongChart`에 저장되지 않는다.
+  - **⚠ 그룹 기준은 격자 칸이 아니라 박이다**(`최대 그룹 갭(박)`, 기본 1, `OnsetGrouper.GroupByBeats`) — 칸 단위면 해상도 경계마다 단독 온셋이 쏟아진다.
+  - **⚠ 순서는 `후보를 악구로 묶기 → 솎기 → 소속 악구로 모으기 → 1개 남은 악구 보정`이다**(`OnsetPhraser`). 악구 = 솎기 **전** 후보를 그 갭으로 묶은 것(음악의 쉼표만 경계). 1개 남은 악구는 목표 미달이면 같은 악구의 다음 후보로 채우고 아니면 비운다. 낮은 레벨일수록 패턴 안 노드 간격이 넓다.
+  - '아래와 합치기' 경고는 드래프트의 악구 번호(툴 전용, 저장 안 함)가 다를 때만 뜨고, 번호가 없으면 같은 `GapSteps` 시간 임계로 폴백한다. 상세: `docs/ChartDensity/`
+- **연타가 아닌 패턴은 노드 2개 이상이다**(`Pattern.MinNodeCount`) — **분할기(`OnsetChunkSplitter`의 `minSize`)·템플릿 라이브러리·수동 쪼개기/배정·Loop 팔레트·저장 검증이 전부 같은 상수를 본다**(2를 따로 적지 않는다). Linear 굽기는 1개짜리 자투리를 미리 피하고 **쉼표로 고립된 단독 온셋은 버린다**. 연타의 `patternDatas` 1칸은 게이지 자리라 예외다. 상세: `docs/NoSingleNotePattern/`
+- **저장이 여섯 가지를 검사한다**(`ValidateForSave` — **두 모드 공유**):
+  - **두 모드 모두 중단** ① 빈 채보 ①-0 **1노트 엔트리**(연타 제외) ①-b **마지막 엔트리에 `killOnSuccess`가 꺼짐**(마무리 실루엣 프레임에 적이 살아 있다, §11-6) ② **마지막 엔트리가 통과 패턴**(실패해도 소비되어 마무리 실루엣 없이 끝난다 — `Attacker`는 패턴 소유라 자동 보정이 아니라 차단 + 안내)
+  - **Loop에서만 중단 · Linear에서는 경고**(`CheckSpacing`) ③ **인접 엔트리 입력 간격 < 필요치** ④ **큐에 패턴이 셋 오르는 노출**
+  - **경고** ⑤ 곡 길이가 마디 정수배가 아니다(코드로 못 고친다 — 바퀴마다 격자에서 밀린다. ⚠ `AudioClip`의 Compression Format 패딩이 원인일 수 있다) ⑥ 음수 스폰 시각
+  - **⚠ ③④를 어기면 취소가 하나만 회수하고 나머지를 흘려 적 배정이 영구히 밀린다**(§16). **⚠ Linear에서는 막지 않는다** — 기존 채보에 0.25초 간격이 흔해 막으면 열어 고치지도 못한다. 경고는 찍는다.
+  - **⚠ 필요 간격은 상수 0.4초가 아니라 런타임 노브에서 유도한다** — `max(handoverIgnore + 여유, exposure − goodWindow)`. ⚠ 그 값들은 씬 직렬화 값이고 툴은 씬을 모른다 → **같은 기본값을 복제해 두고 검사 메시지에 가정한 숫자를 찍는다**(`GoodWindowApprox`와 같은 방식).
+- **엔트리 행에 역할 뱃지가 붙는다** — **`공격`** / **`방어(실패 시 피격)`**. 공격 엔트리의 노트가 적 체력이 된다(§11-12). 사슬 행에 **`사슬 N/M · 체력 H`**(단독이면 `체력 H`), 합 엔트리에 **`합 N`**과 경고 둘(이 곡 BPM에서 박이 배속 1로 떨어지는 원소 · 적 공격 와인드업에 먹혀 안 나오는 적 합). 상단 요약 한 줄(패턴 수 · 공격/방어 · 마지막 판정 · 꼬리 · 최소 간격 · 마디 수).
+- `chainKillRatio`는 삭제됐다(체력이 대체한다).
+- **굽기 툴(상세)**: `PatternChartWindow` — 음원을 온셋 분석(`ChartGen.Core`)해 채보를 굽거나 기존 SongChart를 편집/저장. 가이드: `docs/!Guides/Guide_PatternChartTool.md`. `Core`/`Tests`는 각각 asmdef 보유.
+  - **`spawnTimes`는 저장 직전에 전부 재계산한다**(굽는 시점 스냅샷이라 낡을 수 있다). 재계산 후에도 null이면 **몇 번 그룹인지 찍고 저장을 중단**한다.
+  - 일괄 도구: `killOnSuccess` 전부 켜기/끄기 / 매 N번째만. `killOnSuccess` 기본값은 **켜짐**.
+
+### 16. 진행과 재시도 — 스테이지는 곡 길이가 아니라 패턴으로 끝난다 (StageClearCondition)
+- **`StageMode`가 셋을 같이 정한다** — 종료 조건 · 재시도 활성 · **`audioSource.loop`**(따로 두면 "`Linear`인데 루프해서 안 끝나는" 조합이 생긴다).
+  - **`Loop`**(기본): 곡이 무한 루프하고 **모든 엔트리가 소비되면** 끝난다.
+  - **`Linear`**: 곡이 1회 재생되고 **곡이 끝나면** 끝난다(커스텀 모드용).
+  - 진실의 원천은 씬의 `ChartPlayer`이고 `GameSession.StageModeOverride`가 덮는다. **⚠ `SongChart`에 두지 않는다**(같은 곡을 두 모드로 플레이한다). **⚠ §9의 `GameMode`와 합치지 않는다.**
+- **⚠ 재시도(사슬 되감기)는 잔여 삽입(§11-12)으로 대체됐다** — 모든 엔트리는 한 번 나오면 소비된다. 시계 밀기·격자 올림·큐 회수(취소)·`IsRetry` 표식은 같은 배관을 그대로 쓴다. `pending`의 정렬 키는 (스폰 시각, 인덱스)다(끼운 엔트리는 의미 있는 인덱스가 없다).
+- **⚠ 미는 것은 채보 시계뿐이고 오디오는 손대지 않는다** — `ChartPlayer.chartOffset`을 밀어 `ChartTime`을 옮긴다(뒤따르는 엔트리 간격 보존).
+- **⚠ `audioSource.time`은 채보 시계로 못 쓴다**(루프마다 0으로 되감긴다). `ChartPlayer`가 되감김을 세어(`time < prevTime`) `songTime = loops × clipLength + time`으로 **단조 증가**시키고, `ChartTime = songTime − chartOffset`이 투입 판단의 유일한 기준이다. 도입부가 있으면(§5) 반복부 시작 전까지는 도입부 재생 위치, 이후는 `도입부 길이 + loops × 반복부 길이 + time` — ⚠ 되감김 감지는 반복부에만 건다(도입부 → 반복부 전환을 루프로 세면 한 바퀴가 더해진다).
+  - 오디오가 멈추면 `Time.deltaTime`으로 이어 간다. **⚠ `unscaledDeltaTime`이 아니다** — 스폰은 판정(`Time.time`)과 짝이고, 일시정지에서 채보 시계도 같이 언다.
+- **⚠ 드리프트는 박의 정수배로만 쌓인다** — 대기를 **박 수**(`retryGapBeats`, 기본 4박)로 저작하고 미는 양을 박(또는 마디, `rewindToBar`)으로 **올림**한다(온셋이 `BeatGrid` 위에 남는다). 이 대기는 적 반응 클립이 들어갈 창이기도 하다 — 빠른 곡에서 짧아진다(노출보다 짧으면 노출로 늘린다).
+  - **⚠ `bpm <= 0`이면 격자 보존을 포기하고 박 수를 초로 읽는다**(경고 1회).
+- **취소는 "완료의 한 종류"다**(`PatternCompletionInfo.Cancelled`) — 이미 큐에 오른 패턴(**언제나 최대 1개**)을 회수하며 새 이벤트 없이 `OnPatternComplete`로 나간다.
+  - **⚠ 구독자는 연출을 건너뛴다**(안 그러면 오지 않은 칼에 적이 패링한다). 발행 쪽도 `AllCorrect = false`로 못박는다 — **손 안 댄 패턴은 그 값이 `true`**라 처치로 읽힌다.
+  - **⚠ 취소 대상은 남아 있는 전부다**(선두 포함) — 결정한 패턴은 이미 큐를 떠났고 뒤 패턴이 승계됐다(§3).
+  - **⚠ 회수 순서는 FIFO다**(구독자가 자기 큐를 앞에서 꺼낸다).
+  - **⚠ `OnPatternComplete` 디스패치 안에서 부르면 안 된다**(구독 순서 미보장) — `ChartPlayer`는 핸들러에서 플래그만 세우고 **자기 `Update` 첫머리**에서 부른다.
+  - **⚠ `CharacterActionPlayer`도 예약을 끊는다**(`OnJudgeTargetBegan`이 이미 베기를 예약했다 — 안 끊으면 허공 스윙). ⚠ **이미 시작한 재생은 안 끊는다**(끊으면 `swingActive`가 내려가 히트스톱 가드·트레일이 꺼진다).
+  - **⚠ `EnemyView.AbortPendingAction`은 `Resolve`와 다르다**(`Resolve`는 실패에서 반드시 패링/회피로 크로스페이드한다). 다만 **`Phase.Windup`은 빠져나와야 한다** — 예약만 지우면 적이 영구히 갇힌다.
+- **⚠ `IsRetry`는 엔트리별로 매긴다** — 뜻은 *"그 엔트리가 `OnPatternComplete`를 실제로 겪었는가"*이고 **취소는 겪은 것으로 치지 않는다**.
+- **종료는 상태기 하나다** — `cleared`(남은 엔트리 0 · 진행 중 0 · `PatternHandler.HasActivePatterns` false) → `outroHold`(1.5초, `goodWindow` + `ImpactOffset` + 절단 + 히트스톱 + 여운) → **마무리 실루엣이 안 바쁠 때**(§14의 `IsBusy`) → 오디오 페이드(`outroFade`) → `DissolveAll` → `OnSongEnded`.
+  - 종점은 `OnSongEnded` 하나다.
+  - **⚠ 루프곡에서는 이 경로가 유일한 `audioSource.Stop()` 지점이다**(`loop = true`면 스스로 안 끝난다).
+  - **⚠ `ChartPlayer.Stop()`을 재사용하지 않는다** — `ClearAllPatterns` → `OnAllPatternsCleared`가 **실루엣을 죽인다**. 여기서는 오디오만 멈춘다.
+  - **⚠ 페이드는 `audioSource.volume`에 직접 대입하지 않는다** — `MusicPlayerBase.ApplyMusicVolume`이 볼륨의 주인이라 `VolumeFactor`(곱하는 계수)로 민다.
+  - **⚠ 실루엣은 `outroHold`에 합치지 않는다**(합치면 실루엣 없는 실패 경로가 길어진다).
+- **⚠ 등급 기록을 한 프레임 미룬다**(`BattleSceneBootstrap.ReportAndReturn`) — `session.LastResult`를 채우는 `ScoreDirector`와 같은 이벤트를 구독해 호출 순서가 씬 오브젝트 순서라, 먼저 불리면 **직전 곡의 등급**이 박힌다. `resolved` 가드는 코루틴 밖에서 **즉시** 세운다.
+- **일시정지·포기는 `PauseDirector`가 든다**(`UI/`, 배선이 비면 조용히 비활성). 나가는 수단이 필수다.
+  - **⚠ `Time.timeScale = 0`과 `audioSource.Pause()`를 같이 건다** — 오디오도 같이 멈춰야 §7-3의 누적 문제가 안 생긴다. **둘 중 하나만 걸면 안 된다.**
+  - **⚠ 실루엣 중에는 일시정지를 막는다**(`IsBusy` 재사용) — §14의 `timeScale = 0.1`을 해제가 1로 덮는다.
+  - **⚠ `OnDisable`에서 되돌린다**(정지 중 꺼지면 0배속으로 굳는다).
+  - **포기는 `BattleSceneBootstrap.Abandon()`이고 `HandleDepleted`와 같은 처리다** — 곡을 끊고 **아무것도 기록하지 않는다**(§9: 등급이 새면 `Fresh`가 `Retry`로 바뀐다).
+- **⚠ 튜토리얼과 겹치지 않는다** — 종료 판정은 `Play()`를 거친 경우에만 돌고(`pendingEntries == null`이면 `Update` 첫 줄에서 return), 드릴(`PatternDrillStep`)은 자체 재시도를 쓴다.
+- **⚠ 굽기 툴과 런타임이 짝이다** — "취소는 언제나 최대 1개"는 엔트리 간격·노출에 기대고, §5의 저장 차단이 그것을 강제한다.
+- **⚠ 오토플레이(§8)는 실패 경로를 못 만든다** — 이 시스템 검증에 쓸 수 없다.
+- 상세: `docs/StageClearCondition/` · 격자 저작: `docs/LoopChartTool/`

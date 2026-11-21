@@ -178,8 +178,6 @@ namespace EnemySpace
         [Min(0)][SerializeField] private int offKeyDamage = 1;
         [Tooltip("키 베기 클립 세트 — CharacterActionPlayer와 같은 에셋. 마지막으로 적중한 키의 절단 평면을 여기서 읽는다.")]
         [SerializeField] private KeySlashSet keySlashSet;
-        [Tooltip("링 묶음 기준점 = 적 골반(휴머노이드). 골반을 못 찾으면 루트에서 이 높이(m).")]
-        [SerializeField] private float ringAnchorFallbackHeight = 1.0f;
 
         [Tooltip("절단 세트 매칭에서 절단면 '높이' 차이에 매기는 가중치(도/m). 점수 = 각도차(도) + 이 값 × 거리차(m).\n" +
                  "기본 60이면 1cm ≈ 0.6도 — 목이냐 허리냐가 각도만큼 중요하다고 보는 값이다.\n" +
@@ -444,12 +442,6 @@ namespace EnemySpace
 
             /// <summary>노드 끝 시각들(임팩트 기준, 마지막 = 0) — 노드 입력 시각끼리의 차이. 노드별 거리 커브가 읽는다.</summary>
             public float[] nodeEndRel;
-
-            /// <summary>
-            /// 포커스 링 묶음이 둘러쌀 적(docs/KeySlashCombat D12). 큐 시점에 예측하고 배정 시점에 실제 상대로 바꾼다 —
-            /// 링은 판정 대상이 되기 0.5초 전에 뜨는데 상대는 앞 패턴이 끝나야 정해지기 때문이다.
-            /// </summary>
-            public EnemyView ringTarget;
 
             /// <summary>
             /// 마지막으로 적중한 키 베기가 쓴 변주(<c>KeySlashSet.Resolve(KeySlashInfo)</c>로 그 입력에서 고른 것). 절단 각도 = 그 변주의 평면,
@@ -983,7 +975,6 @@ namespace EnemySpace
             handler.OnAllPatternsCleared += HandleAllCleared;
             handler.OnKeySlash += HandleKeySlash;
             handler.OnComboNodeCue += HandleKeySlash;   // 예정 시작 — 변주의 적 클립만(docs/ComboAlwaysPlay D6)
-            handler.RingAnchorProvider = RingAnchorAt;
         }
 
         void OnDisable()
@@ -998,7 +989,6 @@ namespace EnemySpace
             handler.OnAllPatternsCleared -= HandleAllCleared;
             handler.OnKeySlash -= HandleKeySlash;
             handler.OnComboNodeCue -= HandleKeySlash;
-            handler.RingAnchorProvider = null;
         }
 
         // ── 프리웜 / 로스터 ──────────────────────────────────────────────────────
@@ -1568,75 +1558,6 @@ namespace EnemySpace
             engagedOpponents.Clear();
         }
 
-        // ── 포커스 링 기준점(docs/KeySlashCombat Step 2-3) ──
-
-        /// <summary>
-        /// 큐에 오르는 순간의 링 기준 적 <b>예측</b>(D12). 앞 엔트리가 처치 엔트리면 다음 상대 후보, 아니면 같은 상대가 이어진다.
-        /// 틀리면 배정(<see cref="BindReservation"/>)이 실제 상대로 바꾼다.
-        /// </summary>
-        private EnemyView PredictRingTarget()
-        {
-            Reservation previous = null;
-            for (int i = reservations.Count - 1; i >= 0; i--)
-            {
-                if (reservations[i].resolved) continue;
-                previous = reservations[i];
-                break;
-            }
-
-            if (previous == null) return currentOpponent != null ? currentOpponent : standbyOpponent;
-
-            bool previousKills = previous.cue != null && previous.cue.killOnSuccess;
-            if (previousKills && standbyOpponent != null) return standbyOpponent;
-
-            return previous.ringTarget != null ? previous.ringTarget : currentOpponent;
-        }
-
-        /// <summary>교전 중인 적 중 플레이어에게 가장 가까운 하나(D13). 없으면 대표.</summary>
-        private EnemyView NearestEngaged()
-        {
-            EnemyView best = currentOpponent;
-            float bestSqr = best != null ? (best.transform.position - PlayerPosition).sqrMagnitude : float.MaxValue;
-
-            foreach (var view in engagedOpponents)
-            {
-                if (view == null) continue;
-                float sqr = (view.transform.position - PlayerPosition).sqrMagnitude;
-                if (sqr >= bestSqr) continue;
-
-                bestSqr = sqr;
-                best = view;
-            }
-
-            return best;
-        }
-
-        /// <summary>
-        /// <c>PatternHandler.RingAnchorProvider</c> — 큐 순번(0 = 판정 대상)의 링 묶음 기준점(월드).
-        /// 미확정 예약의 순서가 곧 핸들러 큐의 순서다(둘 다 FIFO, 취소도 FIFO). 기준 적이 없으면 null(화면 중앙).
-        /// </summary>
-        private Vector3? RingAnchorAt(int queueIndex)
-        {
-            int index = 0;
-            EnemyView target = null;
-
-            foreach (var r in reservations)
-            {
-                if (r.resolved) continue;
-                if (index++ != queueIndex) continue;
-
-                target = r.ringTarget;
-                break;
-            }
-
-            if (target == null) target = currentOpponent;
-            if (target == null) return null;
-
-            Transform anchor = target.BodyAnchor;
-            return anchor == target.transform
-                ? anchor.position + Vector3.up * ringAnchorFallbackHeight
-                : anchor.position;
-        }
 
         // ── 정예 적(docs/KeySlashCombat Step 4-1) ──
 
@@ -1978,7 +1899,6 @@ namespace EnemySpace
                     ? info.Template.EnemyAttack
                     : null
             };
-            reservation.ringTarget = PredictRingTarget();
             reservations.Add(reservation);
 
             // 선두 예약(앞에 미확정 예약이 없다)은 지금이 곧 판정 대상이 되는 순간이다 — 즉시 배정한다.
@@ -2095,9 +2015,6 @@ namespace EnemySpace
             OnDuelScheduled?.Invoke(plan);
 
             AssignEngageFormation(r, plan);
-
-            // 링 묶음의 기준 적을 실제 상대로 바꾼다 — 다수면 플레이어에게 가장 가까운 하나(D13), 이 패턴 동안 고정.
-            r.ringTarget = NearestEngaged();
 
             // 교전이 다 찬 뒤에 고른다 — 먼저 고르면 다수 교전의 나머지 인원으로 뽑혀 나간다.
             AssignStandby(r, plan, arriveTime - plan.PlayerDepartTime);
