@@ -23,6 +23,8 @@ public class KeyLaneView : MonoBehaviour
     [SerializeField] private TMP_Text keyLabel;
     [Tooltip("숫자 테두리. 판정 대상이 없으면(숫자가 없으면) 숫자와 함께 숨는다 — 탐색 중 빈 고리가 남지 않게.")]
     [SerializeField] private UnityEngine.UI.Graphic frame;
+    [Tooltip("레인 뒷판(어두운 띠·원판). 테두리와 함께 숨고 뜬다. shakeRoot 밖에 둔다 — 뒷판은 흔들지 않는다.")]
+    [SerializeField] private UnityEngine.UI.Graphic[] backplates;
 
     [Header("Cut")]
     [Tooltip("베어짐 조각 템플릿(비활성 자식). 구조는 클래스 주석.")]
@@ -106,6 +108,9 @@ public class KeyLaneView : MonoBehaviour
     {
         if (keyLabel != null) keyLabel.gameObject.SetActive(visible);
         if (frame != null) frame.enabled = visible;
+        if (backplates == null) return;
+        foreach (var plate in backplates)
+            if (plate != null) plate.enabled = visible;
     }
 
     /// <summary>
