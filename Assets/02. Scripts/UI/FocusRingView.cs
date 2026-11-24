@@ -24,7 +24,7 @@ public class FocusRingView : MonoBehaviour, IPoolable
     [SerializeField] private RectTransform leftMarker;
     [Tooltip("오른쪽 표시. 프리팹에 놓인 자리가 도착 자리다.")]
     [SerializeField] private RectTransform rightMarker;
-    [Tooltip("표시에 붙은 작은 키 숫자(다음 숫자 미리보기). 설정 GameProgress.ShowRingKeyLabel이 켜고 끈다.")]
+    [Tooltip("표시에 붙은 작은 키 숫자 — 레인에서는 쓰지 않는다(늘 숨긴다).")]
     [SerializeField] private TMP_Text[] markerLabels;
 
     [Tooltip("표시가 출발할 때 도착 자리에서 바깥으로 떨어진 거리(캔버스 단위).")]
@@ -76,17 +76,21 @@ public class FocusRingView : MonoBehaviour, IPoolable
     }
 
     /// <summary>풀에서 대여 직후(비활성 상태에서도) 호출 — 시각 요소만 채우고 이동은 시작하지 않는다.</summary>
-    public void Initialize(int displayIndex, Color color, NodeType type, Vector2 targetLocalPos, float duration)
+    /// <param name="color">표시 색. null이면 프리팹 색 그대로(레인).</param>
+    public void Initialize(int displayIndex, Color? color, NodeType type, Vector2 targetLocalPos, float duration)
     {
         PointIndex = displayIndex - 1;
         Type = type;
         isStatic = false;
         CacheEnds();
 
-        SetMarkerColor(leftMarker, color);
-        SetMarkerColor(rightMarker, color);
+        if (color.HasValue)
+        {
+            SetMarkerColor(leftMarker, color.Value);
+            SetMarkerColor(rightMarker, color.Value);
+        }
         SetStaticVisuals(false);
-        ShowKeyNumber(GameProgress.ShowRingKeyLabel);
+        SetLabel(null);
 
         pendingTarget = targetLocalPos;
         pendingDuration = duration;
@@ -119,7 +123,7 @@ public class FocusRingView : MonoBehaviour, IPoolable
     public void SetQueued(bool queued) => Group.alpha = queued ? queuedMarkerAlpha : 1f;
 
     /// <summary>
-    /// 숫자 글자 — 개시 링은 가운데 숫자, 다가오는 표시는 표시에 붙은 작은 숫자.
+    /// 숫자 글자 — 개시 링은 가운데 숫자. 다가오는 표시의 작은 숫자는 늘 <c>null</c>(숨김)이다.
     /// <para><c>null</c>을 주면 감춘다 — 풀에서 재사용되므로 반납 시 반드시 끈다.</para>
     /// </summary>
     public void SetLabel(string text)
@@ -150,31 +154,6 @@ public class FocusRingView : MonoBehaviour, IPoolable
         if (rectTransform != null) rectTransform.anchoredPosition = position;
     }
 
-    // 설정이 바뀌면 살아 있는 표시에도 즉시 반영한다. 개시 링·연타(숫자를 끈 표시)는 건드리지 않는다.
-    void OnEnable() => GameProgress.OnSettingsChanged += HandleSettingsChanged;
-    void OnDisable() => GameProgress.OnSettingsChanged -= HandleSettingsChanged;
-
-    private void HandleSettingsChanged()
-    {
-        if (isStatic || suppressKeyNumber) return;
-        ShowKeyNumber(GameProgress.ShowRingKeyLabel);
-    }
-
-    // 연타 표시는 키 숫자를 달지 않는다(남은 타수는 가운데 숫자가 든다).
-    private bool suppressKeyNumber;
-
-    /// <summary>표시의 작은 숫자를 끈다 — 설정이 바뀌어도 다시 안 켠다(연타).</summary>
-    public void HideKeyNumber()
-    {
-        suppressKeyNumber = true;
-        SetLabel(null);
-    }
-
-    private void ShowKeyNumber(bool show)
-    {
-        SetLabel(show ? (PointIndex + 1).ToString() : null);
-    }
-
     public void OnSpawn()
     {
         gameObject.SetActive(true);
@@ -190,7 +169,6 @@ public class FocusRingView : MonoBehaviour, IPoolable
         OnArrived = null;
         SetLabel(null);
         isStatic = false;
-        suppressKeyNumber = false;
         SetQueued(false);
         SetMarkerOffset(0f);
         if (background != null) background.enabled = true;

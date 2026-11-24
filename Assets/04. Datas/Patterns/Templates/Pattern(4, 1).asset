@@ -198,6 +198,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: 
     prefab: {fileID: 0}
     condition: 2
@@ -216,6 +217,7 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: 4e7a9f408abdba8459fdccbeaea95215, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
   - label: BloodSplash
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
     condition: 1
@@ -234,6 +236,7 @@ MonoBehaviour:
     sfx: {fileID: 0}
     sfxVolume: 1
     sfxPitch: 1
+    libraryEntryId: 
   - label: BloodSplash
     prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
     condition: 0
@@ -252,5 +255,45 @@ MonoBehaviour:
     sfx: {fileID: 8300000, guid: e989cc91820b3eb429576404f338d14b, type: 3}
     sfxVolume: 0.3
     sfxPitch: 2
+    libraryEntryId: 
+  - label: 
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 4
+    timing: 7
+    nodeIndex: 0
+    timeOffset: 0
+    anchor: 3
+    follow: 0
+    bladeT: 1
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 5
+    sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+    libraryEntryId: a88221a8b06445b2a6534cd995115e34
+  - label: 
+    prefab: {fileID: 0}
+    condition: 0
+    timing: 7
+    nodeIndex: -1
+    timeOffset: 0
+    anchor: 3
+    follow: 0
+    bladeT: 1
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 1, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 2
+    sfx: {fileID: 8300000, guid: ef18a5a7071e4a54ba749b93057e0864, type: 3}
+    sfxVolume: 0.35
+    sfxPitch: 2
+    libraryEntryId: 7af4b1e87ca2496980639673a0493cfb
   comboVariants: []
+  comboPlaysAlways: 0
   comboAllCuts: []

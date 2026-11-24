@@ -764,31 +764,31 @@ namespace ChartGen
         private void SetKillForPattern(Pattern template, bool value)
         {
             foreach (var d in drafts)
-            {
-                if (d.template != template) continue;
-
-                d.enemyCue ??= new EnemySpace.EnemyCue();
-                d.enemyCue.killOnSuccess = value;
-            }
+                if (d.template == template) SetKill(d, value);
         }
 
         private void SetAllKill(bool value)
         {
-            foreach (var d in drafts)
-            {
-                d.enemyCue ??= new EnemySpace.EnemyCue();
-                d.enemyCue.killOnSuccess = value;
-            }
+            foreach (var d in drafts) SetKill(d, value);
         }
 
-        /// <summary>N번째마다 처치. 첫 엔트리(인덱스 0)가 첫 처치가 되도록 나머지 0을 기준으로 잡는다.</summary>
+        /// <summary>방어 엔트리(Attacker.Enemy)인가 — 방어는 처치하지 않는다(docs/DefenseNodeAttack D1).</summary>
+        private static bool IsDefense(ChartEntryDraft d) =>
+            d.template != null && d.template.Attacker == EnemySpace.Attacker.Enemy;
+
+        // 일괄 도구가 처치 지시를 쓰는 유일한 곳 — 방어 엔트리는 언제나 끈다(다음 공격 엔트리의 사슬 앞부분이 된다).
+        private static void SetKill(ChartEntryDraft d, bool value)
+        {
+            d.enemyCue ??= new EnemySpace.EnemyCue();
+            d.enemyCue.killOnSuccess = value && !IsDefense(d);
+        }
+
+        /// <summary>N번째마다 처치. 첫 공격 엔트리가 첫 처치가 되도록 나머지 0을 기준으로 잡는다. 방어 엔트리는 세지 않는다.</summary>
         private void ApplyKillInterval(int interval)
         {
-            for (int i = 0; i < drafts.Count; i++)
-            {
-                drafts[i].enemyCue ??= new EnemySpace.EnemyCue();
-                drafts[i].enemyCue.killOnSuccess = i % interval == 0;
-            }
+            int attack = 0;
+            foreach (var d in drafts)
+                SetKill(d, !IsDefense(d) && attack++ % interval == 0);
         }
 
         /// <summary>
@@ -798,11 +798,10 @@ namespace ChartGen
         /// </summary>
         private void ApplyChainLength(int length)
         {
-            for (int i = 0; i < drafts.Count; i++)
-            {
-                drafts[i].enemyCue ??= new EnemySpace.EnemyCue();
-                drafts[i].enemyCue.killOnSuccess = i % length == length - 1;
-            }
+            // 방어 엔트리는 세지 않는다 — 사슬 길이는 공격 타 수다.
+            int attack = 0;
+            foreach (var d in drafts)
+                SetKill(d, !IsDefense(d) && attack++ % length == length - 1);
         }
 
         /// <summary>
@@ -1204,6 +1203,9 @@ namespace ChartGen
             draft.enemyCue.killOnSuccess = EditorGUILayout.Toggle(
                 new GUIContent("성공 시 처치", "이 공격을 성공하면 현재 상대를 처치하고 다음 적으로 넘어간다. 실패하면 교전이 이어진다."),
                 draft.enemyCue.killOnSuccess);
+            if (IsDefense(draft) && draft.enemyCue.killOnSuccess)
+                EditorGUILayout.HelpBox("방어 · 처치 켜짐 — 막는 순간 적이 죽습니다. 저장이 막힙니다(다음 공격 엔트리가 처치합니다).",
+                                        MessageType.Error);
             // 정예는 사슬의 처치 엔트리가 정한다(docs/KeySlashCombat Step 4-1) — 사슬 중간 엔트리에서는 의미가 없다.
             using (new EditorGUI.DisabledScope(!draft.enemyCue.killOnSuccess))
             {
@@ -1563,10 +1565,7 @@ namespace ChartGen
         private void ApplyChainAt(int start, int length)
         {
             for (int i = start; i < start + length && i < drafts.Count; i++)
-            {
-                drafts[i].enemyCue ??= new EnemySpace.EnemyCue();
-                drafts[i].enemyCue.killOnSuccess = i == start + length - 1;
-            }
+                SetKill(drafts[i], i == start + length - 1);
         }
 
         private void DrawSaveButton()

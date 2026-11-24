@@ -24,17 +24,19 @@
 ### 4. 포커스 링 시스템
 - **레인**(docs/FocusRingLane): 화면 중하단 고정 띠 — 가운데 숫자(`KeyLaneView`) + 노드마다 다가오는 표시 한 쌍(`FocusRingView`). 자리는 `PatternHandler.laneCenter` 하나.
 - `FocusRingView`(IPoolable, **레인 전용 뷰를 새로 만들 때까지의 임시 구현**): `Pool`(PoolKey.FocusRing)로 재사용. 좌·우 표시(`leftMarker`·`rightMarker`, 프리팹 자리 = 도착 자리)가 `markerStartDistance`에서 도착 자리로 **선형**으로 다가오고, 닿는 순간이 입력 타이밍이라 그때 `OnArrived`를 발행한다. 이징 금지 — 남은 시간이 거리로 정직하게 읽혀야 한다.
-  - 판정 대상의 현재 노드 쌍만 불투명, 뒤에 대기 중인 쌍은 `queuedMarkerAlpha`(`SetQueued`, `PatternHandler.UpdateLane`). 표시의 작은 숫자(`markerLabels`)가 다음 키 미리보기다.
+  - 판정 대상의 현재 노드 쌍만 불투명, 뒤에 대기 중인 쌍은 `queuedMarkerAlpha`(`SetQueued`, `PatternHandler.UpdateLane`). 레인 표시는 **색도 숫자도 없다**(프리팹 색 그대로, `markerLabels`는 늘 숨김 — `Initialize(…, color: null, …)`). 색은 닷지 포인트만 넘긴다.
   - 같은 프리팹을 **탐색 개시 링**(`ShowStatic` — 표시 없이 고리+숫자, 적 몸에 붙는다)과 **닷지 포인트**(`DodgePointView`, 표시가 아이콘으로 다가온다)도 쓴다.
 - **`KeyLaneView`는 `PatternHandler`가 직접 부른다**(이벤트 구독이 아니다) — 놓친 노드 넘김(`SkipMissedNodes`)엔 이벤트가 없어서다. 반응은 **입력 순간**(칼 임팩트가 아니라):
 
   | 입력 | 호출 | 반응 |
   |---|---|---|
-  | 정타 | `Cut(키, 누른 키, true)` | 누른 키 방향 칼선(`PatternHandler.KeyDirection`)으로 숫자가 두 동강 + 레인 쉐이크. 키 5는 커지며 흩어짐 |
-  | 변칙타 | `Cut(…, false)` | 칼선만 지나가고 칼선 방향으로 튕기며 사라짐 + 레인 쉐이크 |
+  | 정타 | `Cut(키, 누른 키, true, perfect)` | 누른 키 방향 칼선(`PatternHandler.KeyDirection`)으로 숫자가 두 동강 + 레인 쉐이크. 키 5는 커지며 흩어짐. **Perfect면 조각이 `perfectCutColor`(빨강)** |
+  | 변칙타 | `Cut(…, false, …)` | 칼선만 지나가고 칼선 방향으로 튕기며 사라짐 + 레인 쉐이크 |
   | 놓친 노드 · 마지막 노드 만료 · 연타 미달 | `Drop` | 아래로 떨어지며 사라짐(쉐이크 없음) |
   | 헛손질 | 없음 | — |
 
+  - **다음 숫자는 가운데 숫자 위(`nextOffset`)에서 대기한다**(`KeyLaneView.SetNext`, `PatternHandler.NextLaneKey` — 같은 패턴의 다음 노드, 마지막이면 큐의 다음 패턴 첫 노드, 연타는 없음). 위로 갈수록 투명한 TMP 세로 그라데이션(`nextTopAlpha`→`nextBottomAlpha`). `Cut`·`Drop`이 가운데 숫자를 대기 자리로 옮겼다가 `slideDuration` 동안 감속 Lerp로 내린다(글자는 같은 프레임 `UpdateLane`이 바꾼다). ⚠ 대기 라벨은 `keyLabel`을 `Awake`에서 복제한다 — 씬 배선이 없다.
+  - **레인 가운데에서 터지던 판정·키 입력 이펙트(`EffectManager`의 `Perfect`/`Good`/`Miss`/`NodeConnected`)는 꺼졌다** — 숫자 반응이 그 역할이다.
   - ⚠ **베어짐은 회전한 stencil `Mask` 반쪽 둘**(`KeyLaneCutPiece`)이다 — `RectMask2D`는 회전을 무시해 대각선(키 1·3·7·9)에서 사선으로 안 갈라진다.
   - ⚠ 반응은 **`Advance` 전에** 부른다(방금 판정된 노드의 숫자를 벤다). 다음 숫자는 같은 프레임 `LateUpdate`(`UpdateLane`)가 띄운다. 조각은 숫자 본체와 따로 산다(`cutPoolSize`개 돌려 쓰기, 반납 때 위치·회전·알파 복원).
   - **레인 뒷판**(`backplates` — 먹빛 띠 `PlateBand` 알파 0.55 + 원판 `PlateDisc` 알파 0.7, `KeyLane` 루트 직속 = `shakeRoot` 밖이라 안 흔들린다): 밝은 바닥·피 이펙트 위에서 숫자·표시 대비를 만든다. 레인 전체는 `KeyLane` 루트 배율 1.9.

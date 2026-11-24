@@ -110,6 +110,22 @@ namespace PatternSpace
         public static bool IsGuard(in KeySlashInfo info) =>
             info.Template != null && info.Template.Attacker == EnemySpace.Attacker.Enemy;
 
+        /// <summary>
+        /// 방어 패턴 노드 <paramref name="node"/>에서 적이 베는 동작(docs/DefenseNodeAttack D2) — <b>그 노드에 편성된 키</b>(공격이 오는 방향)의
+        /// 막기 변주 중 적 클립이 있는 첫 번째. 누른 키가 아니다(변칙타여도 공격은 편성된 방향에서 온다). 없으면 null.
+        /// <para>입력한 노드(키 반응) · 무입력 노드(적 합 신호) · 마지막 노드(결정타 예약)가 전부 이것만 부른다.</para>
+        /// </summary>
+        public ClipAlignment GuardEnemyClip(Pattern template, int node)
+        {
+            if (template == null || node < 0 || node >= template.AllData.Count) return null;
+            int key = template.AllData[node].index;
+            if (keys == null || key < 0 || key >= keys.Length || keys[key]?.guardVariants == null) return null;
+
+            foreach (var v in keys[key].guardVariants)
+                if (v != null && v.HasEnemyClip) return v.enemyClip;
+            return null;
+        }
+
         /// <summary>이 변주에서 적이 맞는 동작 — 변주의 적 클립, 없으면 <see cref="defaultEnemyClip"/>. 둘 다 없으면 null.</summary>
         public ClipAlignment HitClipOf(Variant variant)
         {

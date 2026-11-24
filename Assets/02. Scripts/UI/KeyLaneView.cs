@@ -14,6 +14,10 @@ using UnityEngine;
 /// <para><b>베어짐은 회전한 stencil <c>Mask</c> 반쪽 둘</b>(조각 템플릿). ⚠ <c>RectMask2D</c>는 회전을 무시해 대각선에서 사선으로 안 갈라진다.
 /// 조각 템플릿 구조: 루트(CanvasGroup) ─ <c>halfA</c>(Mask + 반평면 Image, 피벗이 칼선 위) ─ 숫자 TMP / <c>halfB</c>(반대쪽) ─ 숫자 TMP / 칼선(선택).</para>
 ///
+/// <para><b>다음 숫자</b>는 가운데 숫자 위(<see cref="nextOffset"/>)에서 대기한다 — 위로 갈수록 투명한 세로 그라데이션이라 지금 숫자와 헷갈리지 않는다.
+/// 베어지거나 떨어지면 가운데 숫자가 그 자리에서 <see cref="slideDuration"/> 동안 빠르게 내려온다.
+/// 대기 라벨은 <c>keyLabel</c>을 런타임에 복제한다(씬마다 배선하지 않는다).</para>
+///
 /// <para>반응은 <c>Time.deltaTime</c>으로 돈다 — 튜토리얼 슬로우(timeScale)와 같이 느려진다.</para>
 /// </summary>
 public class KeyLaneView : MonoBehaviour
@@ -25,6 +29,19 @@ public class KeyLaneView : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Graphic frame;
     [Tooltip("레인 뒷판(어두운 띠·원판). 테두리와 함께 숨고 뜬다. shakeRoot 밖에 둔다 — 뒷판은 흔들지 않는다.")]
     [SerializeField] private UnityEngine.UI.Graphic[] backplates;
+
+    [Header("Next")]
+    [Tooltip("다음 숫자가 대기하는 자리(가운데 숫자 기준 오프셋, 캔버스 단위).")]
+    [SerializeField] private Vector2 nextOffset = new Vector2(0f, 160f);
+    [Tooltip("대기 숫자 맨 위 알파.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float nextTopAlpha = 0f;
+    [Tooltip("대기 숫자 맨 아래 알파.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float nextBottomAlpha = 0.6f;
+    [Tooltip("베어진 뒤 다음 숫자가 가운데로 내려오는 시간.")]
+    [Min(0.01f)]
+    [SerializeField] private float slideDuration = 0.08f;
 
     [Header("Cut")]
     [Tooltip("베어짐 조각 템플릿(비활성 자식). 구조는 클래스 주석.")]
@@ -38,6 +55,8 @@ public class KeyLaneView : MonoBehaviour
     [Tooltip("반응 조각의 시작 알파. 1보다 낮아야 같은 자리에 뜬 다음 숫자와 겹쳐 읽히지 않는다(QA BUG-02).")]
     [Range(0f, 1f)]
     [SerializeField] private float pieceStartAlpha = 0.7f;
+    [Tooltip("Perfect 정타로 베어진 숫자 조각의 색.")]
+    [SerializeField] private Color perfectCutColor = Color.red;
     [Tooltip("놓친 숫자가 떨어지는 거리(캔버스 단위).")]
     [SerializeField] private float dropTravel = 80f;
 
@@ -67,6 +86,11 @@ public class KeyLaneView : MonoBehaviour
 
     private string shownText;
 
+    private TMP_Text nextLabel;
+    private string nextText;
+    private Vector2 labelBase;
+    private float slideLeft;
+
     private void EnsurePieces()
     {
         if (pieces != null || cutTemplate == null) return;
@@ -90,10 +114,51 @@ public class KeyLaneView : MonoBehaviour
         if (punch) punchLeft = mashPunchDuration;
     }
 
-    public void Hide() => SetText(null);
+    public void Hide()
+    {
+        SetText(null);
+        SetNext(null);
+    }
+
+    /// <summary>대기 숫자를 키(0~8)로. null이면 감춘다.</summary>
+    public void SetNext(int? key)
+    {
+        string text = key.HasValue ? (key.Value + 1).ToString() : null;
+        if (nextLabel == null || text == nextText) return;
+        nextText = text;
+        if (text != null) nextLabel.text = text;
+        nextLabel.gameObject.SetActive(text != null);
+    }
 
     // 시작은 숨김 — 첫 판정 대상이 생길 때 숫자와 테두리가 같이 뜬다.
-    void Awake() => ApplyVisible(false);
+    void Awake()
+    {
+        if (keyLabel != null)
+        {
+            var rt = (RectTransform)keyLabel.transform;
+            labelBase = rt.anchoredPosition;
+
+            nextLabel = Instantiate(keyLabel, rt.parent, false);
+            nextLabel.name = "NextKeyLabel";
+            nextLabel.transform.SetSiblingIndex(rt.GetSiblingIndex());   // 지금 숫자 뒤에 그린다
+            ((RectTransform)nextLabel.transform).anchoredPosition = labelBase + nextOffset;
+            Color top = Color.white, bottom = Color.white;
+            top.a = nextTopAlpha;
+            bottom.a = nextBottomAlpha;
+            nextLabel.enableVertexGradient = true;
+            nextLabel.colorGradient = new VertexGradient(top, top, bottom, bottom);
+            nextLabel.gameObject.SetActive(false);
+        }
+        ApplyVisible(false);
+    }
+
+    // 다음 숫자가 대기 자리에서 가운데로 내려온다. 글자는 같은 프레임 LateUpdate(UpdateLane)가 바꾼다.
+    private void StartSlide()
+    {
+        if (keyLabel == null) return;
+        slideLeft = slideDuration;
+        ((RectTransform)keyLabel.transform).anchoredPosition = labelBase + nextOffset;
+    }
 
     private void SetText(string text)
     {
@@ -116,31 +181,39 @@ public class KeyLaneView : MonoBehaviour
     /// <summary>
     /// 입력 반응. <paramref name="text"/>가 null이면 지금 보이는 숫자를 벤다(연타 마지막 타).
     /// <paramref name="pressedKey"/>(0~8)의 방향이 칼선이다(§1-1, 키패드 자리 = 칼이 끝나는 방향).
+    /// <paramref name="perfect"/> 정타면 베어지는 숫자가 <see cref="perfectCutColor"/>다.
     /// </summary>
-    public void Cut(string text, int pressedKey, bool matched)
+    public void Cut(string text, int pressedKey, bool matched, bool perfect)
     {
         StartShake();
 
         Vector2 dir = PatternHandler.KeyDirection(pressedKey);
         CutKind kind = !matched ? CutKind.Deflect : dir == Vector2.zero ? CutKind.Thrust : CutKind.Split;
-        Spawn(text ?? shownText, kind, dir == Vector2.zero ? Vector2.right : dir.normalized);
+        Spawn(text ?? shownText, kind, dir == Vector2.zero ? Vector2.right : dir.normalized,
+              matched && perfect ? perfectCutColor : (Color?)null);
+        StartSlide();
     }
 
     /// <summary>놓친 숫자가 떨어진다(쉐이크 없음).</summary>
-    public void Drop(string text) => Spawn(text ?? shownText, CutKind.Drop, Vector2.right);
+    public void Drop(string text)
+    {
+        Spawn(text ?? shownText, CutKind.Drop, Vector2.right);
+        StartSlide();
+    }
 
     /// <summary>곡 중단 — 숫자·조각·쉐이크를 전부 거둔다.</summary>
     public void Clear()
     {
         Hide();
-        shakeLeft = punchLeft = 0f;
+        shakeLeft = punchLeft = slideLeft = 0f;
         ApplyShake(Vector2.zero);
+        if (keyLabel != null) ((RectTransform)keyLabel.transform).anchoredPosition = labelBase;
         if (keyLabel != null) keyLabel.transform.localScale = Vector3.one;
         if (pieces == null) return;
         foreach (var p in pieces) p.Release();
     }
 
-    private void Spawn(string text, CutKind kind, Vector2 dir)
+    private void Spawn(string text, CutKind kind, Vector2 dir, Color? color = null)
     {
         if (string.IsNullOrEmpty(text)) return;
         EnsurePieces();
@@ -160,7 +233,7 @@ public class KeyLaneView : MonoBehaviour
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
         // 칼선은 베기·변칙타만 — 찌르기(키 5)는 방향이 없어 칼선을 그리면 키 4/6 베기로 읽힌다(QA BUG-03).
         pieces[index].Begin(text, angle, kind == CutKind.Split || kind == CutKind.Deflect,
-                           pieceStartAlpha);
+                           pieceStartAlpha, color);
         kinds[index] = kind;
         dirs[index] = dir;
         ages[index] = 0f;
@@ -194,6 +267,14 @@ public class KeyLaneView : MonoBehaviour
             punchLeft -= dt;
             float s = Mathf.Lerp(1f, mashPunchScale, Mathf.Clamp01(punchLeft / mashPunchDuration));
             keyLabel.transform.localScale = new Vector3(s, s, 1f);
+        }
+
+        if (slideLeft > 0f && keyLabel != null)
+        {
+            slideLeft -= dt;
+            float s = 1f - Mathf.Clamp01(slideLeft / slideDuration);
+            s = 1f - (1f - s) * (1f - s);   // 감속 — 빠르게 떨어져 제자리에 앉는다
+            ((RectTransform)keyLabel.transform).anchoredPosition = Vector2.Lerp(labelBase + nextOffset, labelBase, s);
         }
 
         if (pieces == null) return;

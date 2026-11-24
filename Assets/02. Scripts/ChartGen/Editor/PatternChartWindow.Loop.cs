@@ -710,6 +710,20 @@ namespace ChartGen
                 return false;
             }
 
+            // 0-b) 방어 엔트리는 처치하지 않는다(docs/DefenseNodeAttack D1).
+            //   방어는 체력에 노트를 안 더해 처치 엔트리가 되면 체력 0인 사슬이 되고, 막는 순간 적이 죽는다.
+            //   막은 뒤 처리는 다음 공격 엔트리가 한다 — 플래그를 끄면 그 사슬의 앞부분이 된다.
+            var defenseKills = new List<int>();
+            for (int i = 0; i < drafts.Count; i++)
+                if (IsDefense(drafts[i]) && drafts[i].enemyCue != null && drafts[i].enemyCue.killOnSuccess) defenseKills.Add(i);
+            if (defenseKills.Count > 0)
+            {
+                Debug.LogError(
+                    $"[PatternChartWindow] 방어 엔트리에 killOnSuccess가 켜져 있습니다: {string.Join(", ", defenseKills)}번. " +
+                    "방어를 성공하는 순간 적이 죽습니다 — 끄고 저장하세요(다음 공격 엔트리가 처치합니다).");
+                return false;
+            }
+
             // 1) 마지막 엔트리는 공격 패턴이어야 한다(체력으로 끝나야 마무리 실루엣이 선다).
             //    ⚠ 이 강제가 "마지막이 방어라 실패해도 끝나는데 마무리 실루엣이 없다"를 표현 불가능하게 만든다 —
             //      분기가 아니라 데이터로 막히므로 런타임에 대비 코드가 0줄이다.

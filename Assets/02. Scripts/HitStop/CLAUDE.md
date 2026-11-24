@@ -12,11 +12,8 @@
   - **한쪽만 멈춰도 된다.** 사망 클립이 없는 패턴은 적이 빠지고 플레이어만 멈춘다.
 - **연출 토글**: `HitStopDirector.hitStopEnabled`, `CameraDirector`의 `shakeEnabled`/`punchEnabled`/`framingEnabledOption`/`introEnabled`. 전부 인스펙터 bool이며 끄면 해당 층만 죽는다.
 - **`EnemyView.ApplyHitStop`은 새 `burstTime`을 반환하고 `EnemyDirector`가 그걸로 `PendingKill.burstTime`을 갱신한다.** **갱신을 빠뜨리면 클립이 도는 중에 먼저 갈라진다.**
-- **⚠ 카메라는 정지 창 동안 완전히 언다**(`CameraDirector.HoldForHitStop`). 순서 — ① 진행 중인 쉐이크를 즉시 끄고 ② 잠그고 ③ **해제된 다음에** 큐가 나간다.
-  - **잠금 = `CinemachineBrain.enabled = false`.** 프레이밍 갱신만 멈추면 감쇠(`PositionDamping` 1.0)가 계속 흐른다. Brain이 없으면 프레이밍·쉐이크 정지만으로 **부분 잠금**이 된다.
-  - **큐는 버리지 않고 미룬다.** 두 디렉터의 `Update` 순서가 보장되지 않으므로, 잠금 진입 시 진행 중인 큐를 지연 큐로 옮겨 **어느 순서로 돌든 결과가 같다**.
-  - ⚠ `OnDisable`에서 반드시 Brain을 되살린다. 잠금 도중 꺼지면 **카메라가 영구히 굳는다**.
-  - `HitStopDirector`는 창을 **알려 줄** 뿐 카메라를 직접 안 만진다 — Cinemachine 호출은 전부 `CameraDirector` 안에 남는다.
+- **노드 정타도 멈춘다**(`nodeHitStopEnabled`, 기본 켜짐) — `OnKeySlash`의 정타(마지막 노드·연타 제외)를 그 칼이 닿는 순간(`KeySlashPlayback.Resolve(...).ImpactAt`, 적 키 반응·`NodeImpact` 이펙트와 같은 식)에 예약해 플레이어와 교전 중인 적을 같이 얼린다(절단은 안 민다). ⚠ 다음 키 입력이 오면 아직 안 뜬 노드 정지를 버린다(그 베기가 끊겨 칼이 안 닿는다). 마지막 노드는 패턴 성공 정지(메인)가 맡는다. 촘촘하면 `minHitStopGap`이 버린다.
+- **카메라는 히트스톱에 멈추지 않는다** — 예전의 카메라 잠금(`CameraDirector.HoldForHitStop`, Brain 끄기 · 큐 미루기)은 삭제됐다. 쉐이크·펀치·프레이밍은 제 시각에 그대로 돈다. 멈추는 것은 배우와 파티클뿐이다.
 - **카메라 펀치는 `CameraDirector`가 낸다**(`CameraCueEntry.punchFovDelta`/`punchDuration`). `HitStopDirector`는 카메라를, `CameraDirector`는 애니메이터를 안 만진다. 펀치는 **`Lens.FieldOfView`에만** 건다(돌리에 걸면 `GroupFraming`과 싸운다). `DollyOnly`의 "Zoom 금지"는 상시 프레이밍 얘기지 0.1초 전환이 아니다.
 - **월드 이펙트도 같은 창만큼 언다**(§7-4). `PatternEffectDirector.ApplyHitStop`이 활성 뷰의 `simulationSpeed`를 0으로 내렸다가 각 큐의 `speed`로 되돌린다(큐마다 배속이 달라 복귀값을 뷰가 든다). `HitStopDirector`는 파티클을 직접 안 만진다.
 - **⚠ 남은 이음매**: `SlicePiece`(표적 조각)는 닫힌 식이라 안 멈춘다(0.08초라 안 보인다고 보고 뺐다 — 보이면 그때 붙인다). 적 사망 폭발(`burstTime`)은 정지 창 **끝**으로 밀리므로 조각이 정지 중에 날아갈 일은 없다.
@@ -28,7 +25,7 @@
   - **예산(주 경로)** — 재생을 **F만큼 일찍 시작**한다(`pendingScheduleStart`·시작 배속 양쪽에서 뺀다). 배속을 안 건드린다.
   - **따라잡기(보정)** — 정지 해제마다 `남은 임팩트 스팬 ÷ 남은 실시간`으로 배속 재계산. 스톱이 버려지거나 창이 모자라도 **자기 수정**된다.
 - **⚠ 임팩트 이전 정지는 복귀 스케줄을 밀지 않는다** — 밀면 마지막 베기가 절단보다 늦는다. `CharacterActionPlayer.IsBeforeImpact()`가 두 경로를 가른다.
-- **⚠ 추가 스톱은 적을 얼리지 않는다** — 적 클립도 같은 `impactAlignTime`에 정렬돼 있는데 예산도 따라잡기도 없어 함께 얼리면 적 쪽 정렬만 밀린다. 마지막 베기(메인)에서는 전원 정지한다. **카메라·파티클은 추가 스톱에서도 얼린다**.
+- **⚠ 추가 스톱은 적을 얼리지 않는다** — 적 클립도 같은 `impactAlignTime`에 정렬돼 있는데 예산도 따라잡기도 없어 함께 얼리면 적 쪽 정렬만 밀린다. 마지막 베기(메인)에서는 전원 정지한다. **파티클은 추가 스톱에서도 얼린다**.
 - **⚠ 절단을 미는 것은 메인 하나뿐이다** — `EnemyView.ApplyHitStop(..., pushBurst)`. 스톱마다 밀면 갈라지는 순간이 마지막 칼질보다 한참 뒤가 된다.
 - **칼질 시각을 아는 것은 배우뿐이다** — `CharacterActionPlayer.OnExtraImpact(float)`가 알리고 `HitStopDirector`가 예약한다. **한 번에 하나씩** 발행한다 — 미리 다 발행하면 첫 정지 시간만큼 나머지가 이르게 터진다. "얼마나 · 누구를 멈출까"는 디렉터 하나가 정한다.
 - **`HitStopDirector.HitStopDuration`은 꺼져 있으면 0을 돌려준다** — 그래야 "예산만큼 일찍 시작했는데 안 멈추는" 어긋남이 없다. 예약은 **리스트**다(한 패턴이 스톱을 N개 낸다). 너무 촘촘한 예약은 `minHitStopGap`으로 **버린다**(연장하면 "한 번 길게 멈춤"이 된다).

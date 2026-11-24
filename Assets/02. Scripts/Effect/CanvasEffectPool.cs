@@ -86,12 +86,9 @@ public sealed class CanvasEffectPool
         var go = Object.Instantiate(prefab, parent, false);
         go.name = prefab.name;
 
-        var view = go.GetComponent<CanvasEffectView>();
-        if (view == null)
-        {
-            Debug.LogError($"[CanvasEffectPool] 프리팹 '{prefab.name}'에 CanvasEffectView가 없습니다.", prefab);
+        // 파티클만 든 프리팹(외부 VFX 팩 등)도 그대로 받는다 — 뷰는 Awake에서 자식 파티클을 모으므로 붙이기만 하면 된다.
+        if (!go.TryGetComponent(out CanvasEffectView view))
             view = go.AddComponent<CanvasEffectView>();
-        }
 
         view.SourcePrefab = prefab;
         if (assignPoolParent) view.SetPoolParent(parent);

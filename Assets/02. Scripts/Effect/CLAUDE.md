@@ -3,8 +3,8 @@
 > 루트 `CLAUDE.md`에서 옮겨 온 섹션이다(§ 번호 유지). 이 폴더 파일을 다룰 때 자동으로 읽힌다. 다른 §는 루트의 '섹션 위치' 표를 본다.
 
 ### 7. 이펙트 시스템 (Effect)
-- **`EffectManager`**: Canvas 이펙트의 유일 관리 지점. `PatternHandler`의 확장 이벤트(링 판정 `OnFocusRingResolved` / 키 입력 `OnNodeConnected` / 패턴 완성)와 `EnemyDirector.OnEnemyKilled`만 구독해 카탈로그에서 프리팹을 골라 재생. **PatternHandler는 이펙트를 위해 수정하지 않는다.**
-- **`EffectCatalog`**: `EffectTrigger` enum(Perfect/Good/Miss/PatternCompleteFull/PatternComplete/NodeConnected/EnemyKilled — 명시 정수가 직렬화 키) + `EffectEntry`(트리거→프리팹+풀 크기). **이펙트 추가 = 카탈로그에 한 줄.** 프리팹 비면 무연출.
+- **`EffectManager`**: Canvas 이펙트의 유일 관리 지점. `PatternHandler`의 패턴 완성 이벤트와 `EnemyDirector.OnEnemyKilled`만 구독해 카탈로그에서 프리팹을 골라 재생. **PatternHandler는 이펙트를 위해 수정하지 않는다.**
+- **`EffectCatalog`**: `EffectTrigger` enum(Perfect/Good/Miss/PatternCompleteFull/PatternComplete/NodeConnected/EnemyKilled — 명시 정수가 직렬화 키) + `EffectEntry`(트리거→프리팹+풀 크기). ⚠ `Perfect`/`Good`/`Miss`/`NodeConnected`는 레인 숫자 위에서 터져 구독을 끊었다(항목은 남아 있지만 안 쓰인다). **이펙트 추가 = 카탈로그에 한 줄.** 프리팹 비면 무연출.
 - **효과음도 여기서 낸다** — `SoundManager`는 게임플레이를 모르고 `Play(SfxTrigger)` 요청만 받는다. **판정음(`Perfect`/`Good`/`Miss`)은 내지 않는다**(값·카탈로그 항목은 남아 있지만 부르는 곳이 없다). **`PatternImpact`는 `Deadline + ImpactOffset`에 예약해서** 낸다(`info.ImpactTime()`).
   - **⚠ 패턴 완료 순간에 울리면 안 된다**(칼은 `goodWindow` + 보정 뒤에 닿는다). **예약은 최대 하나**, `OnDisable`에서 회수한다.
   - **⚠ 예약이 `Time.time`이라 히트스톱 정지 창 안에서도 제때 울린다**(히트스톱은 `timeScale`을 안 쓴다, §7-3).

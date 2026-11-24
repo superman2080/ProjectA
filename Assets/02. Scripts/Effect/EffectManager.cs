@@ -53,8 +53,6 @@ public class EffectManager : MonoBehaviour
     {
         if (handler != null)
         {
-            handler.OnFocusRingResolved += HandleFocusRingResolved;
-            handler.OnNodeConnected += HandleNodeConnected;
             handler.OnPatternComplete += HandlePatternComplete;
         }
 
@@ -65,8 +63,6 @@ public class EffectManager : MonoBehaviour
     {
         if (handler != null)
         {
-            handler.OnFocusRingResolved -= HandleFocusRingResolved;
-            handler.OnNodeConnected -= HandleNodeConnected;
             handler.OnPatternComplete -= HandlePatternComplete;
         }
 
@@ -110,21 +106,8 @@ public class EffectManager : MonoBehaviour
         view.OnSpawn();
     }
 
-    private void HandleFocusRingResolved(int index, NodeType nodeType, Vector3 worldPosition, JudgementResult result)
-    {
-        EffectTrigger trigger = result switch
-        {
-            JudgementResult.Perfect => EffectTrigger.Perfect,
-            JudgementResult.Good => EffectTrigger.Good,
-            _ => EffectTrigger.Miss
-        };
-        Play(trigger, worldPosition);
-    }
-
-    private void HandleNodeConnected(int index, Vector3 worldPosition)
-    {
-        Play(EffectTrigger.NodeConnected, worldPosition);
-    }
+    // 판정(Perfect/Good/Miss)·키 입력(NodeConnected) 이펙트는 레인 가운데 숫자 위에서 터져 꺼 두었다 —
+    // 숫자 베어짐(KeyLaneView)이 그 반응을 든다. 카탈로그 항목은 남아 있어도 안 쓰인다.
 
     private void HandlePatternComplete(PatternCompletionInfo info)
     {

@@ -21,12 +21,7 @@ using UnityEngine;
 /// (<c>CharacterActionPlayer</c>·<c>EnemyView</c>·<c>CameraDirector</c>·<c>SliceTargetDirector</c>)
 /// "얼마나 멈출지"를 각자 들면 인스펙터에 같은 값이 여러 번 적히고 언젠가 하나만 고쳐진다.</para>
 ///
-/// <para><b>카메라를 직접 만지지는 않는다.</b> 정지 창을 <c>CameraDirector.HoldForHitStop</c>에 <b>알려 줄</b> 뿐이고,
-/// 실제로 무엇을 어떻게 얼릴지는 그쪽이 정한다 — Cinemachine 호출은 전부 <c>CameraDirector</c> 안에 남는다.
-/// 정지 시간이 <b>한 값</b>이어야 배우와 카메라가 같은 창에서 멈추므로 시각·시간의 원천은 여기 하나로 유지된다.</para>
-///
-/// <para><b>연출 순서</b>: 임팩트 → (쉐이크 끄고 카메라 잠금 + 배우 정지) → 해제 → <b>그 다음에</b> 카메라 큐.
-/// 멈추는 순간 화면이 흔들리면 "멈췄다"가 아니라 "끊겼다"로 읽힌다.</para>
+/// <para><b>카메라는 멈추지 않는다</b> — 히트스톱 중 카메라 잠금은 삭제됐다. 쉐이크·펀치·프레이밍은 제 시각에 그대로 돈다.</para>
 ///
 /// <para><b>배우 참조가 비면 그 배우만 조용히 빠진다.</b> 기존 씬을 깨지 않게 하는 규율 그대로다.</para>
 /// </summary>
@@ -41,8 +36,6 @@ public class HitStopDirector : MonoBehaviour
     [Tooltip("죽는 적의 사망 클립을 멈출 대상. 비우면 적만 안 멈춘다.")]
     [SerializeField] private EnemySpace.EnemyDirector enemyDirector;
 
-    [Tooltip("정지 동안 카메라를 잠글 대상. 비우면 카메라는 안 멈추고 큐도 안 밀린다(나머지는 그대로).")]
-    [SerializeField] private CameraDirector cameraDirector;
 
     [Tooltip("정지 동안 파티클을 얼릴 대상. 비우면 이펙트만 계속 흐른다(나머지는 그대로).")]
     [SerializeField] private PatternEffectDirector patternEffectDirector;
@@ -52,6 +45,9 @@ public class HitStopDirector : MonoBehaviour
     [SerializeField] private bool hitStopEnabled = true;
 
     private bool suppressNextMain;
+
+    [Tooltip("노드마다 정타로 칼이 닿는 순간에도 멈춘다(마지막 노드는 패턴 성공 정지가 맡는다). 플레이어와 교전 중인 적이 같이 언다.")]
+    [SerializeField] private bool nodeHitStopEnabled = true;
 
     [Tooltip("멈추는 시간(초). 배우·카메라가 공유하는 하나의 값이다.\n" +
              "적의 절단(시체 교체·폭발)도 이만큼 뒤로 밀린다.")]
@@ -94,6 +90,7 @@ public class HitStopDirector : MonoBehaviour
     {
         public float fireTime;
         public bool isMainImpact;   // 절단을 밀고 적까지 얼릴지
+        public bool isNode;         // 노드 정타 정지 — 적도 얼리되 절단은 안 민다. 다음 입력이 오면 버린다.
     }
 
     /// <summary>직전에 실제로 발사한 시각. 너무 촘촘한 예약을 버리는 데 쓴다.</summary>
@@ -119,6 +116,7 @@ public class HitStopDirector : MonoBehaviour
         handler.OnPatternComplete += HandlePatternComplete;
         handler.OnAllPatternsCleared += HandleAllCleared;
         handler.OnMashHit += HandleMashHit;
+        handler.OnKeySlash += HandleKeySlash;
 
         // 마지막 베기 '이전'의 칼질은 판정에서 파생되지 않는다 — 그 시각을 아는 것은
         // 자기 배속과 시작 시각을 든 배우뿐이다(§6). 여기서는 받아서 예약만 한다.
@@ -132,6 +130,7 @@ public class HitStopDirector : MonoBehaviour
         handler.OnPatternComplete -= HandlePatternComplete;
         handler.OnAllPatternsCleared -= HandleAllCleared;
         handler.OnMashHit -= HandleMashHit;
+        handler.OnKeySlash -= HandleKeySlash;
         if (actionPlayer != null) actionPlayer.OnExtraImpact -= HandleExtraImpact;
         pending.Clear();
     }
@@ -179,8 +178,7 @@ public class HitStopDirector : MonoBehaviour
     ///
     /// <para><b>⚠ <see cref="Fire"/>와 모양이 다르다 — 배우만 멈추고 카메라·파티클은 안 건드린다.</b>
     /// 그쪽은 임팩트 한 번을 위한 것이라 넷을 다 얼려도 되지만, 연타는 초당 6타 이상이다.
-    /// <c>HoldForHitStop</c>은 <c>CinemachineBrain</c>을 통째로 껐다 켜므로 초당 6번 토글하면
-    /// 타격감이 아니라 <b>카메라 판정</b>이 되고, 파티클도 튀는 도중 반복해서 얼면 어색하다.
+    /// 파티클이 튀는 도중 반복해서 얼면 어색하다.
     /// <b>멈춰야 하는 것은 보고 있는 대상, 즉 배우뿐이다.</b></para>
     ///
     /// <para><b>⚠ 길이를 실제 간격에서 다시 자른다.</b> 인스펙터 값만 믿으면 플레이어가 빨리 칠수록
@@ -210,17 +208,38 @@ public class HitStopDirector : MonoBehaviour
         if (enemyDirector != null) enemyDirector.ApplyHitStop(duration, pushBurst: false);
     }
 
-    private void Schedule(float fireTime, bool isMainImpact)
+    /// <summary>
+    /// 노드 정타 — 그 칼이 닿는 순간(<c>KeySlashPlayback.Resolve(...).ImpactAt</c>, 플레이어 베기·적 반응·NodeImpact 이펙트와 같은 식)에 멈춘다.
+    /// <para>⚠ 새 입력은 앞 베기를 끊어 그 칼이 안 닿는다 — 아직 안 뜬 노드 정지를 먼저 버린다(<c>EnemyDirector</c>가 적 반응을 지우는 것과 같은 규칙).</para>
+    /// <para>마지막 노드는 안 건다 — 패턴 성공 정지(메인)가 같은 순간에 절단까지 밀며 멈춘다.</para>
+    /// </summary>
+    private void HandleKeySlash(KeySlashInfo info)
+    {
+        if (!info.Animates) return;   // 클립을 안 트는 입력은 칼도 안 끊는다
+        pending.RemoveAll(r => r.isNode);
+
+        if (!hitStopEnabled || !nodeHitStopEnabled) return;
+        if (info.Kind != KeySlashKind.Matched || info.IsLastNode || info.Template == null || info.Template.IsMash) return;
+
+        var set = enemyDirector != null ? enemyDirector.KeySlashSet : null;
+        var variant = set != null ? set.Resolve(info) : null;
+        if (variant?.clip == null || !variant.clip.IsUsable) return;
+
+        float impactAt = KeySlashPlayback.Resolve(variant.clip, info, Time.time, Time.deltaTime).ImpactAt;
+        Schedule(impactAt, isMainImpact: false, isNode: true);
+    }
+
+    private void Schedule(float fireTime, bool isMainImpact, bool isNode = false)
     {
         if (!hitStopEnabled) return;
 
         if (Time.time >= fireTime)
         {
-            Fire(isMainImpact);
+            Fire(isMainImpact, isNode);
             return;
         }
 
-        pending.Add(new Reservation { fireTime = fireTime, isMainImpact = isMainImpact });
+        pending.Add(new Reservation { fireTime = fireTime, isMainImpact = isMainImpact, isNode = isNode });
     }
 
     private void HandleAllCleared()
@@ -236,9 +255,9 @@ public class HitStopDirector : MonoBehaviour
         {
             if (Time.time < pending[i].fireTime) continue;
 
-            bool main = pending[i].isMainImpact;
+            var r = pending[i];
             pending.RemoveAt(i);
-            Fire(main);
+            Fire(r.isMainImpact, r.isNode);
         }
     }
 
@@ -250,7 +269,7 @@ public class HitStopDirector : MonoBehaviour
     ///
     /// <para><b>한쪽만 멈춰도 타격감은 성립한다.</b> 사망 클립이 없는 패턴은 적이 빠지고 플레이어만 멈춘다.</para>
     /// </summary>
-    private void Fire(bool isMainImpact)
+    private void Fire(bool isMainImpact, bool isNode = false)
     {
         // 너무 촘촘한 연타는 버린다(연장하지 않는다 — minHitStopGap 툴팁 참조).
         // ⚠ 마지막 베기는 버리지 않는다. 그것만이 절단·적 정지를 책임진다.
@@ -268,10 +287,10 @@ public class HitStopDirector : MonoBehaviour
         if (isMainImpact && enemyDirector != null)
             enemyDirector.ApplyHitStop(hitStopDuration, pushBurst: true);
 
-        // 카메라도 같은 창만큼 얼린다 — 쉐이크를 끄고, 잠그고, 해제 뒤에 큐를 낸다.
-        // 여기서 카메라를 직접 만지지는 않는다(Cinemachine 호출은 전부 CameraDirector 안에 남는다).
-        if (cameraDirector != null)
-            cameraDirector.HoldForHitStop(hitStopDuration);
+        // 노드 정타는 맞는 순간이 같이 멈춰야 산다 — 적 키 반응은 같은 임팩트에 정렬돼 있어 함께 얼려도 둘이 같이 밀린다.
+        // 절단은 안 민다(노드에는 처치가 없다).
+        if (isNode && enemyDirector != null)
+            enemyDirector.ApplyHitStop(hitStopDuration, pushBurst: false);
 
         // 이펙트도 같은 창만큼. 캐릭터가 멈췄는데 스파크만 흐르면 "멈췄다"가 아니라
         // "캐릭터만 렉 걸렸다"로 읽힌다. 여기서도 파티클을 직접 만지지 않는다(호출은 이펙트 층에 남는다).

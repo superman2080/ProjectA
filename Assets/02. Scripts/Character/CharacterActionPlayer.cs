@@ -224,8 +224,10 @@ public class CharacterActionPlayer : MonoBehaviour
 
     // 키 베기는 클립 이벤트에 트레일을 맡기지 않는다 — 이벤트가 없는 클립(MediumAttk1·2)이 있고, Start보다 뒤에 찍힌
     // 이벤트는 준비 동작 동안 트레일을 안 켠다(docs/KeySlashStartPlayback D7). 그래서 그 스윙만 코드가 같은 메시지로
-    // 재생 순간에 켜고, 스윙이 끝날 때(트림 끝 · 인터럽트) 끈다. 클립 이벤트와 겹쳐도 StartTrail은 이미 켜져 있으면 반환한다.
+    // 재생 순간에 켜고, 그 베기의 마지막 임팩트(칼이 닿는 순간)에 끈다 — 그 전에 끊기면(인터럽트) 스윙 종료가 끈다.
+    // 클립 이벤트와 겹쳐도 StartTrail은 이미 켜져 있으면 반환한다.
     private bool keySlashTrailOn;
+    private float keySlashTrailStopAt = float.NaN;
 
     private AnimatorOverrideController overrideController;
     private int attackLayerIndex = -1;
@@ -536,16 +538,22 @@ public class CharacterActionPlayer : MonoBehaviour
     {
         if (!swingActive) return;
         swingActive = false;
-        if (keySlashTrailOn)
-        {
-            keySlashTrailOn = false;
-            SendTrailMessage("StopSwordTrail");
-        }
+        StopKeySlashTrail();
         OnSwingEnded?.Invoke();
+    }
+
+    private void StopKeySlashTrail()
+    {
+        if (!keySlashTrailOn) return;
+        keySlashTrailOn = false;
+        SendTrailMessage("StopSwordTrail");
     }
 
     void Update()
     {
+        // 히트스톱·복귀 분기보다 먼저 — 임팩트 순간 정지가 걸려도 트레일은 그 순간 꺼진다.
+        if (keySlashTrailOn && Time.time >= keySlashTrailStopAt) StopKeySlashTrail();
+
         if (attackLayerIndex < 0) return;
 
         // 보류한 수렴 계획은 출발 시각(= 마무리 동작 노출 끝)에 푼다. 복귀 로직보다 먼저 돌아야
@@ -1834,7 +1842,9 @@ public class CharacterActionPlayer : MonoBehaviour
             return;
         }
 
+        // 키 베기의 마지막 임팩트는 판정 임팩트(ImpactAt)다 — 추가 칼질(extraImpactTimes)은 전부 그 앞이다.
         keySlashTrailOn = true;
+        keySlashTrailStopAt = play.ImpactAt;
         SendTrailMessage("StartSwordTrail");
     }
 

@@ -273,21 +273,10 @@ public class CameraDirector : MonoBehaviour
     private bool hasPendingZoom;
     private float pendingZoomImpact;
 
-    // 히트스톱 락. 이 시각까지 카메라는 완전히 얼어 있고, 큐는 해제 뒤로 미뤄진다.
-    private float holdUntil;
-    private bool hasDeferredCue;
-    private CameraTrigger deferredCue;
-    private bool brainDisabledByHold;
-
-    private bool IsHolding => Time.time < holdUntil;
-
     // 대기 중인 예약(최대 하나). duration이 0 이하면 예약 없음.
     private bool hasPending;
     private float pendingFireTime;
     private CameraTrigger pendingTrigger;
-
-    // 마지막으로 실제 재생한 큐. 잠금이 같은 프레임에 들어와도 그 큐를 버리지 않고 옮기기 위해 기억한다.
-    private CameraTrigger lastCueTrigger;
 
     // 프레이밍 상태. framingEnabled가 false면 targetGroup을 건드리지 않는다.
     private bool framingEnabled;
@@ -528,15 +517,6 @@ public class CameraDirector : MonoBehaviour
         StopShake(); // 꺼진 채 흔들림이 남지 않도록.
         StopZoom();  // 꺼진 채 좁혀진 화각이 씬에 남지 않도록.
         StopIntro(); // 인트로 도중 꺼져도 vcam이 높은 우선순위로 남지 않도록.
-
-        // ⚠ 잠금 도중 꺼지면 Brain이 꺼진 채 남아 카메라가 영구히 굳는다.
-        holdUntil = 0f;
-        hasDeferredCue = false;
-        if (brainDisabledByHold)
-        {
-            brainDisabledByHold = false;
-            if (brain != null) brain.enabled = true;
-        }
     }
 
     // ── 이벤트 처리 ──────────────────────────────────────────────────────────
@@ -661,14 +641,7 @@ public class CameraDirector : MonoBehaviour
 
     void Update()
     {
-        // 히트스톱 동안 카메라는 <b>완전히 언다</b> — 쉐이크·펀치·프레이밍이 전부 서고,
-        // 예약된 큐도 여기서 통과하지 못해 자연히 해제 뒤로 밀린다(= "멈춘 다음에 연출").
-        if (holdUntil > 0f)
-        {
-            if (IsHolding) return;
-            ReleaseHold();
-        }
-
+        // 히트스톱에 카메라는 멈추지 않는다 — 배우만 언다(HitStopDirector).
         if (hasPending && Time.time >= pendingFireTime)
         {
             hasPending = false;
@@ -679,74 +652,6 @@ public class CameraDirector : MonoBehaviour
         UpdatePunch();
         UpdateZoom();
         UpdateFraming();
-    }
-
-    // ── 히트스톱 락 ──────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// 히트스톱 동안 카메라를 <b>얼린다</b>. <c>HitStopDirector</c>가 임팩트 순간에 부르는 <b>유일한 진입점</b>이다.
-    ///
-    /// <para><b>순서가 요구 그 자체다</b> — ① 진행 중인 쉐이크를 즉시 끄고 ② 카메라를 잠가 못 움직이게 한 뒤
-    /// ③ 해제된 <b>다음에</b> 큐가 나간다. 임팩트에 쉐이크가 겹치면 "멈췄다"가 아니라 "끊겼다"로 읽힌다.</para>
-    ///
-    /// <para><b>잠금은 <c>CinemachineBrain</c>을 끄는 것이다.</b> 그래야 카메라 Transform이 마지막 값에 그대로 굳는다 —
-    /// 프레이밍 갱신만 멈추면 감쇠(<c>PositionDamping</c> 1.0)가 남은 오차를 계속 따라가 여전히 흐른다.
-    /// Brain이 배선돼 있지 않으면 프레이밍·쉐이크 정지만으로 <b>부분 잠금</b>이 되고 나머지는 그대로 동작한다.</para>
-    ///
-    /// <para><b>큐를 버리지 않고 미룬다.</b> 같은 프레임에 이 클래스의 <see cref="Update"/>가 먼저 돌아
-    /// 큐가 이미 시작됐을 수 있어서(실행 순서는 보장되지 않는다), 진행 중인 쉐이크가 있으면 그 트리거를
-    /// 지연 큐로 옮긴다 — 그래서 <b>어느 순서로 돌든 결과가 같다.</b></para>
-    /// </summary>
-    public void HoldForHitStop(float duration)
-    {
-        if (duration <= 0f) return;
-
-        // 이 프레임에 이미 시작된 큐가 있으면 버리지 말고 해제 뒤로 옮긴다.
-        if (shakeDuration > 0f || punchDuration > 0f)
-        {
-            hasDeferredCue = true;
-            deferredCue = lastCueTrigger;
-        }
-
-        StopShake();
-
-        // ⚠ 펀치만 지운다. 줌은 살려 둔다 — 히트스톱은 임팩트 순간이라 매 성공마다 걸리고,
-        // 여기서 같이 지우면 조여 있던 화각이 정지 진입 프레임에 통째로 풀린다.
-        punchDuration = 0f;
-        punchDelta = 0f;
-        punchOffset = 0f;
-        ApplyLens();
-
-        holdUntil = Time.time + duration;
-
-        // 줌아웃도 <b>밀기</b>다 — 플레이어 actionEndTime·적 burstTime과 같은 규칙(§7-3의 "두 배우 모두 밀기").
-        // 정지 창 동안 Brain이 꺼져 있어 렌즈에 쓴 값이 화면에 도달하지도 않으므로, 그냥 두면 해제 프레임에
-        // 램프가 창 길이만큼 건너뛰어 화각이 한 프레임에 튄다(0.1초 정지 / 0.12초 줌아웃 = 83%).
-        // Max인 이유: 이 클래스와 HitStopDirector의 Update 실행 순서는 보장되지 않는다 —
-        // 어느 쪽이 먼저 돌든 줌아웃은 정확히 잠금 해제 순간부터 시작한다.
-        if (hasZoom) zoomImpactTime = Mathf.Max(zoomImpactTime, holdUntil);
-
-        if (brain != null && brain.enabled)
-        {
-            brain.enabled = false;
-            brainDisabledByHold = true;
-        }
-    }
-
-    private void ReleaseHold()
-    {
-        holdUntil = 0f;
-
-        if (brainDisabledByHold)
-        {
-            brainDisabledByHold = false;
-            if (brain != null) brain.enabled = true;
-        }
-
-        if (!hasDeferredCue) return;
-
-        hasDeferredCue = false;
-        PlayCue(deferredCue);
     }
 
     /// <summary>
@@ -1031,15 +936,6 @@ public class CameraDirector : MonoBehaviour
     {
         if (!catalogByTrigger.TryGetValue(trigger, out var cue)) return; // 카탈로그에 없으면 무연출
 
-        // 잠금 중에는 내지 않고 미룬다 — 요구가 "멈춘 다음에 연출"이다.
-        if (IsHolding)
-        {
-            hasDeferredCue = true;
-            deferredCue = trigger;
-            return;
-        }
-
-        lastCueTrigger = trigger;
         PlayPunch(cue);
 
         if (!shakeEnabled || !optionScreenShake) return;

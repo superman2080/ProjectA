@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using ChartGen;
 using PatternSpace;
 using UnityEditor;
@@ -93,6 +94,8 @@ public static class StudioChecks
             list.Add(new Issue($"거리 커브가 없습니다 — 기본 간격 1.5m{(p.DuelDistanceOffset != 0f ? $" + 보정 {p.DuelDistanceOffset:0.##}m" : "")}로 섭니다.",
                                PatternStudioWindow.Page.Action));
 
+        if (p.Attacker == EnemySpace.Attacker.Enemy) DefenseNodeAttacks(p, list);
+
         // 커브 첫 키가 첫 노드보다 늦으면 그 전까지는 아직 이동 중이라 커브가 안 보이고 첫 베기들을 달리면서 친다.
         // 노드 시각은 채보마다 달라 동작 단계 미리보기의 기본값(120 BPM · 1박 간격)으로 어림한다.
         if (p.HasDuelDistanceCurve && p.Attacker == EnemySpace.Attacker.Player && !p.IsMash)
@@ -132,6 +135,25 @@ public static class StudioChecks
                     ? $"노드 {i}(마지막): 적 클립이 없습니다 — 안 죽으면 기본 반응, 처치되면 패턴의 EnemyDeath가 나옵니다."
                     : $"노드 {i}(마지막): 적 클립이 없습니다 — 안 죽으면 기본 반응, 처치되면 사망 동작 없이 갈라집니다.";
             list.Add(new Issue(message, PatternStudioWindow.Page.Action));
+        }
+    }
+
+    // 방어 패턴 — 노드마다 적이 벨 동작이 있는가(docs/DefenseNodeAttack D2). 런타임과 같은 순서: 노드 키의 적 공격 → 패턴 적 합(마지막은 EnemyAttack).
+    private static void DefenseNodeAttacks(Pattern p, List<Issue> list)
+    {
+        string guid = AssetDatabase.FindAssets("t:KeySlashSet").FirstOrDefault();
+        var set = guid != null ? AssetDatabase.LoadAssetAtPath<KeySlashSet>(AssetDatabase.GUIDToAssetPath(guid)) : null;
+        int last = p.AllData.Count - 1;
+        for (int i = 0; i <= last; i++)
+        {
+            if (set != null && set.GuardEnemyClip(p, i) != null) continue;
+            var fallback = i < last
+                ? (i < p.EnemyExchangeClips.Count ? p.EnemyExchangeClips[i] : null)
+                : p.EnemyAttack;
+            if (fallback != null && fallback.IsUsable) continue;
+            list.Add(new Issue($"노드 {i}(키 {p.AllData[i].index + 1}): 적이 베지 않습니다 — 키 세트 막기 변주의 적 클립과 " +
+                               (i < last ? "패턴 적 합 칸" : "패턴 EnemyAttack") + "이 모두 비었습니다.",
+                               PatternStudioWindow.Page.Action));
         }
     }
 

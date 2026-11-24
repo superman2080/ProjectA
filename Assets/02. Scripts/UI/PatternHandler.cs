@@ -39,7 +39,6 @@ public class PatternHandler : MonoBehaviour
 
     [Header("Focus Ring")]
     [SerializeField] private RectTransform focusRingParent;
-    [SerializeField] private Color[] focusRingColorPalette;
     [Tooltip("레인 가운데. 루트 Canvas 직속에 둔다 — focusRingParent(1400 정사각형) 밑이면 앵커 높이가 화면 비율이 아니게 된다(QA BUG-01).\n" +
              "다가오는 표시와 판정 이펙트가 이 자리에 난다(위치만 읽는다). 비우면 부모 가운데.")]
     [SerializeField] private RectTransform laneCenter;
@@ -239,7 +238,6 @@ public class PatternHandler : MonoBehaviour
 
     private readonly List<ScheduledSpawn> scheduledSpawns = new List<ScheduledSpawn>();
     private readonly List<ActiveNode> activeFocusRings = new List<ActiveNode>();
-    private int spawnCounter;
 
     public event Action<JudgementResult, int> OnJudged;
     public event Action<PatternCompletionInfo> OnPatternComplete; // 패턴 완료(완주/만료) 순간의 페이로드.
@@ -673,7 +671,7 @@ public class PatternHandler : MonoBehaviour
         }
 
         // 가운데 숫자 반응은 Advance 전에 — 방금 판정된 노드의 숫자를 벤다. 다음 숫자는 LateUpdate가 띄운다.
-        if (keyLane != null) keyLane.Cut(KeyText(target), index, matched);
+        if (keyLane != null) keyLane.Cut(KeyText(target), index, matched, result == JudgementResult.Perfect);
 
         RaiseKeySlash(index, pressCount, matched ? KeySlashKind.Matched : KeySlashKind.OffKey, target.Template, position, isLast, animates);
 
@@ -759,7 +757,7 @@ public class PatternHandler : MonoBehaviour
         if (keyLane != null)
         {
             // 목표 타수를 채운 타격 — 남은 숫자(1)를 벤다(대각 기본 = 키 1 방향). 그다음 0을 띄운다.
-            if (scored && target.MashHits == target.Template.MashTargetHits) keyLane.Cut(null, 0, true);
+            if (scored && target.MashHits == target.Template.MashTargetHits) keyLane.Cut(null, 0, true, true);
             keyLane.SetMashCount(MashRemaining(target), punch: true);
         }
 
@@ -785,8 +783,12 @@ public class PatternHandler : MonoBehaviour
         if (keyLane != null)
         {
             if (target == null) keyLane.Hide();
-            else if (target.IsMash) keyLane.SetMashCount(MashRemaining(target), punch: false);
-            else keyLane.Show(target.ExpectedPointIndex);
+            else
+            {
+                if (target.IsMash) keyLane.SetMashCount(MashRemaining(target), punch: false);
+                else keyLane.Show(target.ExpectedPointIndex);
+                keyLane.SetNext(NextLaneKey(target));
+            }
         }
 
         for (int i = 0; i < activeFocusRings.Count; i++)
@@ -795,6 +797,16 @@ public class PatternHandler : MonoBehaviour
             bool current = node.owner == target && node.position == target.CurrentPosition;
             node.view.SetQueued(!current);
         }
+    }
+
+    // 대기 숫자 = 같은 패턴의 다음 노드, 마지막이면 큐에 선 다음 패턴의 첫 노드(연타는 숫자가 키가 아니라 없음).
+    private int? NextLaneKey(ActivePattern target)
+    {
+        if (!target.IsMash && target.CurrentPosition + 1 < target.NodeCount)
+            return target.GetPointIndex(target.CurrentPosition + 1);
+        if (activePatterns.Count > 1 && !activePatterns[1].IsMash)
+            return activePatterns[1].GetPointIndex(0);
+        return null;
     }
 
     /// <summary>키패드 배치 방향(키 0 = 좌하 … 8 = 우상, 4 = 0). §1-1의 "칼이 끝나는 방향"과 같은 축 — 베어짐 칼선(<see cref="KeyLaneView"/>)도 이것을 쓴다.</summary>
@@ -1002,23 +1014,15 @@ public class PatternHandler : MonoBehaviour
     private void SpawnFocusRing(ActivePattern owner, int position, float duration)
     {
         int pointIndex = owner.GetPointIndex(position);
-        Color color = focusRingColorPalette != null && focusRingColorPalette.Length > 0
-            ? focusRingColorPalette[spawnCounter % focusRingColorPalette.Length]
-            : Color.white;
-        spawnCounter++;
-
         Vector2 targetLocalPos = LaneLocal();
         NodeType nodeType = owner.GetNodeType(position);
 
         var ring = Pool.Instance.Get<FocusRingView>(PoolKey.FocusRing, r =>
         {
             r.transform.SetParent(focusRingParent, false);
-            r.Initialize(pointIndex + 1, color, nodeType, targetLocalPos, duration);
+            r.Initialize(pointIndex + 1, null, nodeType, targetLocalPos, duration);
         });
         ring.OnArrived += HandleFocusRingArrived;
-
-        // 연타 표시는 키 숫자를 달지 않는다 — 남은 타수는 가운데 숫자(keyLane)가 든다.
-        if (owner.IsMash) ring.HideKeyNumber();
 
         activeFocusRings.Add(new ActiveNode { owner = owner, position = position, view = ring });
 

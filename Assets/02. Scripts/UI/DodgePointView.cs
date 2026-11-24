@@ -97,7 +97,6 @@ public class DodgePointView : MonoBehaviour, IPointerDownHandler
             // 패턴 링과 같은 프리팹이라 양옆 표시가 아이콘으로 다가온다(docs/FocusRingLane — 레인 전용 뷰가 생기면 다시 본다).
             r.Initialize(1, ringColor, NodeType.Start, Vector2.zero, duration);
         });
-        ring.HideKeyNumber();
     }
 
     /// <summary>닷지 포인트를 걷는다. 성패 어느 쪽이든 같은 정리를 탄다.</summary>

@@ -20,9 +20,18 @@ public class KeyLaneCutPiece : MonoBehaviour
 
     private RectTransform Root => (RectTransform)transform;
 
+    private Color baseColor;
+    private bool baseColorCached;
+
     /// <param name="alpha">시작 알파 — 첫 프레임부터 이 값으로 그린다(Update가 이미 지난 프레임에 1로 번쩍이지 않게, QA BUG-05).</param>
-    public void Begin(string text, float angle, bool showSlash, float alpha)
+    /// <param name="color">숫자 색. null이면 템플릿 색(Perfect 정타만 칠한다).</param>
+    public void Begin(string text, float angle, bool showSlash, float alpha, Color? color = null)
     {
+        if (!baseColorCached && labelA != null) { baseColor = labelA.color; baseColorCached = true; }
+        Color c = color ?? baseColor;
+        if (labelA != null) labelA.color = c;
+        if (labelB != null) labelB.color = c;
+
         gameObject.SetActive(true);
         Root.localRotation = Quaternion.Euler(0f, 0f, angle);
 

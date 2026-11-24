@@ -1895,8 +1895,10 @@ namespace EnemySpace
                 nodeEndRel = DuelGap.NodeEndRelOf(info.NodeTimes),
 
                 // 적이 공격자일 때만 적 클립을 재생한다. 플레이어가 공격자면 적은 무방비로 서 있는다.
+                // 방어 패턴의 마지막 노드도 그 키의 적 공격(docs/DefenseNodeAttack D2), 없으면 패턴의 EnemyAttack.
                 attack = info.Template != null && info.Template.Attacker == Attacker.Enemy
-                    ? info.Template.EnemyAttack
+                    ? (keySlashSet != null ? keySlashSet.GuardEnemyClip(info.Template, info.Template.AllData.Count - 1) : null)
+                      ?? info.Template.EnemyAttack
                     : null
             };
             reservations.Add(reservation);
@@ -2318,9 +2320,12 @@ namespace EnemySpace
             var variant = head.lastVariant;
             // 방어 — 막기 변주의 적 클립(막히는 공격)만 튼다. 없으면 적 합 그대로다 — 기본 맞는 동작으로 폴백하면 적이 공격 대신 맞는다(docs/KeyGuard D4).
             // 예정 시작은 맞은 게 아니다 — 변주에 짝 안무(적 클립)가 있을 때만 튼다. 세트 기본 맞는 동작은 적중 전용(docs/ComboAlwaysPlay D6).
-            var hitClip = guard || info.Kind == KeySlashKind.Scheduled
-                ? (variant != null && variant.HasEnemyClip ? variant.enemyClip : null)
-                : keySlashSet.HitClipOf(variant);
+            // 방어 — 적 동작은 노드에 편성된 키가 정한다(docs/DefenseNodeAttack D2). 없으면 그 노드의 적 합으로 넘긴다(아래 return).
+            var hitClip = guard
+                ? keySlashSet.GuardEnemyClip(info.Template, info.NodePosition)
+                : info.Kind == KeySlashKind.Scheduled
+                    ? (variant != null && variant.HasEnemyClip ? variant.enemyClip : null)
+                    : keySlashSet.HitClipOf(variant);
             if (hitClip == null || variant?.clip == null || !variant.clip.IsUsable) return;
 
             float now = Time.time;
@@ -2398,7 +2403,11 @@ namespace EnemySpace
             // 그 노드에 키 반응(맞는 동작)이 이미 나갔다 — 반응이 이긴다(docs/KeySlashTool D18).
             if (info.NodePosition == head.keyReactionNode) return;
 
-            var clip = info.ResolveClip(info.Template.EnemyExchangeClips, player: false);
+            // 방어 패턴 — 노드 키의 적 공격이 먼저, 없으면 패턴 적 합(docs/DefenseNodeAttack D2).
+            var clip = AttackerOf(info.Template) == Attacker.Enemy && keySlashSet != null
+                ? keySlashSet.GuardEnemyClip(info.Template, info.NodePosition)
+                : null;
+            clip ??= info.ResolveClip(info.Template.EnemyExchangeClips, player: false);
             if (clip == null) return;
 
             float speed = clip.Speed * BeatClip.PlaySpeed(ClipSequence.AuthoredDuration(clip), clip.Beats, info.Bpm);
