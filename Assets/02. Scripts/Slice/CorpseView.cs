@@ -49,6 +49,49 @@ namespace SliceSpace
         /// 태워 없애기 시작. <b>흩어진 조각까지 전부 포함한다</b> —
         /// 조각은 <see cref="SlicePiece.Launch"/>에서 부모를 떠나므로 계층을 훑어서는 못 찾는다.
         /// </summary>
+        private readonly List<Renderer> dissolveExtras = new List<Renderer>();
+        private readonly List<(Renderer renderer, Material[] original)> remapped = new List<(Renderer, Material[])>();
+
+        /// <summary>
+        /// 조각 머티리얼을 바꿔 낀다(같은 시체 세트를 색만 다른 적 종류가 나눠 쓸 때 — EnemyDefinition.materialSwaps).
+        /// 원본은 기억해 두고 <see cref="ResetState"/>에서 되돌린다(같은 시체를 다른 종류가 다시 빌린다).
+        /// </summary>
+        public void RemapMaterials(System.Func<Material, Material> remap)
+        {
+            if (remap == null || pieces == null) return;
+
+            foreach (var piece in pieces)
+            {
+                if (piece == null) continue;
+                piece.GetComponentsInChildren(true, cachedRenderers);
+
+                foreach (var r in cachedRenderers)
+                {
+                    if (r is ParticleSystemRenderer) continue;
+
+                    var original = r.sharedMaterials;
+                    Material[] next = null;
+                    for (int i = 0; i < original.Length; i++)
+                    {
+                        var m = remap(original[i]);
+                        if (m == original[i]) continue;
+                        if (next == null) next = (Material[])original.Clone();
+                        next[i] = m;
+                    }
+
+                    if (next == null) continue;
+                    remapped.Add((r, original));
+                    r.sharedMaterials = next;
+                }
+            }
+        }
+
+        /// <summary>시체 밖이지만 시체와 같이 소멸해야 하는 렌더러를 더한다(놓친 칼). 반납(<see cref="ResetState"/>)에서 비운다.</summary>
+        public void AddDissolveExtras(IEnumerable<Renderer> extras)
+        {
+            if (extras != null) dissolveExtras.AddRange(extras);
+        }
+
         public void Dissolve(float duration, Material dissolveMaterial)
         {
             if (dissolving) return;
@@ -68,6 +111,9 @@ namespace SliceSpace
                     foreach (var r in cachedRenderers) dissolveRenderers.Add(r);
                 }
             }
+
+            // 시체 밖이지만 같이 사라져야 하는 것(놓친 칼 — EnemySpace.WeaponDrop)
+            foreach (var r in dissolveExtras) if (r != null) dissolveRenderers.Add(r);
 
             // 출혈 파티클은 소멸 대상이 아니다 — 머티리얼을 갈아끼우면 피가 통째로 사라진다.
             dissolveRenderers.RemoveAll(r => r is ParticleSystemRenderer);
@@ -269,6 +315,11 @@ namespace SliceSpace
             // pieces가 비어도 반드시 돌려야 하므로 조기 return보다 앞이다.
             dissolveSwap.Restore();
             dissolveRenderers.Clear();
+            dissolveExtras.Clear();
+
+            // 종류별 색 바꿔치기를 되돌린다 — 소멸 스왑 원복 <b>뒤</b>(그쪽은 바꿔 낀 색으로 돌려놓는다).
+            foreach (var (r, original) in remapped) if (r != null) r.sharedMaterials = original;
+            remapped.Clear();
             dissolving = false;
 
             // ⚠ 조각을 제자리로 되돌리기 <b>전에</b> 떼어낸다 — 안 떼면 출혈 이펙트가 시체와 함께 반납돼

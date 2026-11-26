@@ -50,6 +50,9 @@ namespace EnemySpace
 
             corpse.view.ResetState(frozenMeshPool);
             pool.Release(corpse.view.gameObject);
+
+            // 칼은 시체와 같이 사라진다 — 머티리얼은 시체 ResetState가 소멸 스왑과 함께 되돌렸다.
+            if (corpse.weapon != null) corpse.weapon.Return();
         }
 
         private void RecycleDissolved()

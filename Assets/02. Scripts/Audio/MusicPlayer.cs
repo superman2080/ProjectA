@@ -36,6 +36,24 @@ public class MusicPlayer : MusicPlayerBase
 
     private bool warnedNoClock;
 
+    private float fadeFactor = 1f;
+
+    /// <summary>
+    /// 연출 페이드 계수(0~1, 기본 1). <b>페이드는 여기로만 건다</b> — <c>audioSource.volume</c>의 주인은
+    /// <see cref="MusicPlayerBase"/>라 직접 쓰면 Music 채널 변경 때 되돌아간다(<c>ChartPlayer.fadeFactor</c>와 같은 모양).
+    /// </summary>
+    public float FadeFactor
+    {
+        get => fadeFactor;
+        set
+        {
+            fadeFactor = Mathf.Clamp01(value);
+            ApplyMusicVolume();
+        }
+    }
+
+    protected override float VolumeFactor => fadeFactor;
+
     /// <summary>
     /// <see cref="Time.time"/> 기준 시각 <paramref name="earliest"/> 이후의 첫 박(또는 첫 <paramref name="beatsPerUnit"/>박 단위)의 <see cref="Time.time"/>.
     ///

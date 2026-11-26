@@ -33,6 +33,9 @@ public class DialogUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI dialogScript;
     [SerializeField] private Button nextDialog;
 
+    [Tooltip("화자 이름 → 글자마다 나는 짧은 음(docs/TutorialScenario I-1). 비우면 무음.")]
+    [SerializeField] private DialogVoiceTable voices;
+
     private readonly Queue<DialogData> dialogQueue = new Queue<DialogData>();
     private Coroutine dialogCoroutine;
 
@@ -207,6 +210,8 @@ public class DialogUI : MonoBehaviour
         WaitForSecondsRealtime waitTime = new WaitForSecondsRealtime(
             visibleCount > 0 ? data.printTime / visibleCount : data.printTime);
 
+        DialogVoice voice = voices != null ? voices.Resolve(data.name) : null;
+
         int printed = 0;
         for (int i = 0; i < data.script.Length; i++)
         {
@@ -223,6 +228,7 @@ public class DialogUI : MonoBehaviour
             }
 
             dialogScript.text += data.script[i];
+            if (voice != null) voice.OnCharacter(printed, data.script[i]);
             printed++;
             progress = visibleCount > 0 ? printed / (float)visibleCount : 1f;
 

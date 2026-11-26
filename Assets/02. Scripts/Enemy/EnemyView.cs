@@ -158,6 +158,15 @@ namespace EnemySpace
                  "⚠ 레이어를 못 찾으면 강조 기능만 조용히 꺼진다(배선 누락 규율).")]
         [SerializeField] private string highlightLayerName = "AmbushOutline";
 
+        [Header("Weapon Drop")]
+        [Tooltip("처치(절단) 순간 떨어뜨릴 칼. 비우면 칼은 몸과 함께 사라진다(기존 동작).\n" +
+                 "생성 시점에 이 칼의 사본을 하나 만들어 두고 그것을 떨어뜨린다 — 곡 도중 Instantiate 금지(§5). " +
+                 "바닥 칼은 시체가 사라질 때 같이 사라진다(docs/TutorialScenario H-5).")]
+        [SerializeField] private Transform droppedWeapon;
+
+        private WeaponDrop weaponDrop;
+        private Vector3 weaponPosition, weaponPrevPosition;
+
         /// <summary>현재 단계. 디렉터가 배정 가능 여부를 판단하는 데 쓴다.</summary>
         public Phase Current { get; private set; } = Phase.RingIdle;
 
@@ -339,6 +348,12 @@ namespace EnemySpace
             warpSpans = new float[renderers.Length];
             warpCenters = new Vector3[renderers.Length];
 
+            originalMaterials = new Material[renderers.Length][];
+            for (int i = 0; i < renderers.Length; i++) originalMaterials[i] = renderers[i].sharedMaterials;
+
+            // ⚠ renderers를 모은 뒤에 만든다 — 사본이 소멸·등장·강조 대상에 섞이지 않게.
+            CreateWeaponDrop();
+
             // ⚠ 원래 레이어는 여기서 딱 한 번 잡는다. 강조를 켤 때 읽으면 이미 켜진 상태에서 또 켰을 때
             // 강조 레이어 자신이 '원래 값'으로 기록돼 영영 원복이 안 된다.
             normalLayer = gameObject.layer;
@@ -365,6 +380,7 @@ namespace EnemySpace
             Definition = definition;
             RingAngle = ringAngle;
             RingPosition = ringPosition;
+            ApplyMaterialSwaps(definition);
 
             hasPendingAttack = false;
             hasPendingReaction = false;
@@ -1421,6 +1437,72 @@ namespace EnemySpace
         public bool DissolveFinished => dissolving && Time.time >= dissolveStart + dissolveDuration;
 
         // ── 루프 ────────────────────────────────────────────────────────────────
+
+        private Material[][] originalMaterials;
+        private bool materialsSwapped;
+
+        /// <summary>
+        /// 종류의 머티리얼 바꿔치기를 건다(<see cref="EnemyDefinition.Remap"/>). <b>대여마다 원본에서 다시 만든다</b> —
+        /// 같은 프리팹을 여러 종류가 나눠 써서 풀의 인스턴스가 이전 종류의 색을 물려받으면 안 된다(§10).
+        /// </summary>
+        private void ApplyMaterialSwaps(EnemyDefinition definition)
+        {
+            if (originalMaterials == null) return;
+            bool swap = definition != null && definition.HasMaterialSwaps;
+            if (!swap && !materialsSwapped) return;
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var source = originalMaterials[i];
+                if (!swap) { renderers[i].sharedMaterials = source; continue; }
+
+                var next = new Material[source.Length];
+                for (int k = 0; k < source.Length; k++) next[k] = definition.Remap(source[k]);
+                renderers[i].sharedMaterials = next;
+            }
+
+            materialsSwapped = swap;
+        }
+
+        private void CreateWeaponDrop()
+        {
+            if (droppedWeapon == null) return;
+
+            // 원본을 잠깐 끄고 복제한다 — 사본의 트레일 등이 Awake에서 자기 리소스를 만들기 전에 떼기 위해.
+            // ponytail: 풀 루트가 꺼져 있어 이 Awake는 첫 대여 때 돈다 — 곡 도중 보충 대여면 그 한 번이 히치다(지금은 튜토리얼 자리 배치만 쓴다).
+            bool wasActive = droppedWeapon.gameObject.activeSelf;
+            droppedWeapon.gameObject.SetActive(false);
+            var copy = Instantiate(droppedWeapon.gameObject, transform);
+            droppedWeapon.gameObject.SetActive(wasActive);
+
+            copy.name = droppedWeapon.name + "_Drop";
+            // 사본은 칼 모양만 — 트레일 같은 동작 컴포넌트는 뗀다
+            foreach (var mb in copy.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(mb);
+            weaponDrop = copy.AddComponent<WeaponDrop>();
+            weaponDrop.Init(transform);
+        }
+
+        /// <summary>
+        /// 칼을 놓는다 — 사본을 지금 칼 자리에서 떨어뜨리고 돌려준다. 칼이 없거나 사본이 아직 바닥에 있으면 null.
+        /// 절단 순간(<c>EnemyDirector.SwapToCorpse</c>) 산 적을 풀로 돌려보내기 <b>전에</b> 부른다.
+        /// </summary>
+        public WeaponDrop DropWeapon(float groundY)
+        {
+            if (weaponDrop == null || droppedWeapon == null || weaponDrop.InUse) return null;
+
+            float dt = Mathf.Max(Time.deltaTime, 1e-3f);
+            Vector3 velocity = (weaponPosition - weaponPrevPosition) / dt;
+            weaponDrop.Begin(droppedWeapon.position, droppedWeapon.rotation, velocity, groundY);
+            return weaponDrop;
+        }
+
+        void LateUpdate()
+        {
+            // 놓는 순간의 칼 속도 — 마지막 두 프레임의 위치 차(애니메이션이 끝난 뒤 위치)
+            if (droppedWeapon == null) return;
+            weaponPrevPosition = weaponPosition;
+            weaponPosition = droppedWeapon.position;
+        }
 
         void Update()
         {

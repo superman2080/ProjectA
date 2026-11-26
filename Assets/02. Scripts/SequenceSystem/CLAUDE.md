@@ -15,11 +15,19 @@
 - **⚠ `IState`/`StateMachine`(`02. Scripts/StateMachine/`)을 공유하지 않는다** — 시퀀스는 선형 큐라 그쪽 기능이 전부 죽고 빈 구현만 붙는다. **그 FSM은 현재 사용처가 0이다**. 전이 구성은 **실행 전에 확정한다**(해제 API를 두지 않는 이유, 헤더 주석에 있다).
 - **Timeline은 아래 계층이다 — 시퀀스가 위.** `TimelineStep`이 Timeline을 부르고 **Timeline은 시퀀스를 부르지 않는다**(양방향이면 주인이 둘이 된다). 조건부 대기·분기·대사는 시퀀스가, 정해진 시간축 연출·카메라 워크는 Timeline이 맡는다.
   - **트랙 바인딩은 `PlayableDirector`가 든다** — 우리는 *"어느 director인가"*만 배선한다.
-  - 타입이 `TimelineAsset`이 아니라 **`PlayableAsset`**이다(Timeline 패키지 의존이 안 생긴다). `extrapolationMode`는 재생 시작 시 코드가 `None`으로 못박는다 — 다른 값이면 **스텝이 영원히 안 끝난다.**
+  - 타입이 `TimelineAsset`이 아니라 **`PlayableAsset`**이다(Timeline 패키지 의존이 안 생긴다). `extrapolationMode`는 재생 시작 시 코드가 `None`으로 못박는다 — 다른 값이면 **스텝이 영원히 안 끝난다.** ⚠ `Play()`한 프레임엔 `state`가 아직 Playing이 아닐 수 있어(씬 첫 프레임) 그 프레임의 상태 폴링을 버린다(`enterFrame`).
   - ⚠ Timeline Signal이 필요하면 `runner.SetFlag(...)`를 부르는 **단방향**으로만 붙인다(`WaitFlagStep`이 받는다).
 - **`WaitFlagStep`이 "스텝이 콜백을 직접 못 받는 조건"의 답이다** — 트리거 볼륨 진입, 버튼 누르기. 씬 쪽이 `SequenceRunner.SetFlag(name)`을 부르면 통과한다(폴링).
 - **씬 뷰 핸들** — 러너를 선택하면 모든 `MoveToStep` 목적지에 `Handles.PositionHandle`이 뜨고 목적지들을 잇는 경로 폴리라인이 그려진다.
+- **플레이어가 나오는 컷신은 대역 + Timeline이다**(docs/TutorialScenario E) — 전투 플레이어 Animator는 `CharacterActionPlayer`가 몰아 Timeline Animation 트랙을 붙이면 주인이 둘이 된다. 그래서 **전투 컴포넌트 없는 대역 모델**(예: `Garage/Kira_CutsceneDouble`)을 Timeline이 몰고, 컷신 클립·경로는 대역과 Timeline 에셋에만 둔다(전투 프리팹에 안 섞는다).
+  - 대역 루트 = **위치 경로 전용** Animator(`Drop_Path.anim`, 클립의 `removeStartOffset` 끔 — 켜면 상대 좌표가 된다), 자식 `Model` = 인간형 클립 전용. 둘로 나눠 서로의 루트를 안 덮어쓴다.
+  - 넘겨주기는 `CutsceneDouble`(`Character/`)이 한다 — Activation 트랙이 켜면 진짜 플레이어의 **렌더러만** 끄고(GameObject를 끄면 구독이 풀린다), 끄면(Post-playback Inactive · `Stop`도 같다) 플레이어를 `handOffPoint` 자리·방위로 옮기고 되켠다. ⚠ 게임 카메라가 플레이어를 따라가므로 **끝 블렌드 전에 Signal로 `MovePlayerHere`를 불러** 숨은 플레이어를 미리 옮긴다(안 그러면 블렌드가 빈 자리를 비춘다).
+  - **`TimelineStep.cutsceneMode`** — 켜면 재생 동안 `PlayerMode.Cutscene`(무버·숫자키 차단), `Exit`에서 이전 모드로. `Keep` 시퀀스 안의 컷신 구간에 쓴다. ⚠ 모드 복원은 `director.Stop()` **뒤**다(대역이 플레이어를 옮긴 뒤 무버가 잡게).
+  - ⚠ 컷신을 따라가는 vcam의 타깃은 **대역**이다(진짜 플레이어는 숨은 채 제자리에 있다). 컷신 vcam 평소 우선순위는 −1(게임플레이 vcam 0보다 낮게 — Timeline 밖에서 안 이기게).
 - **대사 창은 `DialogUI` 하나이고 정적 `Instance`로 찾는다.** `Singleton<T>`는 없을 때 **빈 게임오브젝트를 만들어 내서** 안 쓴다 — `null`이면 `DialogStep`이 에러를 찍고 그 스텝만 건너뛴다. ⚠ 정렬 순서는 **`Canvas` 컴포넌트가 소유한다**. ⚠ 참조가 비면 `Awake`가 에러를 찍고 멈춘다 — 이름으로 자동 배선하지 않는다(인스펙터 배선을 덮어쓴다).
   - **⚠ UI 레지스트리(`UIManager`/`SubUIManager`)를 다시 만들지 않는다** — 실제 클라이언트가 여럿 모일 때까지. 특히 **`ScoreHudView`는 넣으면 안 된다** — `SetActive(false)`로 감추면 `OnDisable`이 구독을 풀어 점수 변화를 놓친다(§14). 새 화면(결과·일시정지·수집)도 같은 정적 접근자 4줄을 쓴다.
+- **전투 중 적 대사는 `DialogUI`가 아니라 `CombatBarkView`(화면 오른쪽)다**(docs/TutorialScenario C) — `BarkStep`이 줄을 넘기고 **즉시 끝난다**(드릴이 바로 이어진다). 칸은 최대 3개(넘치면 가장 오래된 것 제거), 새 칸이 오면 위로 감속 이동하며 흐려지고(알파 1 · 0.55 · 0.3), **최신 칸은 최소 1초 보인다**(그 전에 온 줄은 창의 대기열에서 기다린다). 시간은 `Time.deltaTime`(일시정지에 같이 멈춘다). 접근은 `DialogUI`와 같은 정적 `Instance`.
+- **소리 페이드는 `AudioFadeStep`**(docs/TutorialScenario F) — 슬롯의 AudioSource를 목표 음량까지(+선택 로우패스로 먹먹하게) 바꾼다. 진행은 대상에 런타임으로 붙는 `AudioFadeDriver`가 하므로 `waitForEnd`를 끄면 시퀀스가 먼저 가도 페이드가 이어진다. ⚠ 대상에 `MusicPlayer`가 있으면 `volume`이 아니라 **`MusicPlayer.FadeFactor`**를 움직인다(`MusicPlayerBase`가 음량의 주인 — 직접 쓰면 Music 채널 변경 때 되돌아간다). ⚠ 슬롯에는 **GameObject**를 배선한다(`Resolve`는 GameObject에서만 컴포넌트를 찾는다). 시간은 `Time.deltaTime`.
+- **대화음**(docs/TutorialScenario I-1) — 글자가 찍힐 때마다 화자 목소리(`DialogVoice`: 클립 · 음높이 · 흔들림 · N글자마다)가 난다. 화자는 **이름 문자열**로 고른다(`DialogVoiceTable` — `DialogData.name` · `BarkLine.speaker`, 없으면 기본 목소리) → 대사 데이터는 고칠 곳이 없다. `DialogUI`는 타자기 루프에서, `CombatBarkView`는 자기 타자기(TMP `maxVisibleCharacters`, 음량 낮춤)에서 부른다. 재생은 `SfxManager`(Sfx 채널). ⚠ **가이드 바크(`BarkLine.guide`)는 한 번에 다 뜨고 무음**이다. 넘김으로 전문이 한 번에 찰 때도 무음.
 - **씬에 배선된 시퀀스는 `Tutorial` 씬의 `Seq_Tutorial` 하나다**(§9-1). `SequenceRunner.Play()`를 부르는 것은 `SequenceZoneTrigger`(§9)이고 — **`EncounterDirector`가 아니다**(그쪽은 전투 진입만 맡는다) — 그 시퀀스의 마지막 `UnlockStep`이 다음 무대를 연다.
 - 사용법: `docs/!Guides/Guide_SequenceSystem.md` / 상세: `docs/GameFramework/`

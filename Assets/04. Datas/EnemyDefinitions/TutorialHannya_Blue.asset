@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be286b99322153c4c8dc1002f0d802eb, type: 3}
+  m_Name: TutorialHannya_Blue
+  m_EditorClassIdentifier: Assembly-CSharp::EnemySpace.EnemyDefinition
+  prefab: {fileID: 4985760489124392547, guid: e47302360baf02e4881a23dd835504ba, type: 3}
+  deathSliceSet: {fileID: 11400000, guid: 93162c60e3701804aaa76f85d383da99, type: 2}
+  deathSliceSets:
+  - {fileID: 11400000, guid: 93162c60e3701804aaa76f85d383da99, type: 2}
+  - {fileID: 11400000, guid: 850e5a2737854754f8408613109bc0c9, type: 2}
+  - {fileID: 11400000, guid: a7286dae8230e354caf94557e32fd3aa, type: 2}
+  - {fileID: 11400000, guid: e6e42c9923ce8644ab775d73c8b4b3fa, type: 2}
+  - {fileID: 11400000, guid: d21c3be1d3ef66d498cf174dc0ad0317, type: 2}
+  - {fileID: 11400000, guid: b81bcb1c271d7664ba9f56dae37a8c37, type: 2}
+  - {fileID: 11400000, guid: cbf80426d01bf0145a623a6f331ecc6a, type: 2}
+  - {fileID: 11400000, guid: 778966465c28e8d41a6d047fe0a89700, type: 2}
+  - {fileID: 11400000, guid: ed6f8bff6a812b24f87dba5ba37cc4a0, type: 2}
+  - {fileID: 11400000, guid: bdf2331083cb1bc4b815cf35be02f98d, type: 2}
+  - {fileID: 11400000, guid: 0ebee9b181db804429424f29e885b968, type: 2}
+  - {fileID: 11400000, guid: a7c847b5bef345b4481f8664d4b1264a, type: 2}
+  ambushAttacks:
+  - clip: {fileID: 7400000, guid: f67de248f8947da40b042795e914709f, type: 2}
+    startOffset: 0
+    duration: 0.8396832
+    impactTime: 0.5923077
+    speed: 2
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  - clip: {fileID: 7400000, guid: 0e2fcbecedc05a742bfb97b18957bb73, type: 2}
+    startOffset: 0
+    duration: 0.2765859
+    impactTime: 0.1915802
+    speed: 2
+    extraImpactTimes: []
+    beats: 0
+    libraryEntryId: 
+  scaleJitter: 0.05
+  materialSwaps:
+  - from: {fileID: 2100000, guid: 75f81d352582a5c4f91aa50a62b8fb49, type: 2}
+    to: {fileID: 2100000, guid: 9077f13c540ef234e88e198fb8de44f7, type: 2}
+  initialPoolSize: 5
+  maxPoolSize: 12

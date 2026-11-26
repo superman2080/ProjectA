@@ -65,6 +65,7 @@ Assets/
 │   │   ├── ComboPostFxView.cs       # 콤보 단계 포스트FX 볼륨 웨이트(§12)
 │   │   ├── PlayerHealthBarView.cs   # 목숨 HUD(§18, CombatRig)
 │   │   ├── DialogUI.cs              # 대사 창 + DialogData(정적 Instance, §15)
+│   │   ├── CombatBarkView.cs        # 전투 대사 창(오른쪽, 3칸 · 최소 1초) + BarkLine · CombatBarkEntry(칸, §15)
 │   │   ├── ScreenFader.cs           # 씬 전환 검은 화면 + 로딩 링(Managers 안, §9-1)
 │   │   ├── TutorialDirector.cs      # 튜토리얼 씬 글루(무대 준비 · 제자리 달리기 · 첫 노드 슬로우)
 │   │   ├── TutorialHighlightView.cs # 튜토리얼 강조 링 + 한 줄 설명
@@ -77,8 +78,8 @@ Assets/
 │   │   ├── SequenceSlotAttribute.cs # 슬롯 이름 문자열 표시(드롭다운)
 │   │   ├── SequenceContext.cs       # 스텝이 씬 세계에 닿는 유일한 통로
 │   │   ├── SequenceZoneTrigger.cs   # 자리를 지나면 시퀀스 재생(onceFlag, §9)
-│   │   ├── Steps/                   # Wait · MoveTo · Dialog · WaitFlag · WaitInput · Timeline · LoadScene · ScreenFade
-│   │   │                            #   CameraShot · Highlight · SetActive · Unlock · PatternDrill · TutorialCue
+│   │   ├── Steps/                   # Wait · MoveTo · Dialog · Bark · WaitFlag · WaitInput · Timeline · LoadScene · ScreenFade
+│   │   │                            #   CameraShot · Highlight · SetActive · Unlock · PatternDrill · TutorialCue · AudioFade
 │   │   └── Editor/                  # 씬 뷰 핸들 저작(SequenceRunnerEditor) + 슬롯 드롭다운
 │   ├── StateMachine/                # 평평한 FSM(IState·StateBase·StateMachine) — ⚠ 현재 사용처 0
 │   ├── ChartGen/                    # 채보 데이터·재생·굽기
@@ -96,6 +97,7 @@ Assets/
 │   │   ├── PlayerExploreMover.cs    # 탐색 3인칭 이동 · 걷기/대시 · 납도(§18)
 │   │   ├── PlayerModeDirector.cs    # 플레이어 모드 유일 관리 지점 — 위치의 주인이 하나임을 보장
 │   │   ├── WeaponHolder.cs          # 칼·칼집 자세(전투/납도, docs/WeaponSheathe)
+│   │   ├── CutsceneDouble.cs        # 컷신 대역 ↔ 진짜 플레이어 숨기기·넘겨주기(Timeline Activation, §15)
 │   │   ├── VrmAutoBlink.cs          # VRM 눈 자동 깜빡임
 │   │   ├── SpringCenterLag.cs       # VRM 스프링 본 Center 지연
 │   │   ├── KiraExpressionTest.cs    # VRM 표정 테스트(디버그)
@@ -199,7 +201,7 @@ Assets/
 │   ├── ExploreEnemies/              # ExploreEnemyProfile
 │   ├── Slice/                       # SliceSet 굽기 산출물(각도별 · 콤보 _ComboAll/_ComboLast)
 │   ├── Sequences/{Stage}/           # SequenceAsset(§15)
-│   └── Timeline/                    # Timeline 에셋(TutorialCut)
+│   └── Timeline/                    # Timeline 에셋(TutorialCut · TL_Tutorial_GarageDrop + Drop_Path)
 ├── 05. Animations/ · 06. Models/ · 06. Sprites/ · 07. Materials/ · 09. Fonts/ · 10. Sounds/
 ├── Shaders/ · Settings/             # 셰이더 · URP 렌더러·볼륨 프로필
 └── 99. External Assets/
