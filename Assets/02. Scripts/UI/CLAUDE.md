@@ -11,7 +11,7 @@
 - **⚠ 입력 가드 둘을 건너뛴다**(§3): 승계 직후 무시(`IsWithinHandover`)와 같은 키 채터링 — 같은 키 연타가 곧 입력이다. 아무 키(1~9)나 한 타로 센다.
 - **게이지는 표시 한 쌍**(레인, 입력 마감까지 다가온다)이고 **남은 타수는 레인 가운데 숫자**(`KeyLaneView.SetMashCount`, 타격마다 펀치)다 — 키 번호 표시 설정(§1)과 무관하다. 목표 타수를 채우는 타격에 숫자가 베어지고, 못 채운 채 끝나면 떨어진다.
 - **점수는 이벤트 하나로 갈린다** — 목표 이내 타격만 `OnJudged`를 쏜다("**그 이상은 애니메이션만 나오고 점수는 안 오른다**"). `ScoreDirector`의 총량·뺄셈 좌변이 `MashTargetHits`를 본다 — **⚠ 둘이 짝이라 하나만 고치면 달성도가 1을 못 넘거나 넘어 버린다.**
-- **타격 재생은 정렬 대상이 아니다**(타격 시각을 플레이어가 정한다). `ImpactTime`을 **재생 시작점**으로 써서 와인드업을 건너뛰고 **써는 구간만** 나온다. 클립은 리스트를 **번갈아** 돈다(`hitClips` 관용구, 커서는 패턴이 바뀌면 리셋). ⚠ `isSwing: true`여야 `ApplyHitStop`의 `swingActive` 가드를 통과한다. ⚠ 결투 거리 커브(§11-9)는 연타 구간에 구동되지 않는다 — **마무리 일격 예약이 있어 `PlayerCombatMover.ResolveCurveTime`이 `IsMash`로 명시적으로 뺀다**. ⚠ 연타는 **합(§6-1)을 못 쓴다**(타격마다의 동작은 `mashStrikes`, `OnValidate`가 에러로 막는다).
+- **타격 재생은 정렬 대상이 아니다**(타격 시각을 플레이어가 정한다). `ImpactTime`을 **재생 시작점**으로 써서 와인드업을 건너뛰고 **써는 구간만** 나온다. 플레이어 클립은 **키 4 → 2 → 6 → 8 베기(키 베기 세트의 첫 변주)를 누적 타수로 돈다**(`CharacterActionPlayer.MashKeyCycle`, 세트에 없으면 패턴의 `mashStrikes` 타격 클립). ⚠ `isSwing: true`여야 `ApplyHitStop`의 `swingActive` 가드를 통과한다. ⚠ 결투 거리 커브(§11-9)는 연타 구간에 구동되지 않는다 — **마무리 일격 예약이 있어 `PlayerCombatMover.ResolveCurveTime`이 `IsMash`로 명시적으로 뺀다**. ⚠ 연타는 **합(§6-1)을 못 쓴다**(타격마다의 동작은 `mashStrikes`, `OnValidate`가 에러로 막는다).
 - **적은 타격마다 젖혀진다** — `EnemyDirector`가 `OnMashHit`을 구독해 `currentOpponent.PlayMashReaction(Pattern.EnemyHit)`. **⚠ 예약하지 않는다**(맞는 순간이 곧 지금). **⚠ `Phase`를 안 건드린다**(`Recover`로 넘기면 견제·이동이 끊긴다). **⚠ 클립은 완주하지 못한다** — 초당 8타면 앞 ~0.12초만 보이므로 **젖혀지는 동작이 클립 맨 앞에 와야 한다**.
 - **연타 실패는 물러나지 않고 제자리 패링**이다 — `ResolveRetreatDistance`가 0을 돌려주고 `EnemyView.Resolve`가 `Pattern.EnemyParry`를 고른다.
 - **히트스톱은 `minHitStopGap`이 대부분을 버린다 — 그게 의도다**(전부 멈추면 슬라이드쇼). `isMainImpact: false`라 절단을 밀지도 적을 얼리지도 않는다.
@@ -47,6 +47,11 @@
 - 판정된 링은 즉시 회수, 미입력으로 가운데에 닿은 표시는 `OnFocusRingMissedArrival` 발행 후 회수.
 - **표시 쌍은 늘 여럿이 동시에 산다(정상)** — 모든 노드가 같은 가운데로 모인다(노드 간격 0.2초·노출 0.5초면 2~3쌍). 회수는 `(owner, position)`으로 하므로 맞는 쌍만 사라진다.
 - 상세: `docs/FocusRingLane/` (구 수축 링: `docs/FocusRing/`, 구 낙하 노드: `docs/FallingNode/`)
+
+### 4-1. 폰트 (FontLibrary, docs/DialogRestyle)
+- **텍스트는 폰트를 직접 고르지 않는다** — TMP 텍스트마다 `FontRoleBinding`(역할 `FontRole`: `Body` 한글 본문 · `Display` 숫자 · 일본어 · HUD · `Basic` 라틴 · `DialogName` 대사 이름표)을 붙이고, 실제 폰트는 **`04. Datas/Resources/FontLibrary.asset` 하나**가 준다(`FontLibrary.Instance` = `Resources.Load`). 폰트를 바꿀 때 이 에셋만 고친다. 가이드: `docs/!Guides/Guide_Fonts.md`
+- **새 TMP 텍스트를 만들면 `FontRoleBinding`을 붙인다** — 한꺼번에: `Tools/Fonts/Bind TMP Texts (Open Scenes)` · `(All Prefabs)`(지금 폰트로 역할을 추정, 멱등, 프리팹 인스턴스는 프리팹 쪽에서).
+- ⚠ 바인딩은 라이브러리 폰트가 **지금 폰트와 다를 때만** 갈아 끼운다 — 다르면 머티리얼이 새 폰트 기본 머티리얼이 된다(외곽선 등 프리셋은 새 폰트용으로 다시 만든다). `FontRole` 서수가 직렬화 키다 — 새 값은 끝에.
 
 ### 8. 디버그 입력 (에디터 전용)
 - `PatternHandler`의 `#if UNITY_EDITOR` 블록 + `PatternHandlerEditor` 커스텀 인스펙터. **빌드에는 포함되지 않는다.**

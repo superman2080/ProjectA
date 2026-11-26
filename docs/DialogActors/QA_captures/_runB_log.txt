@@ -1,0 +1,14 @@
+257.311 f14667 scene=Explore_Stage1 canvas=DialogCanvas mode=ScreenSpaceOverlay sort=10 parentCanvasOfDialog=DialogCanvas
+258.691 f14668 ShowPrompt; dialogActive=True text=탐색 프롬프트 확인용 한 줄
+260.194 f14776 capture re_prompt alpha=1 markActive=False
+261.199 f14815 SetDialog len5=396
+262.408 f14919 line1 typing=False markActive(before advance)=True
+262.408 f14919 IMMEDIATELY after Advance: markActive=False typing=True text=오늘 밤은 
+262.458 f14920 next frame markActive=False typing=True
+264.262 f15030 long5: lineCount=4 preferredH=311 rectH=200 autoSize=True fontSize=38.8 overflow=Ellipsis truncated=False visible=2147483647 markActive=True
+264.262 f15030 textBounds size=(2805.11, 199.95, 0.00) rectSize=(2810.00, 200.00)
+264.769 f15042 onFinished
+264.769 f15042 Advance -> close
+266.279 f15180 after dialog: text=탐색 프롬프트 확인용 한 줄 alpha=1
+266.888 f15208 HidePrompt
+267.891 f15307 after hide: dialogActive=True alpha=1

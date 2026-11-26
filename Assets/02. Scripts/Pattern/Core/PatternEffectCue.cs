@@ -195,7 +195,7 @@ namespace PatternSpace
         public string LibraryEntryId => libraryEntryId;
         public bool IsLinked => !string.IsNullOrEmpty(libraryEntryId);
 
-#if UNITY_EDITOR
+        // 아래 둘은 이름과 달리 런타임에도 쓴다 — PatternEffectDirector의 공통 정타 큐가 시작 때 라이브러리 값을 받는다.
         /// <summary>
         /// 라이브러리가 소유하는 필드("무엇을")만 <paramref name="source"/>에서 복사한다(docs/EffectLibrary D2).
         /// 앵커·위치 보정·조건·시각은 큐가 소유하므로 건드리지 않는다. 바뀐 게 있으면 true.
@@ -219,6 +219,8 @@ namespace PatternSpace
             source != null && prefab == source.prefab && sfx == source.sfx &&
             sfxVolume == source.sfxVolume && sfxPitch == source.sfxPitch &&
             scale == source.scale && speed == source.speed && poolSize == source.poolSize;
+
+#if UNITY_EDITOR
 
         /// <summary>값 사본(전부 값 타입·에셋 참조라 얕은 복사로 충분하다).</summary>
         public PatternEffectCue EditorClone() => (PatternEffectCue)MemberwiseClone();

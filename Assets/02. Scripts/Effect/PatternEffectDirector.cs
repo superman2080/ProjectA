@@ -48,6 +48,11 @@ public class PatternEffectDirector : MonoBehaviour
     [Tooltip("이펙트 라이브러리. 원소 전부를 원소의 풀 크기만큼 프리웜한다 — 풀 크기의 주인(docs/EffectLibrary D4).")]
     [SerializeField] private EffectLibrary library;
 
+    [Tooltip("일반 공격 패턴(Attacker.Player · 콤보 아님)에서 정타의 칼이 닿는 순간마다 뜨는 공통 큐 — 패턴 에셋에 안 넣는다.\n" +
+             "타이밍·조건 칸은 무시한다(언제나 NodeImpact · 정타). 프리팹이 비면 무연출.\n" +
+             "라이브러리에 연결(libraryEntryId)돼 있으면 시작 때 그 원소의 프리팹·소리·크기·배속·풀을 받는다.")]
+    [SerializeField] private PatternEffectCue matchedHitCue;
+
     [Tooltip("라이브러리에 연결되지 않은 큐를 쓰는 패턴들. 곡 도중 Instantiate는 히치(=판정 손실)다.\n" +
              "라이브러리와 겹쳐도 안전하다(풀이 큰 상한을 유지한다).")]
     [SerializeField] private Pattern[] prewarmPatterns;
@@ -111,6 +116,9 @@ public class PatternEffectDirector : MonoBehaviour
     }
 
     private readonly List<NodeImpactShot> nodeImpacts = new List<NodeImpactShot>();
+
+    /// <summary>정타 피 튀김을 다음 노트보다 이만큼(초) 먼저 낸다 — 다음 입력(Good 창 0.1초만큼 일찍 올 수 있다)이 예약을 지우기 전에.</summary>
+    private const float MatchedHitLead = 0.1f;
 
     // 프리팹별 뷰 풀. EffectManager와 같은 구현을 공유한다.
     private CanvasEffectPool pool;
@@ -404,13 +412,25 @@ public class PatternEffectDirector : MonoBehaviour
 
         var cues = info.Template.EffectCues;
         var set = enemyDirector != null ? enemyDirector.KeySlashSet : null;
-        if (cues == null || set == null) return;
+        if (set == null) return;
 
         var variant = set.Resolve(info);
         if (variant?.clip == null || !variant.clip.IsUsable) return;
 
         float impactAt = KeySlashPlayback.Resolve(variant.clip, info, Time.time, Time.deltaTime).ImpactAt;
         bool matched = info.Kind == KeySlashKind.Matched;
+
+        if (matched && matchedHitCue != null && matchedHitCue.IsUsable
+            && info.Template.Attacker == Attacker.Player && !info.Template.HasCombo)
+        {
+            // 정타 피 튀김은 노드마다 반드시 뜬다 — 준비 동작이 긴 베기(키 7 · 8 등)는 칼이 닿기 전에 다음 노트가 와서
+            // 위의 '새 입력이 앞 예약을 버린다' 규칙에 지워졌다(마지막 노드만 떴다). 다음 노트 직전으로 당긴다.
+            float fireTime = impactAt + matchedHitCue.TimeOffset;
+            if (info.NextNoteTime > Time.time) fireTime = Mathf.Min(fireTime, info.NextNoteTime - MatchedHitLead);
+            nodeImpacts.Add(new NodeImpactShot { cue = matchedHitCue, fireTime = fireTime });
+        }
+
+        if (cues == null) return;
 
         for (int i = 0; i < cues.Count; i++)
         {
@@ -609,9 +629,15 @@ public class PatternEffectDirector : MonoBehaviour
 
     private void Prewarm()
     {
+        // 공통 정타 큐는 라이브러리 원소를 따른다 — "무엇을"(프리팹·소리·크기·배속·풀)만 받고 앵커·위치는 씬 값.
+        if (library != null && matchedHitCue != null && matchedHitCue.IsLinked)
+            matchedHitCue.EditorApplyLibraryValues(library.Find(matchedHitCue.LibraryEntryId)?.Cue);
+
         if (library != null)
             foreach (var entry in library.Entries)
                 if (entry != null) PrewarmCue(entry.Cue);
+
+        PrewarmCue(matchedHitCue);
 
         if (prewarmPatterns == null) return;
 

@@ -18,6 +18,7 @@
 - **확장 포인트**: `OnSwingBegan` / `OnSwingEnded` — 스윙(베기) 트림 구간의 시작·끝. **성공 베기에서만** 발행되고(피격 클립은 제외), **인터럽트(연계·미스)에서도 종료가 나온다**. ⚠ 지금은 **구독자가 없다** — 그래도 `swingActive` 플래그가 히트스톱 가드로 쓰이므로 발행 경로를 지우면 안 된다.
 - **⚠ 칼은 손 뼈에 붙어 있다**(`Player_KiraGirl`: `hand.R/WeaponSocket_R`, 칼집 `hips/WeaponSocket_Waist`, docs/PlayerModelSwap). **납도 자세·Release에서는 `WeaponHolder`가 월드 자세를 덮어쓴다**(docs/WeaponSheathe — 칼은 칼집 안 `SheathedBladeSocket`, 칼집은 `WeaponSocket_WaistSheathed`, Release는 옛 프리팹에서 구운 표, `Tools/Weapon Sheathe/Bake Player_KiraGirl`). ⚠ Animator 계층 안에서 `SetParent`로 옮기지 않는다 — 부모만 남기고 `LateUpdate`에서 자세를 쓴다. 클립의 `root/add_weapon_r/l` 커브는 옛 리그 경로라 새 모델에서 바인딩되지 않는다. 에디터 툴(`WeaponBoneBaker`·`SlashPathAnalyzer`·키 세트 굽기)은 여전히 옛 프리팹·옛 뼈 이름으로 돈다.
 - **칼날 트레일은 애니메이션 클립 이벤트가 켜고 끈다.** ⚠ **키 베기(§1-1)만 예외**다 — 이벤트가 없는 클립(MediumAttk1·2)이 있고 Start보다 뒤에 찍힌 이벤트는 준비 동작 동안 트레일을 안 켜므로, `HandleKeySlash`가 같은 메시지를 Animator 오브젝트에 보내 켜고 **그 베기의 마지막 임팩트(`KeySlashPlayback.Play.ImpactAt`)에서 끈다**(`Update`, 히트스톱 분기보다 앞). 임팩트 전에 끊기면 `RaiseSwingEnded`(인터럽트)가 끈다. 옛 설계: `docs/WeaponTrail/`
+- **⚠ 트레일은 전투 중에만 켜진다** — ① 수신기(`HS_SwordTrailAnimationEvents`)의 `workWithoutAnimation`(애니메이션 없이 상시 켜기)은 **언제나 끈다**(켜 두면 게임 시작부터 계속 그린다 — `Player_KiraGirl` · `Enemy_Samurai_Male` · 튜토리얼 플레이어가 그랬다) ② 키 베기 트레일은 판정 대상이 있을 때만(`KeySlashInfo.Template != null` — 문서 넘기기 · 탐색 키 입력은 베기만) ③ 시체 칼은 `CorpseView.Start`가 끈다(시체엔 Animator가 없어 HS가 상시 켜기 수신기를 스스로 만든다). 남는 경로는 전투 클립의 애니메이션 이벤트뿐이다.
 
 ### 6-1. 합 — 노드마다 재생되는 클립 (DuelStandoff)
 - **⚠ (docs/KeySlashCombat) 플레이어 쪽 합은 꺼졌다** — 입력이면 키 베기(§1-1)가, 무입력이면 Idle이 대신한다(`CharacterActionPlayer`가 `OnExchangeCue`를 구독하지 않는다). 아래는 **적 쪽 합**과 신호 규칙으로만 유효하다. 특별 처치 예약 중에는 적도 합을 받지 않는다.
@@ -61,6 +62,15 @@
 - **양손**: 먼저 `Grab`한 손이 주인(물체를 손 뼈 밑으로 붙인다), 다른 손은 물체 위 자기 자세를 매 프레임 따라간다. `MoveTo`는 주인 손이 받는다. ⚠ 주인 손의 IK 목표는 쥐는 순간 **고정**한다 — 손에 붙은 물체의 자세를 따라가면 IK 오차만큼 끌려간다.
 - **놓는 법**: `PutDown`(지정 자세로 옮긴 뒤 원래 부모로) · `Drop`(닫힌 식 낙하 — 바닥 = 대역 발 높이, 그보다 높은 콜라이더 면이 있으면 그 면. 콜라이더 없는 데크를 뚫지 않게 발 아래는 안 본다) · `Hide`(끈다) · `Keep`(쥔 채 IK만 해제). ⚠ 쥔 물체가 밖에서 꺼지면(시퀀스 `SetActive`) **원래 부모로 돌려놓고** 손을 스스로 놓는다(다시 켜면 제자리). ⚠ Timeline을 `Stop` 후 처음부터 다시 재생해도 손 상태는 되감지 않는다 — 마커는 지나갈 때만 발동한다(재시작이 필요한 컷은 `Release` 마커로 끝낸다).
 - **접촉점이 없는 손가락만** `LateUpdate`에서 쥐기 포즈 각도로 굽힌다(굽힘 축 = 마디 방향 × 손바닥, 각도표 `HandGrabRig.GripAngles`). Animator가 매 프레임 손가락을 다시 쓰므로 누적되지 않는다.
-- 규칙(팩스 장면에서 배운 것): 팔 IK 회전 무게 1(0.7이면 쥔 물체가 `MoveTo` 자세에서 수 cm · 수십 ° 어긋난다 — 옛 0.7은 손 축을 가정하던 때의 완화책), 힌트는 몸 바깥 · 약간 앞, 숙이는 동안 시선 무게 0.5배, 숙임 1 = 척추 45°(`maxLeanDegrees` — 책상 높이 물건은 40~45°는 숙여야 닿는다), 모든 무게 시간 보간. **닿는 범위 ≈ 어깨에서 0.65m**(숙임 포함) — 걸어가서 집는 동작은 없으니 배치로 맞춘다.
+- 규칙(팩스 장면에서 배운 것): 팔 IK 회전 무게 1(0.7이면 쥔 물체가 `MoveTo` 자세에서 수 cm · 수십 ° 어긋난다 — 옛 0.7은 손 축을 가정하던 때의 완화책), 힌트는 몸 바깥 · 약간 앞, 숙이는 동안 시선 무게 0.5배, 숙임 1 = 척추 `maxLeanDegrees`(사무실 배우 50°), 모든 무게 시간 보간. **닿는 범위 ≈ 어깨에서 0.5m**(키라 팔 0.44m + 손바닥).
+- **숙임 · 팔 무게는 마커 `duration`을 따른다**(`Reach`/`MoveTo`, 숙임은 SmoothStep) — `blendDuration`은 시선 · 놓기에만 쓴다.
+- ⚠ **숙임은 척추 한 마디(`Spine`)만 꺾는다** — 깊게 숙이면 골반 · 다리가 서 있어 어색하다. 낮은 물건은 **몸을 낮추는 동작을 같은 Timeline의 Animation 트랙에 깔고** 숙임은 0.2 ~ 0.35로 둔다(팩스: 반쯤 웅크린 정지 자세 `Kira_HalfCrouch` — StandIdle과 CrouchIdle 근육값 55% 섞기, docs/FaxWalkPickup).
+- **걸어와서 집기 = 같은 Timeline의 Animation 트랙**(배우 바인딩, `ApplySceneOffsets`) — 걷기는 루트 모션으로 옮기고, 뒤 클립은 클립 `position`에 도착 지점을 넣는다(Timeline은 클립 사이 루트 모션을 잇지 않아 안 넣으면 시작점으로 튄다). ⚠ IK 목표 커브가 없는 클립(생성한 정지 자세)과 섞이는 클립은 `applyFootIK`를 꺼야 한다 — 켜 두면 전환 중 두 발이 원점 쪽으로 끌려 뜬다.
 - 가이드: `docs/!Guides/Guide_HandGrab.md`
+
+### 6-4. 대화 배우 (DialogActor, docs/DialogActors)
+- **일반 대사(`DialogUI`) 동안 말하는 사람이 몸짓을 한다** — `DialogActor`가 `DialogUI.LineStarted`를 듣고, 줄의 화자(`DialogData.name`)가 자기(`speaker`)면 제스처 하나(직전과 다른 것), 강조 줄(`emphasis`)이면 `emphasisGestures`, 남의 줄이면 대기. 대화가 끝나면(`LineStarted(null)`) 손을 뗀다.
+- **Animator를 대화 동안만 빌린다** — 첫 줄에 원래 컨트롤러를 기억하고 공용 컨트롤러 `05. Animations/Animator/DialogActor.controller`(`Idle` · `GestureA` · `GestureB`, 제스처는 Exit Time 0.92로 Idle)의 런타임 오버라이드로 바꿨다가 되돌린다 — 대화 밖 동작은 그대로. 제스처는 A/B를 번갈아(재생 중인 상태의 클립을 갈면 튄다). ⚠ 오버라이드 키는 자리표시 클립 **이름**(`Idle` · `GestureA` · `GestureB`)이다.
+- ⚠ **전투 적에는 붙이지 않는다**(Animator 주인 `EnemyView`) — 대화 전용 모델에만. 튜토리얼: `Garage/Actor_Ono`(이미 연출 배우, Expressive 세트 + 강조 FullBody) · `Garage/Actor_TalkGuard`(`Enemy_HannyaYakuza` 사본에서 전투 컴포넌트 · 칼을 뺀 대화 전용 경호원, ToughGuy 세트 중 작은 몸짓 5개 — 낙하 Timeline 직전 시퀀스 `SetActive 'TalkGuard' = False`로 끈다).
+- 클립: `99. External Assets/Dialogue_Anims`(휴머노이드, Root Bake Into Pose — 제자리).
 

@@ -81,6 +81,7 @@ GameObject:
   - component: {fileID: 3205369140030056861}
   - component: {fileID: 1769537496978890444}
   - component: {fileID: 1635573898339408833}
+  - component: {fileID: 5503809126494869509}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -207,6 +208,19 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &5503809126494869509
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 563890755637950169}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &1186583932322329144
 GameObject:
   m_ObjectHideFlags: 0
@@ -264,11 +278,16 @@ MonoBehaviour:
   backplates:
   - {fileID: 8602892158632945933}
   - {fileID: 8945924163048685613}
+  nextOffset: {x: 0, y: 160}
+  nextTopAlpha: 0
+  nextBottomAlpha: 0.6
+  slideDuration: 0.08
   cutTemplate: {fileID: 6160905736125580644}
   cutPoolSize: 4
   cutDuration: 0.35
   cutTravel: 120
   pieceStartAlpha: 0.7
+  perfectCutColor: {r: 1, g: 0, b: 0, a: 1}
   dropTravel: 80
   shakeDuration: 0.08
   shakeAmplitude: 6
@@ -375,6 +394,7 @@ GameObject:
   - component: {fileID: 3982197291778124293}
   - component: {fileID: 6498235807555678570}
   - component: {fileID: 1992514174201323878}
+  - component: {fileID: 3270771244937414128}
   m_Layer: 5
   m_Name: KeyLabel
   m_TagString: Untagged
@@ -501,6 +521,19 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &3270771244937414128
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1434992743469182419}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &1712540367048158361
 GameObject:
   m_ObjectHideFlags: 0
@@ -512,6 +545,7 @@ GameObject:
   - component: {fileID: 1408418249590153517}
   - component: {fileID: 2584528265939451589}
   - component: {fileID: 9017341762392959182}
+  - component: {fileID: 8450713324628724899}
   m_Layer: 5
   m_Name: Label
   m_TagString: Untagged
@@ -638,6 +672,19 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &8450713324628724899
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1712540367048158361}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &3296425290288743257
 GameObject:
   m_ObjectHideFlags: 0

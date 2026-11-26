@@ -46,6 +46,7 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
     [SerializeField] private Transform rightTarget;
 
     [Header("Timing")]
+    [Tooltip("시선 무게 · 놓을 때(팔 · 숙임)의 보간 시간(초). 뻗기 · 옮기기의 팔 · 숙임은 마커 시간을 따른다.")]
     [Min(0.01f)] [SerializeField] private float blendDuration = 0.3f;
     [Tooltip("쥐는 데(손가락이 닫히는 데) 걸리는 시간(초).")]
     [Min(0.01f)] [SerializeField] private float gripDuration = 0.15f;
@@ -65,6 +66,25 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
 
     private enum Goal { None, Contact, Fixed }
 
+    /// <summary>값 하나를 정해진 시간에 SmoothStep으로 옮긴다 — 숙임이 마커 시간을 따르게(등속이면 시작·끝이 툭 끊긴다).</summary>
+    private struct Tween
+    {
+        public float value, from, to, t, duration;
+
+        public void Set(float goal, float time)
+        {
+            if (Mathf.Approximately(goal, to) && t < 1f) return;   // 같은 목표로 가는 중이면 다시 시작하지 않는다
+            from = value; to = goal; t = 0f; duration = Mathf.Max(0.01f, time);
+        }
+
+        public void Tick(float dt)
+        {
+            if (t >= 1f) { value = to; return; }
+            t = Mathf.Min(1f, t + dt / duration);
+            value = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t));
+        }
+    }
+
     private class Hand
     {
         public TwoBoneIKConstraint ik;
@@ -77,6 +97,7 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
         public Vector3[][] fingerAxes;         // 마디 로컬 굽힘 축
 
         public float weight, weightGoal, grip, gripGoal;
+        public float weightDuration = 0.3f;    // 팔 무게가 목표까지 가는 시간 — 뻗기는 마커 시간, 놓기는 blendDuration
 
         public Goal goal;
         public HandContact contact;            // 닿는 자리(뻗기 · 쥔 동안)
@@ -94,7 +115,8 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
     private Hand left, right;
     private float[] lookBase;
     private float leanBase = 1f;
-    private float lookWeight, lookGoal, leanWeight, leanGoal;
+    private float lookWeight, lookGoal;
+    private Tween lean = new Tween { t = 1f };
     private Transform lookFocus;
     private Vector3 lookVelocity;
     private Transform spine;
@@ -167,7 +189,8 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
         h.contact = contact;
         StartMove(h, Goal.Contact, default, default, duration);
         h.weightGoal = 1f;
-        leanGoal = lean;
+        h.weightDuration = duration;
+        this.lean.Set(lean, duration);
     }
 
     public void Grab(HandSide side)
@@ -202,7 +225,7 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
         Hand h = OwnerOf(Of(side).held) ?? Of(side);
         if (h.held == null) return;
         CarryTo(h, destination.position, destination.rotation, duration);
-        leanGoal = lean;
+        this.lean.Set(lean, duration);
     }
 
     public void Release(HandSide side, HandRelease mode, Transform destination, float duration)
@@ -327,10 +350,11 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
     private void LetGo(Hand h, bool keepGrip)
     {
         h.weightGoal = 0f;
+        h.weightDuration = blendDuration;
         if (!keepGrip) { h.gripGoal = 0f; h.held = null; h.owner = false; }
         h.reached = null;
         h.putDownOnArrive = false;
-        if (left.weightGoal <= 0f && right.weightGoal <= 0f) { leanGoal = 0f; LookAway(); }
+        if (left.weightGoal <= 0f && right.weightGoal <= 0f) { lean.Set(0f, blendDuration); LookAway(); }
     }
 
     void Update()
@@ -341,7 +365,7 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
 
         float step = dt / blendDuration;
         lookWeight = Mathf.MoveTowards(lookWeight, lookGoal, step);
-        leanWeight = Mathf.MoveTowards(leanWeight, leanGoal, step);
+        lean.Tick(dt);
 
         if (lookFocus != null)
             lookTarget.position = Vector3.SmoothDamp(lookTarget.position, lookFocus.position, ref lookVelocity, lookSmoothTime);
@@ -370,7 +394,7 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
             if (h.t >= 1f && h.putDownOnArrive && h.held != null) PutDownNow(h.held);
         }
 
-        h.weight = Mathf.MoveTowards(h.weight, h.weightGoal, dt / blendDuration);
+        h.weight = Mathf.MoveTowards(h.weight, h.weightGoal, dt / Mathf.Max(0.01f, h.weightDuration));
         h.grip = Mathf.MoveTowards(h.grip, h.gripGoal, dt / gripDuration);
         if (h.grip <= 0f && h.gripGoal <= 0f) h.gripItem = null;
         if (h.weight <= 0f && h.weightGoal <= 0f) { h.goal = Goal.None; if (h.held == null) h.contact = null; }
@@ -410,9 +434,9 @@ public class HandGrabRig : MonoBehaviour, INotificationReceiver
 
     private void Apply()
     {
-        float lookScale = Mathf.Lerp(1f, lookScaleWhileLeaning, leanWeight);
+        float lookScale = Mathf.Lerp(1f, lookScaleWhileLeaning, lean.value);
         for (int i = 0; i < lookConstraints.Length; i++) lookConstraints[i].weight = lookBase[i] * lookWeight * lookScale;
-        if (leanConstraint != null) leanConstraint.weight = leanBase * leanWeight;
+        if (leanConstraint != null) leanConstraint.weight = leanBase * lean.value;
         if (left.ik != null) left.ik.weight = left.weight;
         if (right.ik != null) right.ik.weight = right.weight;
     }

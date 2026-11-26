@@ -111,6 +111,7 @@ GameObject:
   - component: {fileID: 6335499368108511051}
   - component: {fileID: 3518289656892374889}
   - component: {fileID: 6260716643756387997}
+  - component: {fileID: 4794475085960857058}
   m_Layer: 5
   m_Name: IndexLabel
   m_TagString: Untagged
@@ -237,6 +238,19 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &4794475085960857058
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1667218004911078381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &2846658478910103416
 GameObject:
   m_ObjectHideFlags: 0
@@ -324,6 +338,7 @@ GameObject:
   - component: {fileID: 1320423394461234696}
   - component: {fileID: 4817850075477310593}
   - component: {fileID: 1369281332836340736}
+  - component: {fileID: 8206334778637061771}
   m_Layer: 5
   m_Name: KeyLabel
   m_TagString: Untagged
@@ -450,6 +465,19 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &8206334778637061771
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3073550629121262527}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &8000317697009056017
 GameObject:
   m_ObjectHideFlags: 0
@@ -461,6 +489,7 @@ GameObject:
   - component: {fileID: 7178582728800004915}
   - component: {fileID: 2093038612086928198}
   - component: {fileID: 2778411708374591531}
+  - component: {fileID: 4368169893830302812}
   m_Layer: 5
   m_Name: KeyLabel
   m_TagString: Untagged
@@ -587,6 +616,19 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &4368169893830302812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8000317697009056017}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &8633314806307798130
 GameObject:
   m_ObjectHideFlags: 0

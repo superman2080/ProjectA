@@ -39,6 +39,26 @@ namespace SliceSpace
         private float dissolveStart;
         private float dissolveDuration;
 
+        /// <summary>
+        /// 시체 칼의 트레일을 끈다 — 시체엔 Animator가 없어 HS 트레일이 '애니메이션 없이 상시 켜기' 수신기를 스스로 만들고
+        /// 떨어지는 칼에서 계속 그린다. 수신기 설정을 꺼 두므로 풀에서 다시 빌려도(OnEnable) 다시 켜지지 않는다.
+        /// </summary>
+        void Start()
+        {
+            foreach (var events in GetComponentsInChildren<Hovl.HS_SwordTrailAnimationEvents>(true))
+            {
+                events.SetWorkWithoutAnimation(false);
+                events.StopSwordTrail();
+                events.ClearSwordTrail();
+            }
+            foreach (var trail in GetComponentsInChildren<Hovl.HS_SwordMeshTrail>(true))
+            {
+                trail.StopTrail();
+                trail.ClearTrail();
+                trail.enabled = false;
+            }
+        }
+
         /// <summary>소멸이 시작됐는지. 디렉터가 "시작할까 / 기다릴까"를 가르는 데 쓴다.</summary>
         public bool Dissolving => dissolving;
 

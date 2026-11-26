@@ -1,4 +1,5 @@
 using System;
+using Unity.Cinemachine;
 using UnityEngine;
 
 namespace SequenceSpace
@@ -125,6 +126,8 @@ namespace SequenceSpace
 
         public override void Tick(SequenceContext context)
         {
+            // 오토: 카메라 블렌드 · 문서 등장이 끝난 뒤부터 AutoInputDelay를 센다.
+            if (autoInput && count < requiredCount && PresentationBusy()) autoAt = Time.time + context.Runner.AutoInputDelay;
             if (autoInput && count < requiredCount && Time.time >= autoAt) AutoPress();
 
             if (kind != InputKind.Move || input == null) return;
@@ -193,6 +196,14 @@ namespace SequenceSpace
         /// 튜토리얼 오토(에디터 전용 — 빌드에서 <c>AutoInput</c>은 언제나 false). 노드는 진짜 키 입력 경로로 누르고
         /// (<see cref="HandleNode"/>가 그 결과로 센다), 회피 · 이동 · 상호작용은 개수만 채운다.
         /// </summary>
+        private static bool PresentationBusy()
+        {
+            if (DocumentView.Instance != null && DocumentView.Instance.IsAnimating) return true;
+            Camera main = Camera.main;
+            CinemachineBrain brain = main != null ? main.GetComponent<CinemachineBrain>() : null;
+            return brain != null && brain.IsBlending;
+        }
+
         private void AutoPress()
         {
             autoAt = Time.time + 0.15f;

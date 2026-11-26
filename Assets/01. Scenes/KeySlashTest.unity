@@ -583,6 +583,7 @@ GameObject:
   - component: {fileID: 479901579}
   - component: {fileID: 479901581}
   - component: {fileID: 479901580}
+  - component: {fileID: 479901582}
   m_Layer: 0
   m_Name: Label
   m_TagString: Untagged
@@ -709,6 +710,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 479901578}
   m_CullTransparentMesh: 1
+--- !u!114 &479901582
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 479901578}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &558121608
 GameObject:
   m_ObjectHideFlags: 0
@@ -1113,6 +1127,7 @@ GameObject:
   - component: {fileID: 1026992298}
   - component: {fileID: 1026992300}
   - component: {fileID: 1026992299}
+  - component: {fileID: 1026992301}
   m_Layer: 0
   m_Name: Text (TMP)
   m_TagString: Untagged
@@ -1241,6 +1256,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1026992297}
   m_CullTransparentMesh: 1
+--- !u!114 &1026992301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1026992297}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &1079882627
 GameObject:
   m_ObjectHideFlags: 0
@@ -1616,6 +1644,7 @@ GameObject:
   - component: {fileID: 1470796316}
   - component: {fileID: 1470796318}
   - component: {fileID: 1470796317}
+  - component: {fileID: 1470796319}
   m_Layer: 0
   m_Name: Item Label
   m_TagString: Untagged
@@ -1742,6 +1771,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1470796315}
   m_CullTransparentMesh: 1
+--- !u!114 &1470796319
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1470796315}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 2
 --- !u!1 &1510154312
 GameObject:
   m_ObjectHideFlags: 0

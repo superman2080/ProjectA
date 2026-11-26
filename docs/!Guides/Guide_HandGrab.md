@@ -42,6 +42,6 @@
 - 쥔 물건을 시퀀스 `SetActive`로 끄면 손은 저절로 놓인다.
 
 ## 4. 주의
-- **닿는 범위는 어깨에서 약 0.65m**(허리 숙임 최대 45° 포함, `maxLeanDegrees`). 그 밖이면 손이 못 미치고, 너무 가까우면 팔이 몸 안으로 접힌다 — 물건은 **같은 쪽 어깨 앞, 팔 길이쯤**에 둔다. 걸어가서 집는 동작은 없다.
+- **닿는 범위는 어깨에서 약 0.65m**(허리 숙임 최대 45° 포함, `maxLeanDegrees`). 그 밖이면 손이 못 미치고, 너무 가까우면 팔이 몸 안으로 접힌다 — 물건은 **같은 쪽 어깨 앞, 팔 길이쯤**에 둔다. 걸어와서 집거나 몸을 낮추려면 같은 Timeline에 배우 Animation 트랙을 더한다(예: `TL_TakePaper`, docs/FaxWalkPickup · Character/CLAUDE.md §6-3).
 - 마커는 **재생 중 지나갈 때만** 발동한다. Timeline 창에서 커서를 끌어(스크럽) 보면 손 상태가 맞지 않는다 — 플레이 모드에서 확인한다.
 - 예: 사무실 팩스 장면(`Office/Kira_OfficeActor` · 종이 `PaperAnchor`의 `GrabPoint` · `TL_TakePaper`).
