@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2502fabdd30d10489b358d20d90da8e, type: 3}
+  m_Name: Voice_Kira
+  m_EditorClassIdentifier: Assembly-CSharp::DialogVoice
+  clips:
+  - {fileID: 8300000, guid: 1bdf4b4660552334a967033d99d1d925, type: 3}
+  pitch: 1.35
+  pitchJitter: 0.04
+  everyNChars: 2
+  volume: 0.5

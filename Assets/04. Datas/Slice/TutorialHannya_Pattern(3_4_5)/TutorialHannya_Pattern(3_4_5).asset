@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 297f4fd10214bd14fb0b8fb0fbdf0d11, type: 3}
+  m_Name: TutorialHannya_Pattern(3_4_5)
+  m_EditorClassIdentifier: Assembly-CSharp::SliceSpace.SliceSet
+  originalPrefab: {fileID: 4985760489124392547, guid: e47302360baf02e4881a23dd835504ba, type: 3}
+  piecePrefabs: []
+  pieceLocalOffsets: []
+  pieceScatterDirs: []
+  bakedPlanes:
+  - normal: {x: -0.9510276, y: -0.30624178, z: -0.04198317}
+    distance: 0.14892907
+  bakedBladePlane:
+    normal: {x: -0.9510276, y: -0.30624178, z: -0.041983105}
+    distance: 0.23555729
+  hasBakedBladePlane: 1
+  bakedBladePlanes:
+  - normal: {x: -0.9510276, y: -0.30624178, z: -0.041983105}
+    distance: 0.23555729
+  shape: 5
+  skinned: 1
+  corpsePrefab: {fileID: 1697750095432660929, guid: a0f6461ec0769cd47aa59ba48a8ba55d, type: 3}
+  rootPieceIndex: 7
+  bakedPoseClip: {fileID: 7400000, guid: a7ced0bb2e3d3ac499044e59fc812ea4, type: 2}
+  bakedPoseTime: 0.057566687
+  initialPoolSize: 2
+  maxPoolSize: 8

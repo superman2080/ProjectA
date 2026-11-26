@@ -33,6 +33,29 @@ namespace EnemySpace
         [Tooltip("스폰 시 적용할 스케일 편차(±비율). 같은 모델 반복이 티 나지 않게 한다.")]
         [Range(0f, 0.3f)][SerializeField] private float scaleJitter = 0.05f;
 
+        [Tooltip("이 종류의 머티리얼 바꿔치기(원본 → 대체). 같은 프리팹 · 같은 시체 세트로 색만 다른 종류를 만든다\n" +
+                 "(예: 한냐 가면 빨강 → 파랑). 살아 있는 적은 대여마다, 시체 조각은 절단 순간 적용하고 반납 때 되돌린다.\n" +
+                 "비우면 프리팹 그대로(docs/TutorialScenario H-3).")]
+        [SerializeField] private MaterialSwap[] materialSwaps;
+
+        [System.Serializable]
+        public struct MaterialSwap
+        {
+            public Material from;
+            public Material to;
+        }
+
+        /// <summary>바꿔치기 목록의 대체 머티리얼(없으면 원본 그대로).</summary>
+        public Material Remap(Material source)
+        {
+            if (materialSwaps == null || source == null) return source;
+            foreach (var swap in materialSwaps)
+                if (swap.from == source && swap.to != null) return swap.to;
+            return source;
+        }
+
+        public bool HasMaterialSwaps => materialSwaps != null && materialSwaps.Length > 0;
+
         [Header("Pooling")]
         [Tooltip("곡 시작 전(카운트다운)에 미리 만들어 둘 인스턴스 수.")]
         [SerializeField] private int initialPoolSize = 4;

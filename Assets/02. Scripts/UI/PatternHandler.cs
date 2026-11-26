@@ -95,6 +95,27 @@ public class PatternHandler : MonoBehaviour
     public bool DebugAutoPerfect => debugInputEnabled && debugAutoPerfect;
 
     /// <summary>
+    /// 오토플레이를 켜거나 끈다(마스터 · 자동 Perfect 둘 다) — 튜토리얼 오토(docs/TutorialAutoplay)가 드릴 동안만 켠다.
+    /// 이전 상태를 돌려준다(되돌릴 때 그대로 넘긴다).
+    /// </summary>
+    public (bool enabled, bool auto) DebugSetAutoPlay(bool on)
+    {
+        var before = (debugInputEnabled, debugAutoPerfect);
+        debugInputEnabled = on || debugInputEnabled;
+        debugAutoPerfect = on;
+        return before;
+    }
+
+    public void DebugRestoreAutoPlay((bool enabled, bool auto) state)
+    {
+        debugInputEnabled = state.enabled;
+        debugAutoPerfect = state.auto;
+    }
+
+    /// <summary>숫자키 하나를 진짜 입력 경로로 누른다(가드 무시) — <c>OnKeySlash</c> · <c>OnNodeConnected</c>가 실제 입력과 같게 난다.</summary>
+    public void DebugPressKey(int index) => HandleKey(index, ignoreGuards: true);
+
+    /// <summary>
     /// 채보 없이 패턴 하나를 지금 투입한다. <c>debugInputTimes</c>가 비었거나 노드 수와 안 맞으면
     /// <b>균등 간격으로 자동 생성</b>한다 — 패턴을 바꿀 때마다 배열을 손보지 않아도 되게.
     ///

@@ -66,6 +66,7 @@
 - **⚠ 등급 기록을 한 프레임 미룬다**(`BattleSceneBootstrap.ReportAndReturn`) — `session.LastResult`를 채우는 `ScoreDirector`와 같은 이벤트를 구독해 호출 순서가 씬 오브젝트 순서라, 먼저 불리면 **직전 곡의 등급**이 박힌다. `resolved` 가드는 코루틴 밖에서 **즉시** 세운다.
 - **일시정지·포기는 `PauseDirector`가 든다**(`UI/`, 배선이 비면 조용히 비활성). 나가는 수단이 필수다.
   - **⚠ `Time.timeScale = 0`과 `audioSource.Pause()`를 같이 건다** — 오디오도 같이 멈춰야 §7-3의 누적 문제가 안 생긴다. **둘 중 하나만 걸면 안 된다.**
+  - **채보 밖의 배경음(`MusicPlayer` — 탐색 BGM · 튜토리얼 곡)도 같이 멈춘다** — 일시정지 순간 재생 중인 것만 찾아 `Pause`하고 재개 때 그것만 `UnPause`(꺼져 있던 곡을 살리지 않는다, docs/TutorialScenario F-4). 일반 AudioSource(환경음)는 안 멈춘다.
   - **⚠ 실루엣 중에는 일시정지를 막는다**(`IsBusy` 재사용) — §14의 `timeScale = 0.1`을 해제가 1로 덮는다.
   - **⚠ `OnDisable`에서 되돌린다**(정지 중 꺼지면 0배속으로 굳는다).
   - **포기는 `BattleSceneBootstrap.Abandon()`이고 `HandleDepleted`와 같은 처리다** — 곡을 끊고 **아무것도 기록하지 않는다**(§9: 등급이 새면 `Fresh`가 `Retry`로 바뀐다).

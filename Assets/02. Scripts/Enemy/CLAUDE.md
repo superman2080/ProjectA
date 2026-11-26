@@ -95,6 +95,9 @@
   - **⚠ `EnemyFeint`(§11-4)가 배선돼 있으면 그쪽이 이긴다.**
 - **스폰 자리는 `PickStagePosition`(무대 원 안, 화면 밖)이고 등장은 `SpawnAt` 하나로 격리돼 있다** — 균열 등장(§11-11)·화면 밖 걸어 들어오기·예산·시선 배선이 전부 그 안이다. `spawnStagger`로 한 명씩 시차를 둔다.
 - **⚠ 무리(cluster) 모델(`active`/`staged`·집결·승격·보충)은 폐기 — 되살리지 않는다.**
+- **저작 자리 배치**(`EnemyDirector.PlaceAtSpots`, docs/TutorialScenario H-0) — `PrepareStage`의 무대 둘레 무작위 자리 대신, 씬에 놓인 자리(Transform)마다 풀에서 꺼낸 적을 **그 자리 · 그 방향에 바로** 세운다(걸어 들어오기 · 균열 없음). 총원 = 자리 수(보충 없음). 쉬는 동안 배회의 고른 자리 대신 **자기 자리에 선다**(`pinnedHomes`, 풀 반납에서 지운다). 튜토리얼은 `TutorialDirector.enemySpots`가 연결돼 있으면 `PrepareStage` 큐가 이 경로를 탄다 — 상대 순서는 가까운 순(`TakeNearestTarget`)이라 **자리 거리가 곧 순서**다. 씬 뷰 미리보기는 `TutorialDirector.spotPreview`.
+- **색만 다른 종류**(`EnemyDefinition.materialSwaps`, docs/TutorialScenario H-3) — 같은 프리팹 · 같은 시체 세트에 머티리얼만 바꿔 낀다. 살아 있는 적은 **대여마다 원본에서 다시** 건다(`EnemyView.ApplyMaterialSwaps` — 같은 프리팹 풀을 여러 종류가 나눠 쓴다), 시체 조각은 절단 순간 `CorpseView.RemapMaterials`로 걸고 `ResetState`에서 되돌린다(소멸 스왑 원복 뒤).
+- **처치 때 칼을 떨어뜨린다**(`EnemyView.droppedWeapon`, docs/TutorialScenario H-5) — 첫 활성화 때 칼 사본(`WeaponDrop`, 동작 컴포넌트 제거)을 만들어 두고, 절단 순간(`SwapToCorpse`) 산 적이 풀로 가기 전에 사본을 지금 칼 자리에서 놓는다(직전 두 프레임 속도 + 중력 + 회전, 닫힌 식, 바닥에 닿으면 눕는다). 시체와 **같이 소멸**하고(`CorpseView.AddDissolveExtras`) 시체 반납 때 주인 밑으로 돌아간다. ⚠ 사본이 아직 바닥에 있는데 같은 적이 또 죽으면 그 처치는 칼을 안 떨어뜨린다. ⚠ 풀 루트가 꺼져 있어 사본은 **첫 대여 때** 만들어진다 — 곡 도중 보충 대여면 그 한 번이 히치다(지금은 자리 배치만 쓴다).
 - 상세: `docs/CombatLegibility/` · 폐기된 무리 모델: `docs/EnemyCluster/`
 
 ### 11-7. 배회 상하체 분리 (EnemyUpperBody)

@@ -49,3 +49,18 @@
   - **⚠ 어긋남은 저장하지 않고 매번 다시 계산한다** — 원소 삭제·에셋 저장 실패·반영 전 끊김이면 컴파일마다 경고 · 툴 배너 · 액션 에디터 표시가 고칠 때까지 남는다.
   - ⚠ 런타임 어셈블리는 에디터를 참조할 수 없어 `BeatClipLibrary.EditorChanged`(정적 이벤트)가 그 이음매다. 툴이 코드로 고친 경로는 `OnValidate`를 안 거쳐 `BeatClipSync.Notify`를 직접 부른다.
 - 가이드: `docs/!Guides/Guide_BeatClipTool.md`
+
+### 6-3. 손 집기 (HandGrab, docs/HandGrab)
+- **컷신 대역 · 연출 배우 전용**(`Kira_OfficeActor` · `Kira_CutsceneDouble/Model`). ⚠ 전투 플레이어 프리팹에는 붙이지 않는다 — `CharacterActionPlayer`와 Animator 주인이 겹친다. 탐색 중 집는 장면도 대역 + Timeline 컷으로 만든다.
+- **유일 관리 지점은 `HandGrabRig`**(Animator 오브젝트) — 양팔 · 손가락 열 개 Two Bone IK · 시선 Aim 셋 · 허리 숙임 Aim의 **무게와 목표만** 움직인다. 제약 구성은 `Tools/Hand Grab/Setup Rig On Selected`(`HandGrabSetup`)가 만든다(멱등, Aim 축은 뼈의 지금 자세에서 고른다 — 이 VRM은 뼈마다 앞 축이 다르다).
+- **쥐는 물체는 `IGrabbable`**(기본 구현 `GrabPoint`) — `Reference`(`MoveTo` · `PutDown` 기준 자세) · `AttachRoot` · 손마다 **접촉점 `HandContact`**(손바닥 자리 + 손가락 다섯의 **끝마디 관절** 자리) · 접촉점 없는 손가락의 쥐기 포즈(`Grip`/`Pinch`/`Flat`) · `OnGrabbed`/`PutBack`/`Drop`. `HandGrabRig`는 이 인터페이스만 안다.
+  - **손이 닿는 자리는 물체가 정한다** — 손바닥 자리에 손바닥 가운데(손목→가운데 첫마디 60%, 실측)가 오게 손목 목표를 역산하고, **손가락 Two Bone IK**(첫마디 → 가운데 → 끝마디, 힌트 = 가운데 마디 + 손등 쪽 3cm)가 끝마디를 손가락 자리로 보낸다. 무게 = 쥐기 × 팔 무게.
+  - ⚠ **손바닥 자세는 모델과 무관한 규약**(`forward` = 손가락, `up` = 손등)이고 뼈 회전 변환은 **손가락 뼈로 실측한 축**으로 한다 — 뼈 축을 가정하면 손이 90° 돌아간다(docs/TutorialScenario K-5).
+  - ⚠ **손가락 자리는 손가락 뿌리보다 앞**(손가락 방향)에, 손바닥 쪽으로 굽혀 닿는 곳에 둔다 — 뿌리 뒤 · 손바닥 안쪽에 두면 IK가 손가락을 손등 쪽으로 꺾는다. 손가락 사슬 길이 약 6cm.
+- **Timeline으로만 구동한다** — 트랙 `HandGrabTrack`(바인딩 = `HandGrabRig`) + 마커 `HandGrabMarker`(동작 Reach/Grab/MoveTo/Release/LookAt/LookAway · 손 · 대상 `ExposedReference<Transform>` · 시간 · 숙임 · 놓는 법). `HandGrabRig`가 `INotificationReceiver`로 받는다. Signal은 인자를 못 실어 안 쓴다. ⚠ 마커는 지나갈 때만 발동한다 — 에디터 스크럽으로 손 상태를 되감지 않는다.
+- **양손**: 먼저 `Grab`한 손이 주인(물체를 손 뼈 밑으로 붙인다), 다른 손은 물체 위 자기 자세를 매 프레임 따라간다. `MoveTo`는 주인 손이 받는다. ⚠ 주인 손의 IK 목표는 쥐는 순간 **고정**한다 — 손에 붙은 물체의 자세를 따라가면 IK 오차만큼 끌려간다.
+- **놓는 법**: `PutDown`(지정 자세로 옮긴 뒤 원래 부모로) · `Drop`(닫힌 식 낙하 — 바닥 = 대역 발 높이, 그보다 높은 콜라이더 면이 있으면 그 면. 콜라이더 없는 데크를 뚫지 않게 발 아래는 안 본다) · `Hide`(끈다) · `Keep`(쥔 채 IK만 해제). ⚠ 쥔 물체가 밖에서 꺼지면(시퀀스 `SetActive`) **원래 부모로 돌려놓고** 손을 스스로 놓는다(다시 켜면 제자리). ⚠ Timeline을 `Stop` 후 처음부터 다시 재생해도 손 상태는 되감지 않는다 — 마커는 지나갈 때만 발동한다(재시작이 필요한 컷은 `Release` 마커로 끝낸다).
+- **접촉점이 없는 손가락만** `LateUpdate`에서 쥐기 포즈 각도로 굽힌다(굽힘 축 = 마디 방향 × 손바닥, 각도표 `HandGrabRig.GripAngles`). Animator가 매 프레임 손가락을 다시 쓰므로 누적되지 않는다.
+- 규칙(팩스 장면에서 배운 것): 팔 IK 회전 무게 1(0.7이면 쥔 물체가 `MoveTo` 자세에서 수 cm · 수십 ° 어긋난다 — 옛 0.7은 손 축을 가정하던 때의 완화책), 힌트는 몸 바깥 · 약간 앞, 숙이는 동안 시선 무게 0.5배, 숙임 1 = 척추 45°(`maxLeanDegrees` — 책상 높이 물건은 40~45°는 숙여야 닿는다), 모든 무게 시간 보간. **닿는 범위 ≈ 어깨에서 0.65m**(숙임 포함) — 걸어가서 집는 동작은 없으니 배치로 맞춘다.
+- 가이드: `docs/!Guides/Guide_HandGrab.md`
+

@@ -132,6 +132,11 @@ namespace SequenceSpace
         [NonSerialized] private bool failed;
         [NonSerialized] private float retryAt;
 
+#if UNITY_EDITOR
+        [NonSerialized] private bool autoApplied;
+        [NonSerialized] private (bool enabled, bool auto) autoBefore;
+#endif
+
         public string PatternHandlerSlot => patternHandlerSlot;
         public string TargetDirectorSlot => targetDirectorSlot;
         public string TargetAnchorSlot => targetAnchorSlot;
@@ -178,6 +183,11 @@ namespace SequenceSpace
             {
                 handler.OnPatternComplete += HandlePatternComplete;
                 subscribed = true;
+#if UNITY_EDITOR
+                // 튜토리얼 오토(docs/TutorialAutoplay) — 드릴 동안만 자동 Perfect, 나갈 때 되돌린다.
+                autoApplied = context.Runner.AutoCombat;
+                if (autoApplied) autoBefore = handler.DebugSetAutoPlay(true);
+#endif
             }
 
             // 걸어갈 자리가 없으면 그 자리에서 바로 친다(입력만 익히는 드릴).
@@ -206,6 +216,10 @@ namespace SequenceSpace
             // 중단(Stop/OnDisable)으로 빠져나온 경우 남은 큐를 걷어낸다. 정상 종료면 이미 비어 있다.
             if (phase != Phase.Done && handler != null) handler.ClearAllPatterns();
 
+#if UNITY_EDITOR
+            if (autoApplied && handler != null) handler.DebugRestoreAutoPlay(autoBefore);
+            autoApplied = false;
+#endif
             handler = null;
             director = null;
             anchor = null;

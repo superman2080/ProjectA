@@ -42,6 +42,14 @@ public class TutorialDirector : MonoBehaviour
              "0 이하면 무제한(기존 동작 - 곡은 끝까지 사망 1 : 스폰 1로 보충한다).")]
     [SerializeField] private int spawnBudget = 7;
 
+    [Tooltip("적이 설 자리들의 부모(자식 Transform 하나 = 적 하나, 위치·방향). 비어 있지 않으면 PrepareStage가 " +
+             "무대 둘레 무작위 대신 이 자리마다 적을 바로 세우고, 총원·예산 = 자리 수다(docs/TutorialScenario H-0). " +
+             "가까운 자리부터 상대하므로 자식 순서가 아니라 <b>배치 거리</b>가 상대 순서다.")]
+    [SerializeField] private Transform enemySpots;
+
+    [Tooltip("씬 뷰에서 자리마다 그릴 적 모델(프리팹). 비우면 캡슐만 그린다. 에디터 표시 전용.")]
+    [SerializeField] private GameObject spotPreview;
+
     [Header("Run In Place")]
     [Tooltip("달리기 클립에 넘길 이동 속도(m/s). exploreRunReferenceSpeed(4.5)와 맞춰 두면 발이 안 미끄러진다. " +
              "⚠ 위치는 한 밀리미터도 옮기지 않는다 - 달려가는 느낌은 카메라 구도가 만든다.")]
@@ -162,8 +170,18 @@ public class TutorialDirector : MonoBehaviour
         // 그래서 미오가 아직 골목에 있는 이 시점에 불러도 허물은 도착 지점에 선다.
 
         // ⚠ 예산은 PrepareStage 전에 건다 - 스폰이 그 값을 깎으며 돈다.
-        enemyDirector.SetSpawnBudget(spawnBudget > 0 ? spawnBudget : -1);
-        enemyDirector.PrepareStage(rosterCount);
+        if (enemySpots != null && enemySpots.childCount > 0)
+        {
+            var spots = new System.Collections.Generic.List<Transform>(enemySpots.childCount);
+            foreach (Transform spot in enemySpots) spots.Add(spot);
+            enemyDirector.SetSpawnBudget(spots.Count);   // 자리 수가 곧 총원 — 마름 가드가 여분을 못 세운다
+            enemyDirector.PlaceAtSpots(spots);
+        }
+        else
+        {
+            enemyDirector.SetSpawnBudget(spawnBudget > 0 ? spawnBudget : -1);
+            enemyDirector.PrepareStage(rosterCount);
+        }
 
         // ⚠ 세워 두되 재운다. EnemyDirector.TickWander가 배회 목표를
         // 매 프레임 나눠 주므로(무대 전체의 고른 자리 · 다음 상대 후보), 그냥 두면 허물이 그리로 걸어간다.
@@ -372,4 +390,43 @@ public class TutorialDirector : MonoBehaviour
         slowed = false;
         Time.timeScale = 1f;
     }
+
+#if UNITY_EDITOR
+    // 적 자리 미리보기 — 자리마다 적 모델(바인드 포즈)을 반투명으로 그린다. 위치·방향을 보며 자식 Transform을 옮기면 된다.
+    void OnDrawGizmos()
+    {
+        if (enemySpots == null) return;
+
+        var renderers = spotPreview != null ? spotPreview.GetComponentsInChildren<SkinnedMeshRenderer>(true) : null;
+        int order = 0;
+
+        foreach (Transform spot in enemySpots)
+        {
+            var place = Matrix4x4.TRS(spot.position, Quaternion.Euler(0f, spot.eulerAngles.y, 0f), Vector3.one);
+            Gizmos.color = new Color(1f, 0.35f, 0.25f, 0.35f);
+
+            if (renderers != null && renderers.Length > 0)
+            {
+                foreach (var r in renderers)
+                {
+                    if (r.sharedMesh == null) continue;
+                    Gizmos.matrix = place * r.transform.localToWorldMatrix;
+                    Gizmos.DrawMesh(r.sharedMesh);
+                }
+            }
+            else
+            {
+                Gizmos.matrix = place;
+                Gizmos.DrawWireCube(new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 1.8f, 0.35f));
+            }
+
+            Gizmos.matrix = place;
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawLine(new Vector3(0f, 0.05f, 0f), new Vector3(0f, 0.05f, 0.8f));   // 바라보는 방향
+            UnityEditor.Handles.Label(spot.position + Vector3.up * 2.1f, $"{++order}");
+        }
+
+        Gizmos.matrix = Matrix4x4.identity;
+    }
+#endif
 }

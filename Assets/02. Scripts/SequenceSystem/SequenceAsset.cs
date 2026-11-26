@@ -96,6 +96,10 @@ namespace SequenceSpace
                         WarnIfUndeclared(step, drill.TargetAnchorSlot);
                         break;
 
+                    case AudioFadeStep fade:
+                        WarnIfUndeclared(step, fade.SourceSlot);
+                        break;
+
                     case HighlightStep highlight:
                         WarnIfUndeclared(step, highlight.TargetSlot);
                         break;

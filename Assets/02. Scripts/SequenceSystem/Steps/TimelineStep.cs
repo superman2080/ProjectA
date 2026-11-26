@@ -26,16 +26,23 @@ namespace SequenceSpace
         [Tooltip("재생을 맡길 PlayableDirector 슬롯.")]
         [SerializeField] private string directorSlot;
 
+        [Tooltip("켜면 재생 동안 PlayerMode.Cutscene(무버·숫자키 차단), 끝나면 이전 모드로. " +
+                 "시퀀스 holdMode가 Keep인데 이 구간만 컷신일 때 쓴다.")]
+        [SerializeField] private bool cutsceneMode;
+
         [NonSerialized] private PlayableDirector director;
+        [NonSerialized] private bool modeApplied;
+        [NonSerialized] private PlayerMode modeBefore;
         [NonSerialized] private bool stopped;
-        [NonSerialized] private bool started;
+        [NonSerialized] private int enterFrame;
 
         public string DirectorSlot => directorSlot;
 
         public override void Enter(SequenceContext context)
         {
             stopped = false;
-            started = false;
+            enterFrame = Time.frameCount;
+            modeApplied = false;
 
             director = context.Bindings.Resolve<PlayableDirector>(directorSlot, context.Runner);
 
@@ -49,6 +56,13 @@ namespace SequenceSpace
                 return;
             }
 
+            if (cutsceneMode && context.PlayerMode != null)
+            {
+                modeBefore = context.PlayerMode.Mode;
+                context.PlayerMode.SetMode(PlayerMode.Cutscene);
+                modeApplied = true;
+            }
+
             director.playableAsset = timeline;
 
             // None이 아니면 끝나도 director가 계속 Playing이라 stopped 이벤트가 안 나고
@@ -60,22 +74,26 @@ namespace SequenceSpace
             director.Play();
         }
 
-        public override void Tick(SequenceContext context)
-        {
-            // Play() 직후 한 프레임은 상태 폴링을 믿지 않는다.
-            started = true;
-        }
-
         public override bool IsFinished(SequenceContext context)
         {
             if (stopped) return true;
             if (director == null) return true;
 
             // stopped 이벤트를 주 경로로 쓰고 상태 폴링을 폴백으로 둔다.
-            return started && director.state != PlayState.Playing;
+            // ⚠ Play()한 프레임에는 상태 폴링을 믿지 않는다 — 씬 첫 프레임(Start)에서 부르면 그 프레임엔 아직 Playing이 아니다.
+            //   러너가 Enter·Tick·IsFinished를 같은 프레임에 부르므로 Tick 플래그로는 못 거른다(프레임 번호로 거른다).
+            return Time.frameCount > enterFrame && director.state != PlayState.Playing;
         }
 
         public override void Exit(SequenceContext context)
+        {
+            // ⚠ director.Stop()보다 뒤에 둔다 — Stop이 대역(CutsceneDouble)을 끄며 플레이어를 옮긴 뒤 무버가 잡게.
+            ExitDirector();
+            if (modeApplied && context.PlayerMode != null) context.PlayerMode.SetMode(modeBefore);
+            modeApplied = false;
+        }
+
+        private void ExitDirector()
         {
             if (director == null) return;
 

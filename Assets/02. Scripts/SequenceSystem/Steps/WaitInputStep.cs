@@ -72,6 +72,8 @@ namespace SequenceSpace
         [NonSerialized] private int count;
         [NonSerialized] private float moveHeld;
         [NonSerialized] private bool subscribed;
+        [NonSerialized] private bool autoInput;     // 튜토리얼 오토(docs/TutorialAutoplay)
+        [NonSerialized] private float autoAt;
 
         public string PatternHandlerSlot => patternHandlerSlot;
         public string InputHandlerSlot => inputHandlerSlot;
@@ -81,6 +83,8 @@ namespace SequenceSpace
             count = 0;
             moveHeld = 0f;
             subscribed = false;
+            autoInput = context.Runner.AutoInput;
+            autoAt = Time.time + context.Runner.AutoInputDelay;
 
             if (kind == InputKind.Node)
             {
@@ -121,6 +125,8 @@ namespace SequenceSpace
 
         public override void Tick(SequenceContext context)
         {
+            if (autoInput && count < requiredCount && Time.time >= autoAt) AutoPress();
+
             if (kind != InputKind.Move || input == null) return;
 
             // 이동만 폴링이다 - InputHandler가 상태로 노출한다(눌린 동안이 곧 상태라서).
@@ -182,5 +188,22 @@ namespace SequenceSpace
         }
 
         private void HandleTriggered() => count++;
+
+        /// <summary>
+        /// 튜토리얼 오토(에디터 전용 — 빌드에서 <c>AutoInput</c>은 언제나 false). 노드는 진짜 키 입력 경로로 누르고
+        /// (<see cref="HandleNode"/>가 그 결과로 센다), 회피 · 이동 · 상호작용은 개수만 채운다.
+        /// </summary>
+        private void AutoPress()
+        {
+            autoAt = Time.time + 0.15f;
+#if UNITY_EDITOR
+            if (kind == InputKind.Node && handler != null)
+            {
+                handler.DebugPressKey(anyNode ? 4 : nodeIndex);
+                return;
+            }
+#endif
+            count++;
+        }
     }
 }

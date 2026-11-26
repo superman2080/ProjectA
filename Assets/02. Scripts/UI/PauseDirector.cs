@@ -49,6 +49,9 @@ public class PauseDirector : MonoBehaviour
 
     private float restoreTimeScale = 1f;
 
+    // 일시정지가 멈춘 배경음(MusicPlayer) — 재개 때 이것만 되살린다(꺼져 있던 곡이 살아나지 않게).
+    private readonly System.Collections.Generic.List<MusicPlayer> pausedMusic = new();
+
     void Awake()
     {
         if (ringKeyLabelToggle != null)
@@ -94,6 +97,7 @@ public class PauseDirector : MonoBehaviour
         restoreTimeScale = Time.timeScale;
         Time.timeScale = 0f;
         chartPlayer.PauseSong();
+        PauseMusicPlayers();
 
         if (ringKeyLabelToggle != null) ringKeyLabelToggle.SetIsOnWithoutNotify(GameProgress.ShowRingKeyLabel);
         if (pausePanel != null) pausePanel.SetActive(true);
@@ -107,9 +111,30 @@ public class PauseDirector : MonoBehaviour
         IsPaused = false;
         Time.timeScale = restoreTimeScale;
         chartPlayer?.ResumeSong();
+        ResumeMusicPlayers();
 
         if (pausePanel != null) pausePanel.SetActive(false);
         OnPauseChanged?.Invoke(false);
+    }
+
+    // 채보 곡 밖의 배경음(튜토리얼 테이프 곡 · 탐색 BGM)도 같이 멈춘다 — timeScale 0인데 곡만 흐르면 정지로 안 보인다.
+    // 일시정지 때 한 번만 찾으므로 비용은 무시할 만하다.
+    private void PauseMusicPlayers()
+    {
+        pausedMusic.Clear();
+        foreach (MusicPlayer music in FindObjectsByType<MusicPlayer>(FindObjectsSortMode.None))
+        {
+            if (!music.IsPlaying) continue;
+            music.SongSource.Pause();
+            pausedMusic.Add(music);
+        }
+    }
+
+    private void ResumeMusicPlayers()
+    {
+        foreach (MusicPlayer music in pausedMusic)
+            if (music != null) music.SongSource.UnPause();
+        pausedMusic.Clear();
     }
 
     /// <summary>

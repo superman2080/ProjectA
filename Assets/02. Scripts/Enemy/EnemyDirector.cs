@@ -502,6 +502,7 @@ namespace EnemySpace
             public CorpseView view;
             public GameObject prefab;
             public float time;
+            public WeaponDrop weapon;   // 그 적이 놓친 칼(없으면 null) — 시체와 같이 사라진다
         }
 
         private readonly List<EnemyView> ring = new List<EnemyView>();
@@ -1075,6 +1076,58 @@ namespace EnemySpace
             ReleaseCurrentOpponent();
         }
 
+        // 저작된 자리에 선 적(PlaceAtSpots). 배회가 이 자리를 흩지 않고 그대로 준다.
+        private readonly Dictionary<EnemyView, Vector3> pinnedHomes = new Dictionary<EnemyView, Vector3>();
+
+        /// <summary>
+        /// <see cref="PrepareStage"/>의 <b>저작 자리</b> 판 — 무대 원 둘레 무작위 자리 대신 씬에 놓인 자리마다
+        /// 풀에서 꺼낸 적을 <b>그 자리 · 그 방향에 바로</b> 세운다(걸어 들어오기 · 균열 등장 없음). 총원 = 자리 수라 보충은 없다.
+        /// 쉬는 동안에도 그 자리에 선다(<see cref="pinnedHomes"/> — 배회의 고른 자리 대신). 처치 · 시체 · 회수는 기존 경로 그대로다.
+        /// docs/TutorialScenario H-0.
+        /// </summary>
+        public void PlaceAtSpots(IReadOnlyList<Transform> spots, int maxEngaged = 1)
+        {
+            Prewarm();
+            chainAllMatched = true;
+
+            stageRosterCount = spots.Count;
+            spawnedTotal = 0;
+            entranceOpen = false;
+            homes.Clear();
+            pinnedHomes.Clear();
+            standbyOpponent = null;
+
+            effectiveMaxAlive = Mathf.Max(ResolveMaxAlive(Mathf.Max(maxEngaged, 1)), spots.Count);
+            WarnPoolCapacity();
+
+            foreach (var spot in spots)
+            {
+                if (spot == null || spawnBudget == 0) continue;
+
+                var definition = PickDefinition();
+                if (definition == null) break;
+
+                var go = pool.Rent(definition.Prefab, definition.MaxPoolSize);
+                if (go == null) break;
+
+                var view = go.GetComponent<EnemyView>();
+                if (view == null) view = go.AddComponent<EnemyView>();
+
+                Vector3 slot = spot.position;
+                view.Setup(definition, EnemyRing.DirectionToAngle(slot - Center), slot, slot, 0.01f, PlayerPosition);
+                view.transform.rotation = Quaternion.Euler(0f, spot.eulerAngles.y, 0f);
+                view.SetGazeTarget(duelAnchor != null ? duelAnchor : transform);
+                view.ApplyBackgroundBudget(true);
+
+                ring.Add(view);
+                pinnedHomes[view] = slot;
+                spawnedTotal++;
+                if (spawnBudget > 0) spawnBudget--;
+            }
+
+            ReleaseCurrentOpponent();
+        }
+
         /// <summary>
         /// 실제 동시 인원 상한. <b>씬 값을 끌어올리기만 한다</b> — 크게 적은 쪽의 의도는 존중되고,
         /// 작게 적혀 있으면 전투가 성립하도록 필요한 만큼만 올린다.
@@ -1370,8 +1423,10 @@ namespace EnemySpace
 
             foreach (var view in spreadScratch)
             {
-                // 자리 주위 작은 원. 개체마다 위상을 달리해 같이 도는 것처럼 안 보이게 한다.
-                Vector3 target = EnemyRing.AngleToPosition(homes[view], orbitPhase + JitterOf(view, 180f), homeDriftRadius);
+                // 자리 주위 작은 원. 개체마다 위상을 달리해 같이 도는 것처럼 안 보이게 한다. 저작 자리면 그 자리에 선다.
+                Vector3 target = pinnedHomes.ContainsKey(view)
+                    ? homes[view]
+                    : EnemyRing.AngleToPosition(homes[view], orbitPhase + JitterOf(view, 180f), homeDriftRadius);
                 target.y = view.transform.position.y;
 
                 // 지나가는 플레이어의 통로 안이면 비켜 선다 — 안 그러면 이격(TickSeparation)과 매 프레임 싸워 떤다.
@@ -1408,9 +1463,18 @@ namespace EnemySpace
         private void RebuildHomes(List<EnemyView> members)
         {
             homes.Clear();
-            EnemyRing.SpreadSlots(members.Count, Center, Mathf.Max(stageRadius - homeEdgeMargin, 0f), slotScratch);
 
-            for (int n = 0; n < members.Count; n++)
+            // 저작 자리(PlaceAtSpots)는 고정 — 나머지만 고르게 나눈다.
+            int free = 0;
+            foreach (var view in members)
+            {
+                if (pinnedHomes.TryGetValue(view, out var pin)) homes[view] = pin;
+                else free++;
+            }
+
+            EnemyRing.SpreadSlots(free, Center, Mathf.Max(stageRadius - homeEdgeMargin, 0f), slotScratch);
+
+            for (int n = 0; n < free; n++)
             {
                 int bestSlot = -1;
                 EnemyView bestView = null;
@@ -2854,12 +2918,20 @@ namespace EnemySpace
 
             var source = opponent.SourceSkinned;
             corpse.AdoptPose(opponent.transform, source != null ? source.bones : null);
+
+            // 색만 다른 종류(H-3) — 시체 세트는 한 벌이라 조각에도 같은 바꿔치기를 건다.
+            var kind = opponent.Definition;
+            if (kind != null && kind.HasMaterialSwaps) corpse.RemapMaterials(kind.Remap);
             corpse.Burst(scatterSpeed, scatterSpin, pieceLayer, frozenMeshPool, keepRootSkinnedForRagdoll);
 
             // 절단면 출혈. 발생면은 조각 메쉬의 캡 서브메쉬가 그대로 준다 — 평면도 좌표계도 안 본다.
             corpse.Bleed(bleedPrefab, pool, bleedPoolSize);
 
-            corpses.Add(new Corpse { view = corpse, prefab = set.CorpsePrefab, time = Time.time });
+            // 칼을 놓는다 — 산 적이 풀로 돌아가기 전에(H-5). 바닥은 무대 높이(무대 원 안은 평면, §13).
+            var weapon = opponent.DropWeapon(Center.y);
+            if (weapon != null) corpse.AddDissolveExtras(weapon.Renderers);
+
+            corpses.Add(new Corpse { view = corpse, prefab = set.CorpsePrefab, time = Time.time, weapon = weapon });
 
             ReleaseEnemy(opponent);
         }
@@ -3130,6 +3202,7 @@ namespace EnemySpace
             // ⚠ 자리·후보·교전 목록에서 먼저 뺀다 — 안 빼면 다음 대여가 예전 자리·후보 자격을 물려받거나
             //   이미 죽은 적이 교전 중으로 남는다(§11-8 아웃라인과 같은 함정).
             homes.Remove(view);
+            pinnedHomes.Remove(view);
             if (view == standbyOpponent) standbyOpponent = null;
             engagedOpponents.Remove(view);
 

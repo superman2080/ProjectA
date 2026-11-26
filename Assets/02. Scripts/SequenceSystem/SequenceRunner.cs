@@ -25,6 +25,24 @@ namespace SequenceSpace
 
         [SerializeField] private bool playOnStart;
 
+#if UNITY_EDITOR
+        [Header("Debug Autoplay (Editor Only)")]
+        [Tooltip("드릴(PatternDrillStep) 동안 자동 Perfect — 기습 회피도 같이(docs/TutorialAutoplay).")]
+        [SerializeField] private bool debugAutoCombat = true;
+        [Tooltip("입력 대기(WaitInputStep — 종이 찢기 · 워크맨 누르기 등)를 스스로 누른다.")]
+        [SerializeField] private bool debugAutoInput = true;
+        [Tooltip("입력 대기를 시작한 뒤 자동으로 누르기까지(초) — 화면이 한 번 보이게.")]
+        [Min(0f)] [SerializeField] private float debugAutoInputDelay = 0.6f;
+
+        public bool AutoCombat => debugAutoCombat;
+        public bool AutoInput => debugAutoInput;
+        public float AutoInputDelay => debugAutoInputDelay;
+#else
+        public bool AutoCombat => false;
+        public bool AutoInput => false;
+        public float AutoInputDelay => 0f;
+#endif
+
         /// <summary>시퀀스가 끝까지 재생됐을 때. <see cref="Stop"/>으로 중단하면 나지 않는다.</summary>
         public event Action OnFinished;
 
