@@ -1504,6 +1504,26 @@ MonoBehaviour:
   playerWeapon: {fileID: 6328205791487977060}
   effectsEnabled: 1
   library: {fileID: 11400000, guid: 48b2f7e8e9f6412bb79a6247009b285a, type: 2}
+  matchedHitCue:
+    label: BloodSplash
+    prefab: {fileID: 2547653176252853621, guid: 7ba73965ea003004da2c2a2c32b306f3, type: 3}
+    condition: 4
+    timing: 7
+    nodeIndex: -1
+    timeOffset: 0
+    anchor: 3
+    follow: 0
+    bladeT: 1
+    alignToBlade: 0
+    positionOffset: {x: 0, y: 0.8, z: 0}
+    rotationOffset: {x: 0, y: 0, z: 0}
+    scale: 1
+    speed: 1
+    poolSize: 5
+    sfx: {fileID: 8300000, guid: 7cbd6cd765888ff418d01d98bd1ce9c2, type: 3}
+    sfxVolume: 0.3
+    sfxPitch: 2
+    libraryEntryId: a88221a8b06445b2a6534cd995115e34
   prewarmPatterns:
   - {fileID: 11400000, guid: 34f81ebb68cdb3f40a29b14eda9bd14d, type: 2}
   - {fileID: 11400000, guid: f51eb06465bc47846afbf443f8170709, type: 2}
@@ -1593,10 +1613,6 @@ MonoBehaviour:
     prefab: {fileID: 2837449827440309065, guid: 9e9b7a66b044f2e4db94cad22e880de8, type: 3}
     initialSize: 8
     maxSize: 16
-  - trigger: 3
-    prefab: {fileID: 4666329352501460809, guid: 61dfbc3a4d804484bbc407af9abb9f71, type: 3}
-    initialSize: 2
-    maxSize: 4
   patternCompleteAnchor: {fileID: 0}
   ambientPrefabs: []
 --- !u!1 &340709389
@@ -13048,6 +13064,7 @@ GameObject:
   - component: {fileID: 1443132040}
   - component: {fileID: 1443132042}
   - component: {fileID: 1443132041}
+  - component: {fileID: 1443132043}
   m_Layer: 0
   m_Name: ComboLabel
   m_TagString: Untagged
@@ -13174,6 +13191,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1443132039}
   m_CullTransparentMesh: 1
+--- !u!114 &1443132043
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1443132039}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 1
 --- !u!1 &1471157118
 GameObject:
   m_ObjectHideFlags: 0
@@ -14758,6 +14788,7 @@ GameObject:
   - component: {fileID: 1926616962}
   - component: {fileID: 1926616964}
   - component: {fileID: 1926616963}
+  - component: {fileID: 1926616965}
   m_Layer: 0
   m_Name: ComboWordLabel
   m_TagString: Untagged
@@ -14884,6 +14915,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1926616961}
   m_CullTransparentMesh: 1
+--- !u!114 &1926616965
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1926616961}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 1
 --- !u!1 &1931807541
 GameObject:
   m_ObjectHideFlags: 0
@@ -15274,6 +15318,7 @@ GameObject:
   - component: {fileID: 1988700662}
   - component: {fileID: 1988700664}
   - component: {fileID: 1988700663}
+  - component: {fileID: 1988700665}
   m_Layer: 0
   m_Name: ScoreLabel
   m_TagString: Untagged
@@ -15400,6 +15445,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1988700661}
   m_CullTransparentMesh: 1
+--- !u!114 &1988700665
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1988700661}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92a9e5a701e7ec743a99d91eee03f2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FontRoleBinding
+  role: 1
 --- !u!1 &2018511339
 GameObject:
   m_ObjectHideFlags: 0

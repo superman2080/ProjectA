@@ -1774,12 +1774,25 @@ public class CharacterActionPlayer : MonoBehaviour
     ///
     /// <para>⚠ <c>isSwing: true</c>여야 한다 — <see cref="ApplyHitStop"/>의 가드가 <c>swingActive</c>를 본다.</para>
     /// </summary>
+    /// <summary>연타 타격이 돌아가며 쓰는 키(인덱스 = 키 − 1): 4 · 2 · 6 · 8.</summary>
+    private static readonly int[] MashKeyCycle = { 3, 1, 5, 7 };
+
     private void HandleMashHit(MashHitInfo info)
     {
         // ⚠ 커서를 들지 않는다. 누적 타수에서 유도하므로 적 리액션·이펙트가 '같은 답'을 볼 수밖에 없다
         //    (각자 커서를 돌리면 언젠가 다른 모션에 다른 리액션이 붙는다).
-        var strike = info.Template.MashStrikeFor(info.Hits);
-        var alignment = strike != null ? strike.PlayerClip : null;
+        // 연타 타격은 키 4 → 2 → 6 → 8 베기를 돌아가며 쓴다(키 베기 세트의 첫 변주). 세트에 없으면 패턴의 타격 클립.
+        ClipAlignment alignment = null;
+        if (keySlashSet != null)
+        {
+            int key = MashKeyCycle[(Mathf.Max(1, info.Hits) - 1) % MashKeyCycle.Length];
+            alignment = keySlashSet.Resolve(key, 0)?.clip;
+        }
+        if (alignment == null || !alignment.IsUsable)
+        {
+            var strike = info.Template.MashStrikeFor(info.Hits);
+            alignment = strike != null ? strike.PlayerClip : null;
+        }
         if (alignment == null || !alignment.IsUsable) return;
 
         float trimStart = alignment.StartOffset;
@@ -1841,6 +1854,9 @@ public class CharacterActionPlayer : MonoBehaviour
             SendTrailMessage("StopSwordTrail");
             return;
         }
+
+        // 트레일은 전투 중(판정 대상이 있을 때)만 — 대상 없이 누른 키(튜토리얼 문서 넘기기 · 탐색 등)는 베기만 나간다.
+        if (info.Template == null) return;
 
         // 키 베기의 마지막 임팩트는 판정 임팩트(ImpactAt)다 — 추가 칼질(extraImpactTimes)은 전부 그 앞이다.
         keySlashTrailOn = true;

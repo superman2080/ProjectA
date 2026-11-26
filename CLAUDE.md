@@ -64,7 +64,10 @@ Assets/
 │   │   ├── ScoreHudView.cs          # 점수·콤보 HUD(순수 표시, §12)
 │   │   ├── ComboPostFxView.cs       # 콤보 단계 포스트FX 볼륨 웨이트(§12)
 │   │   ├── PlayerHealthBarView.cs   # 목숨 HUD(§18, CombatRig)
-│   │   ├── DialogUI.cs              # 대사 창 + DialogData(정적 Instance, §15)
+│   │   ├── DialogUI.cs              # 대사 창 + DialogData(정적 Instance, §15) — 프리팹 `03. Prefabs/UI/DialogBox`
+│   │   ├── DialogSpeakerStyle.cs    # SO - 화자 이름 → 이름표 색(docs/DialogRestyle)
+│   │   ├── FontLibrary.cs           # SO - 폰트 역할(FontRole) → 폰트, `Resources/FontLibrary` 하나(§4-1)
+│   │   ├── FontRoleBinding.cs       # TMP 텍스트의 폰트 역할(§4-1)
 │   │   ├── CombatBarkView.cs        # 전투 대사 창(오른쪽, 3칸 · 최소 1초) + BarkLine · CombatBarkEntry(칸, §15)
 │   │   ├── ScreenFader.cs           # 씬 전환 검은 화면 + 로딩 링(Managers 안, §9-1)
 │   │   ├── TutorialDirector.cs      # 튜토리얼 씬 글루(무대 준비 · 제자리 달리기 · 첫 노드 슬로우)
@@ -99,6 +102,7 @@ Assets/
 │   │   ├── PlayerModeDirector.cs    # 플레이어 모드 유일 관리 지점 — 위치의 주인이 하나임을 보장
 │   │   ├── WeaponHolder.cs          # 칼·칼집 자세(전투/납도, docs/WeaponSheathe)
 │   │   ├── CutsceneDouble.cs        # 컷신 대역 ↔ 진짜 플레이어 숨기기·넘겨주기(Timeline Activation, §15)
+│   │   ├── DialogActor.cs           # 대화 배우 — 자기 줄엔 제스처, 남의 줄엔 대기(§6-4)
 │   │   ├── HandGrab/                # 컷신 대역 손 집기(§6-3): HandGrabRig · IGrabbable(+HandContact) · GrabPoint · HandGrabTrack(+Marker)
 │   │   ├── VrmAutoBlink.cs          # VRM 눈 자동 깜빡임
 │   │   ├── SpringCenterLag.cs       # VRM 스프링 본 Center 지연
@@ -219,9 +223,9 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 | § | 주제 | 위치 |
 |---|---|---|
 | 1 · 1-1 · 2 · 3 · 7-6 · 10 · 13 | 패턴인풋 · 키 베기 · 판정 · 패턴 데이터 · 목숨 · 인프라 · 서사 | 이 파일 |
-| 2-1 · 4 · 8 | 연타 · 포커스 링 · 디버그 입력 | `Assets/02. Scripts/UI/CLAUDE.md` |
+| 2-1 · 4 · 4-1 · 8 | 연타 · 포커스 링 · 폰트 · 디버그 입력 | `Assets/02. Scripts/UI/CLAUDE.md` |
 | 5 · 16 | 채보 · 진행과 종료 | `Assets/02. Scripts/ChartGen/CLAUDE.md` |
-| 6 · 6-1 · 6-2 · 6-3 | 캐릭터 액션 · 합 · 박 클립 라이브러리 · 손 집기 | `Assets/02. Scripts/Character/CLAUDE.md` |
+| 6 · 6-1 · 6-2 · 6-3 · 6-4 | 캐릭터 액션 · 합 · 박 클립 라이브러리 · 손 집기 · 대화 배우 | `Assets/02. Scripts/Character/CLAUDE.md` |
 | 7 · 7-4 · 14 | Canvas 이펙트 · 패턴 월드 이펙트 · 마무리 실루엣 | `Assets/02. Scripts/Effect/CLAUDE.md` |
 | 7-1 · 7-2 · 7-5 | 카메라 | `Assets/02. Scripts/Camera/CLAUDE.md` |
 | 7-3 · 7-3-1 | 히트스톱 | `Assets/02. Scripts/HitStop/CLAUDE.md` |

@@ -31,8 +31,8 @@ namespace SequenceSpace
         [SerializeField] private bool debugAutoCombat = true;
         [Tooltip("입력 대기(WaitInputStep — 종이 찢기 · 워크맨 누르기 등)를 스스로 누른다.")]
         [SerializeField] private bool debugAutoInput = true;
-        [Tooltip("입력 대기를 시작한 뒤 자동으로 누르기까지(초) — 화면이 한 번 보이게.")]
-        [Min(0f)] [SerializeField] private float debugAutoInputDelay = 0.6f;
+        [Tooltip("보여 주는 것이 끝난 뒤(대사는 줄이 다 찍힌 뒤, 입력 대기는 카메라 블렌드 · 문서 등장이 끝난 뒤) 자동으로 넘기기까지(초).")]
+        [Min(0f)] [SerializeField] private float debugAutoInputDelay = 1f;
 
         public bool AutoCombat => debugAutoCombat;
         public bool AutoInput => debugAutoInput;

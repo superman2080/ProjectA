@@ -49,6 +49,9 @@ public class DocumentView : MonoBehaviour
     /// <summary>찢기가 끝날 때까지 참.</summary>
     public bool IsBusy => phase == Phase.Tearing;
 
+    /// <summary>등장 · 찢기 애니메이션 중이면 참 — 튜토리얼 오토가 다 뜬 뒤를 기다린다.</summary>
+    public bool IsAnimating => phase == Phase.Showing || phase == Phase.Tearing;
+
     void Awake()
     {
         Instance = this;

@@ -16,6 +16,18 @@ namespace SequenceSpace
     {
         [SerializeField] private List<DialogData> lines = new();
 
+        [SequenceSlot]
+        [Tooltip("비우지 않으면 숫자키(PatternHandler.OnNodeConnected)로도 넘긴다 — 숫자키만 쓰는 튜토리얼용. 비우면 버튼만.")]
+        [SerializeField] private string patternHandlerSlot;
+
+        [NonSerialized] private PatternHandler handler;
+        [NonSerialized] private DialogUI ui;
+        [NonSerialized] private bool autoInput;     // 튜토리얼 오토(docs/TutorialAutoplay)
+        [NonSerialized] private float settledAt;
+        [NonSerialized] private float autoDelay;
+
+        public string PatternHandlerSlot => patternHandlerSlot;
+
         [NonSerialized] private bool finished;
 
         public override void Enter(SequenceContext context)
@@ -40,10 +52,42 @@ namespace SequenceSpace
 
             // 완료 통보를 인자로 받는다. Action 필드에 += 하던 예전 방식은 구독이 안 풀려
             // 대사 상태가 둘 이상 붙으면 서로의 완료를 같이 받았다.
+            ui = dialogUI;
+            autoInput = context.Runner.AutoInput;
+            autoDelay = context.Runner.AutoInputDelay;
+            settledAt = -1f;
+            if (!string.IsNullOrEmpty(patternHandlerSlot))
+            {
+                handler = context.Bindings.Resolve<PatternHandler>(patternHandlerSlot, context.Runner);
+                if (handler != null) handler.OnNodeConnected += HandleKey;
+            }
             dialogUI.SetDialog(lines, () => finished = true);
         }
 
+        public override void Tick(SequenceContext context)
+        {
+            // 오토: 줄이 다 찍힌 뒤 autoDelay만큼 보여 주고 넘긴다(타자 중엔 건너뛰지 않는다).
+            if (!autoInput || finished || ui == null) return;
+            if (!ui.IsLineSettled) { settledAt = -1f; return; }
+            if (settledAt < 0f) settledAt = Time.time;
+            if (Time.time - settledAt < autoDelay) return;
+            settledAt = -1f;
+            ui.Advance();
+        }
+
         public override bool IsFinished(SequenceContext context) => finished;
+
+        public override void Exit(SequenceContext context)
+        {
+            if (handler != null) handler.OnNodeConnected -= HandleKey;
+            handler = null;
+            ui = null;
+        }
+
+        private void HandleKey(int index, Vector3 world)
+        {
+            if (!finished) ui?.Advance();
+        }
 
         public override string Label => lines != null && lines.Count > 0
             ? $"Dialog x{lines.Count} \"{Preview()}\""
