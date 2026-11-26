@@ -465,3 +465,94 @@
 - [ ] Step 35: 대사 장면 — **보류**(I-2).
 - [x] Step 36: QA — 글자마다 소리 · 화자별 음높이 · 스킵 시 무음 · Sfx 음량 반영 · 일시정지(시간 멈춤) 중 타자기.
 
+---
+
+## J. 팩스 — 방향 · 종이 분리 · 종이가 나오는 컷 (2026-11-26 피드백)
+
+### J-0. 한 것 (바로 고침)
+- **방향**: `Office/Prop_FaxMachine`이 뒤를 보고 있었다(모델 앞면 = FBX −Y → Unity +Z, 카메라는 −Z 쪽). y 180도로 돌렸다.
+- **종이 분리**: Tripo 모델에 종이 두 장이 붙어 있었다 — 뒤 급지대에 꽂힌 종이(16면) · 앞 출력 트레이에 말려 나온 종이(32면). 둘 다 따로 떨어진 메시 조각이라 Blender MCP로 그 조각만 지우고 같은 경로로 다시 내보냈다(메시 이름 유지 → 씬 참조 그대로). 트레이 텍스처의 옅은 종이 그림자는 원본 그대로. 원본 FBX 백업은 작업 scratchpad.
+
+### J-1. 종이 `Office/FaxPaper`
+- 주차장 `HandFax`(월드 공간 Canvas 210×297mm — 머리글 「受信 11.12.27 23:41」 · 「絶 縁 状」 · 사진 · 「大野」 · 「組の金 横領」 · 「場所 …駐車場」 · 「黒塚組 本部」)를 **복제**한다 — 같은 팩스라 두 장면의 문면이 어긋나지 않는다(문면을 고치면 둘 다 고친다 — 나중에 프리팹으로 묶을 후보).
+- 시작 자세: 팩스 몸통 안(출력구 뒤) — 몸통에 가려 안 보인다.
+
+### J-2. 나오는 움직임 — Timeline `TL_FaxPrint`(약 3초)
+- 0.0 삐삐 진동 두 번(시나리오 1) → 0.6 팩스 수신음(짧은 연결음) → 1.2~3.0 인쇄 모터 소리와 함께 **종이가 앞 출력구에서 비스듬히 위로 밀려 나와**(출력구 각도 그대로) 끝까지 나온 뒤 트레이에 눕는다. 등속 — 인쇄 속도로 읽히게.
+- 트랙: Activation(`FaxPaper`) · Animation(`FaxPaper` 위치·회전 키) · Audio(삐삐 · 수신음 · 인쇄음 — audio-studio로 생성).
+
+>>> "종이 올라오게"를 **앞 출력구에서 비스듬히 위로 밀려 나와 트레이에 눕는 것**(실제 팩스 수신 방식)으로 읽었다. 뒤쪽 급지대에서 위로 솟아오르는 뜻이면 적어 달라.
+
+### J-3. 카메라 · 시퀀스
+- `Cam_FaxClose`(팩스 정면) 동안 `TL_FaxPrint` → 컷 → `Cam_FaxInsert`를 **트레이 위 종이를 내려다보는 자리**로 옮겨 3.5초(문면을 읽는 샷, 시나리오 3).
+- `Seq_Tutorial` 앞부분: `Shot CamFaxClose 3s` → `Shot CamFaxClose 0s` + `TL TL_FaxPrint` + `Shot CamFaxInsert 3.5s`. 슬롯 `DirectorFaxPrint` 하나 추가.
+
+- 구현(2026-11-26):
+  - `Office/FaxPaper` = `HandFax` 복제(월드 Canvas 210×297, 스케일 0.001) + 자식 `Mask`(`RectMask2D`, 위쪽 가장자리 = 출력구, 아래로 40 더 연장) + `Mask/Paper`. 루트는 출력구(사무실 로컬 −0.261, 0.777, 0.732)에 놓고, **다 나왔을 때 끝이 책상에 닿는 기울기**(출력구 높이 0.057m ÷ 노출 길이 0.337m)로 눕혔다. 문면 위쪽(머리글)이 팩스 쪽 — Insert 샷에서 바로 읽힌다.
+  - 움직임은 Timeline Animation 트랙이 아니라 `UI/FaxPaperFeed.cs`(켜질 때부터 `duration` 2.0초 등속, `endY` −40 = 출력구 밖으로 4cm 더) — Animation 트랙은 재생이 끝나면 값을 되돌려 종이가 빨려 들어갈 수 있다.
+  - `TL_FaxPrint`(4.2초): 삐삐 0.0 · 팩스 수신음+인쇄음 0.9(한 클립 3초) · Activation `FaxPaper` 1.6~4.2(Post-playback Active). 소리는 audio-studio(`Tutorial_PagerBuzz` · `Tutorial_FaxReceive`, 후보 v1). 계획의 소리 3종은 수신음과 인쇄음을 한 클립으로 합쳐 2종.
+  - `Cam_FaxInsert`는 다 나온 종이 한가운데 위 0.5m에서 내려다본다(위쪽 = 팩스 쪽, FOV 38).
+  - `Seq_Tutorial` 6번 `Shot CamFaxClose 3s` → `Timeline TL_FaxPrint`(슬롯 `DirectorFaxPrint`). 팩스 정면 샷은 0번 스텝부터 살아 있다.
+
+### J-4. 단계
+- [x] Step 37: 팩스 방향 · 종이 두 장 제거(J-0).
+- [x] Step 38: `FaxPaper`(HandFax 복제) · 시작 자세 (J-1).
+- [x] Step 39: 소리 3종 생성 · `TL_FaxPrint` + `Director_FaxPrint` (J-2).
+- [x] Step 40: `Cam_FaxInsert` 재배치 · 시퀀스 재저작 · 시나리오 1~3 갱신 (J-3).
+- [x] Step 41: QA — 종이가 몸통 밖으로 새지 않음(시작 · 끝) · 등속 · 소리 시각 · 문면 가독(Insert 샷) · 컷 순서.
+
+---
+
+## K. 팩스 종이를 보고 · 손으로 집는다 — IK (2026-11-26 피드백)
+
+### K-0. 지금 상태 (조사)
+- 연출용 키라 `Office/Kira_OfficeActor`(VRM 사본, Humanoid) — 컨트롤러는 외부 에셋 `Dialogue_Anims/…/Talking_Casual_Idle.controller`(대기 한 클립, **IK Pass 꺼짐**). 프로젝트에 IK 코드는 없다(`OnAnimatorIK` 0개). Animation Rigging 패키지는 없다 → 추가해서 쓴다(K-1).
+- 자리: 키라 (0.3, 0, 0.05) +Z를 봄, 팩스 출력구 (−0.26, 0.78, 0.73), 다 나온 종이의 끝(책상 쪽) 약 (−0.26, 0.72, 0.40) — **키라의 왼쪽 앞**.
+- 지금 컷 순서: 팩스 정면 + `TL_FaxPrint`(종이 나옴, 키라 안 보임) → `Cam_FaxInsert` 3.5초(트레이 위 종이를 내려다봄) → `Cam_KiraOffice` 0.8초 → 이어폰 페이드.
+
+### K-1. Animation Rigging으로 시선 · 손 (2026-11-26 사용자 결정: Animation Rigging 사용)
+- 패키지 `com.unity.animation.rigging`(Unity 공식 레지스트리) 추가. 배우에 `RigBuilder` + 자식 `Rig_Office`:
+  - **시선**: `MultiAimConstraint` 셋 — 가슴(0.15) · 목(0.35) · 머리(0.6), 목표 `LookTarget`. 눈은 VRM `Vrm10Instance` LookAt 대상을 같은 `LookTarget`으로.
+  - **왼손**: `TwoBoneIKConstraint`(위팔 · 아래팔 · 손), 목표 `HandTarget`, 팔꿈치 힌트 `HandHint`(바깥 아래).
+  - **종이 붙이기**: 집는 순간 종이 루트를 왼손 뼈 밑으로 옮긴다(월드 자세 유지) — 제약 하나 더 두는 것보다 단순.
+- 무게(`Rig.weight` · 제약별 `weight`)와 목표 위치는 **작은 컴포넌트 `OfficeActorRig`**가 Signal을 받아 0.3초 보간한다(`LookAt` · `Reach` · `Grab` · `Lift` · `ResetPose`). Timeline Animation 트랙으로 무게를 키하지 않는 이유: 배우 Animator에 트랙을 걸면 대기 컨트롤러와 주인이 둘이 된다(§15 대역 원칙과 같은 이유).
+- 애니메이터 설정은 건드리지 않는다(Animation Rigging은 IK Pass가 필요 없다) — `AC_OfficeActor` 복사본 불필요.
+- Mecanim IK(`OnAnimatorIK`)와는 **병용하지 않는다** — 같은 뼈를 두 단계에서 덮어 결과를 예측하기 어렵다. 시선 · 손 모두 Rigging 하나로.
+- ⚠ 구현 첫 단계에서 확인: VRM10 `ControlRig`/스프링 본이 Rigging 결과를 덮지 않는지(VRM은 `LateUpdate`, Rigging은 애니메이션 단계라 순서상 괜찮을 것으로 본다 — 확인 필요).
+
+### K-2. 컷 · Timeline (2026-11-26 결정: 문면은 (a), 집어 든 순간 문서 UI)
+- `TL_FaxPrint` 안: 0.9초(수신음)에 `LookAt(팩스 출력구)` Signal — 키라는 화면 밖이지만 다음 샷에서 이미 팩스를 보고 있게.
+- 순서: 팩스 정면 + `TL_FaxPrint` → **`Cam_FaxInsert`(트레이 위 문면, 지금 그대로)** → `Cam_KiraOffice` + **새 Timeline `TL_TakePaper`(약 1.6초)** — 0.0 시선이 종이로 · 0.2 `Reach`(0.6초) · 0.8 `Grab` · 0.8~1.3 `Lift` · 1.3 끝(들어 올린 자세 유지).
+- `Cam_KiraOffice`는 손과 종이가 다 들어오게 조금 넓힌다(가슴 위 측면, 왼쪽에서).
+- 들어 올린 순간 → 문서 UI(K-3) → 찢기 → 이어폰 페이드(I-1, 지금 그대로).
+
+### K-3. 문서 UI — `DocumentView` (`UI/`)
+- 화면 가운데 문서 한 장(스크린 공간 Canvas, 정렬은 대사 창 위). **지금은 이미지 한 장만**(`Sprite`) — 표적 정보 문면은 이미지에 그려 둔다. 첫 이미지: 사무실 `FaxPaper` 월드 Canvas 문면(絶縁状 · 사진 · 大野 · 組の金 横領 · 駐車場)을 PNG로 떠서 `06. Sprites/Document/Doc_Tutorial_Ono.png` — 팩스 문면과 어긋나지 않는다. 나중에 사용자 그림으로 갈아끼운다.
+- 등장: 아래에서 살짝 올라오며 페이드 인(0.25초). 오른쪽 아래에 **다음 아이콘**(화살표, 글자 없음 — 안내는 아이콘 규칙) — 등장이 끝나면 숨쉬듯 깜빡인다.
+- **다음 입력 = 아무 숫자키**(워크맨 누르기와 같다 — `WaitInputStep` Node · anyNode). 입력 경로는 `PatternHandler` 하나 그대로, `DocumentView`는 입력을 모른다.
+- **찢기**(`Tear()`): 문서를 세로 가운데의 **들쭉날쭉한 선**으로 반을 가른다 — 같은 이미지 둘을 stencil `Mask` 반쪽(톱니 가장자리 스프라이트, 코드로 생성해 에셋으로 저장)으로 가린 조각 둘(`KeyLaneCutPiece`와 같은 방식). 0.12초 동안 양쪽으로 몇 px 당겨지며 떨리고(찢어지는 저항) → 좌우로 벌어지며 반대 방향으로 기울고 아래로 떨어지며 페이드(0.7초). 찢는 소리 한 번(`audio-studio`로 생성, Sfx 채널).
+- 찢기가 끝나면 키라 손의 3D 종이(`FaxPaper`)도 끈다(찢어 버렸다) — 화면이 문서에 가려진 동안 바꾸므로 3D 찢기 모델은 안 만든다. 손 IK는 `LookAway` · 손 무게 0으로.
+- 시퀀스 스텝 **`DocumentStep`**(`SequenceSpace`): `Show(이미지)`는 즉시 끝남 / `Tear`는 연출 끝까지 기다림. 그 사이에 기존 `WaitInputStep`. 정적 `Instance` 관용구(§15 `DialogUI`와 같음). 일시정지 중엔 멈춘다(`Time.deltaTime`).
+- ⚠ 결정 기본값(바꿀 거면 `>>>`): 다음 입력은 숫자키(마우스 없음 — 게임 입력이 숫자키뿐), 찢는 선은 세로.
+
+### K-4. 단계
+- [x] Step 42: Animation Rigging 패키지 · 배우 `RigBuilder`/`Rig_Office`(Aim 셋 · Two Bone IK) · `OfficeActorRig`(LookAt · Reach · Grab · Lift · LookAway · ResetPose) · VRM 덮어쓰기 확인 (K-1).
+- [x] Step 43: `TL_FaxPrint` 시선 Signal · `TL_TakePaper` + `Director_TakePaper` · `SignalReceiver` 배선 · `Cam_KiraOffice` 재배치 (K-2).
+- [x] Step 44: `DocumentView`(등장 · 다음 아이콘 · 찢기 조각 둘) + 톱니 마스크 스프라이트 + 문서 이미지 PNG + 찢는 소리 + `DocumentStep` (K-3).
+- [x] Step 45: 시퀀스 재저작(`TL_TakePaper` → `Document Show` → `WaitInput` → `Document Tear` → 종이 끔 → 이어폰 페이드) · 시나리오 3~4 · SequenceSystem `CLAUDE.md` 갱신 (K-2 · K-3).
+- [x] Step 46: QA — 시선이 팩스/종이를 향함 · 손이 종이 집는 점에 닿음(관통 · 허공 없음) · 집은 뒤 종이가 손을 따라감 · 무게 튐 없음 · 문서 등장/다음 아이콘/숫자키로 찢기 · 찢긴 뒤 3D 종이 없음 · 일시정지 중 멈춤. ⚠ 튜토리얼 끝(`Unlock`) 전에 멈출 것.
+
+### K-5. 구현하며 바뀐 것 (2026-11-26)
+- **배우 자리를 옮겼다** — 원래 자리(0.3, 0, 0.05)에선 어깨→종이 0.83m로 팔(0.44m)이 안 닿는다. 사무실 로컬 (−0.05, 0, 0.20) · 방위 −20°(팩스 쪽)로 옮기고 허리 숙임 Aim 무게 0.75(1이면 너무 접힌다). 들어 올린 뒤엔 숙임을 0.4배만 남긴다.
+- 제약 축은 설정 스크립트가 뼈의 현재 자세에서 골랐다(척추 Y · 가슴/목 Z · 머리 −Z — 이 VRM은 뼈마다 앞 축이 다르다).
+- `ResetPose`는 뺐다 — 재시작은 씬을 다시 불러 자세가 처음으로 돌아간다. `LookAway`는 `Release`(종이가 꺼지면 스스로)로 합쳤다.
+- `Cam_KiraOffice`는 **그대로** 둔다 — 오른 뒤쪽에서 든 종이가 어깨 너머로 보이고, 들어 올린 직후 문서 UI가 화면을 덮는다.
+- `TL_TakePaper` 1.4초(시선 0 · 뻗기 0.2 · 집기 0.8 · 들기 0.85). 기존 `Shot CamKiraOffice 0.8s`는 찢은 뒤 여운으로 남겼다.
+- 문서 캔버스 정렬 100(`ScreenFader` 32000 아래). 찢는 소리 `10. Sounds/VFX/Doc_PaperTear.wav`(audio-studio, 0.43초).
+- 시퀀스 슬롯 추가: `DirectorTakePaper` · `FaxPaper`.
+- QA(Step 46) 수정: **BUG-K2** 손이 종이에 못 미침 → 배우를 사무실 로컬 (−0.07, 0, 0.25)로 5cm 더 붙이고 집는 손목을 45°로 세워 높였다 — 손 IK 오차 4.8 → 2.7cm, 가운데 손가락 끝이 종이 아래 가장자리 6mm 안 · 면 위 1.8cm(게임 샷 `Cam_KiraOffice`에선 몸에 가려 안 보인다). **BUG-K1** 집는 순간 숙임 0.75 → 0.3 한 프레임 튐 → `leanScale`을 들기 시간에 걸쳐 보간. VRM 눈 시선은 연결돼 있다(인스펙터 enum 이름 `CalcYawPitchToGaze` = 값 0 = `SpecifiedTransform`의 옛 이름).
+- 사용자 피드백(손이 반대로 돌고 팔이 몸에 들어감) 진단 · 수정:
+  - **손 뒤집힘** — 집는 손목 회전을 "손바닥 = 손 뼈 로컬 −X"로 가정했는데 실측은 **−Z**(검지→새끼 = +X, 손가락 = +Y)였다. 손이 손가락 축으로 약 90° 돌았고, Two Bone IK 회전 무게 1이 그 비틀림을 손목 한 관절에 몰았다(팔뚝 비틀림 뼈 없음). → 설정 스크립트가 손가락 뼈 위치로 손 축을 **실측**해 회전을 만든다(손바닥 = 종이 면 아래, 손가락 = 종이 앞쪽 45° 아래), 회전 무게 0.7.
+  - **팔이 몸 안** — BUG-K2 수정으로 배우를 붙인 탓에 목표가 어깨 바로 아래(옆 0 · 앞 0.16 · 아래 0.53m)였고, 팔꿈치 힌트가 몸 뒤(−0.05)라 위팔이 뒤로 가며 아래팔이 옆구리를 뚫었다. → 배우를 사무실 로컬 (0.07, 0, 0.15)로 되물려 목표가 어깨 기준 왼쪽 앞(−0.12, −0.54, +0.26)에 오게 하고, 숙임 무게 1(손 뻗는 동안 시선 무게 0.5배 — `lookScaleWhileLeaning`), 힌트를 몸 바깥 왼쪽 앞(−0.45, 1.0, +0.15)으로. 들기 자리(`LiftPoint`)도 몸에서 떼어 종이 가운데 (−0.14, 1.22, 0.42).
+  - 재측정: 뻗기 손 IK 오차 1.7cm · 회전 오차 23°(무게 0.7 의도), 팔꿈치가 어깨 바깥(x −0.20 < −0.17), 들기 손이 가슴 앞 0.26m.
+- (2026-11-26) `OfficeActorRig`는 일반화된 손 집기 시스템(docs/HandGrab)으로 대체됐다 — 종이는 `GrabPoint`(Pinch, 왼손), `TL_TakePaper` · `TL_FaxPrint`는 `HandGrabTrack` 마커. Signal 에셋 5개 · `SignalReceiver` 삭제.

@@ -23,8 +23,9 @@
 | # | 구역 | 스텝 | 카메라 | 내용 (화면 · 대사 · 키캡) | 에셋 |
 |---|---|---|---|---|---|
 | **1** | 사무실 | `F` In · `Act` OfficeAmbience 켬 · `Act` OfficeScore 켬 · `Cue` PrewarmStage · PrepareStage(3) · `Cam` 3.0s | `Cam_FaxClose` — 팩스기 정면 클로즈업, 형광등 하나 | 어두운 사무실 구석. **창밖 번화가 앰비언스 + 전투 전 곡(`Tutorial_PreBattle`)이 같이 흐른다**. 삐삐 진동음 두 번 | 있음: 사무실 구석 세트(`Office`, Tripo 프롭) · 앰비언스 · 전투 전 곡 · 신규: 삐삐 SFX |
-| 2 | 사무실 | (1의 샷 안) | 같은 샷 | 팩스 수신음 → 종이가 천천히 나온다 | 신규: 팩스 종이 프롭(애니메이션 또는 위로 미는 트랜스폼 커브) · 팩스 수신 SFX |
+| 2 | 사무실 | `TL` `TL_FaxPrint`(4.2s) | 같은 샷 | 삐삐 진동 두 번 → 팩스 수신음 → **종이가 출력구에서 비스듬히 위로 밀려 나와** 책상에 눕는다(2초, 등속) | 있음: `Office/FaxPaper`(HandFax 문면) · `FaxPaperFeed` · `Tutorial_PagerBuzz` · `Tutorial_FaxReceive` |
 | 3 | 사무실 | `Cam` 3.5s | `Cam_FaxInsert` — 종이 인서트(위에서 내려다봄) | 팩스 머리글 날짜 도장 **「11.12.27」**. 표적 사진(흑백 망점, 얼굴은 알아볼 수 있다) · 「**大野**」 · 사유 「組の金 横領」 · 장소 「…駐車場」 | 신규: 팩스 문면 텍스처(원문은 이 칸이 정답) |
+| 3-1 | 사무실 | `Cam` 0s · `TL` `TL_TakePaper`(1.4s) → `Doc` Show → `WaitInput`(아무 숫자키) → `Doc` Tear → `Act` FaxPaper 끔 | `Cam_KiraOffice` | 키라가 종이를 보고(시선 IK) 허리를 숙여 왼손으로 집어 가슴 앞에 든다 → 그 순간 화면 가운데 **문서 UI**(팩스 문면 이미지, 오른쪽 아래 다음 화살표) → 숫자키에 **반으로 찢긴다**(톱니 선, 찢는 소리) → 손의 종이도 사라지고 손을 내린다 | 신규: `HandGrabRig`(docs/HandGrab) · 종이 `GrabPoint`(Pinch) · `TL_TakePaper` · `DocumentView` · `Doc_Tutorial_Ono.png` · `Doc_PaperTear.wav` |
 | 4 | 사무실 | `Cam` 0.8s → `AudioFade` OfficeScore(→0, 1.2s, 로우패스 600, 안 기다림) · `AudioFade` OfficeAmbience(같은 값, 기다림) | `Cam_KiraOffice` — 키라 허리 위, 측면 | 연출용 키라(`Kira_OfficeActor`)가 이어폰을 낀다 — **바깥 소리와 곡이 1.2초 동안 먹먹해지며 꺼진다**(애니메이션 없이 소리로 보인다) | 있음: `Kira_Girl` 사본(Idle `Talking_Casual_Idle`) · 신규: 종이 접는 클립(없으면 Idle로 대신) |
 | 5 | 사무실 | `Cam` 0s(유지) · `Act` KeyCap_Any 켬 · `WI` Node anyNode ×1 | `Cam_Walkman` — 책상 위 워크맨 클로즈업(창 위로) | 무음. 화면 하단에 키캡 「**1–9**」가 천천히 깜빡인다 | 있음: `Prop_Walkman`(Blender) · 신규: `KeyCap_Any` UI |
 | 6 | 사무실 | `Act` KeyCap_Any 끔 · `TL` `TL_WalkmanPress`(0.5s) | 같은 샷 | **누르는 순간** 「딸깍」 + 화면이 툭 튐 + 헌 테이프 곡(`Tutorial_OldTape`) **즉시 시작**. 누르는 손은 안 보인다 — 키 입력이 엄지다 | 있음: `TL_WalkmanPress` · `Walkman_PlayClick` · `TapeMusic`(`MusicPlayer`) |

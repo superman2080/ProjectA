@@ -52,4 +52,5 @@
 - `PatternHandler`의 `#if UNITY_EDITOR` 블록 + `PatternHandlerEditor` 커스텀 인스펙터. **빌드에는 포함되지 않는다.**
 - **수동 강제 입력**: F1/F2(인스펙터에서 변경 가능) 또는 Force 버튼으로 판정 대상의 다음 노드를 Perfect/Good으로 강제 입력. `DebugForceInput(result)`가 `ExpectedPointIndex`로 `HandleKey(index, ignoreGuards: true)` → 기존 입력 파이프라인 재사용, `JudgeInput`은 `result = debugForcedResult ?? Judge(delta)`로만 분기. **F3(Miss)는 아무것도 누르지 않는다**(무입력이 곧 Miss), **F4는 다른 키를 정시 입력**(변칙타, `DebugForceOffKey`). 연타면 키 5.
 - **자동 Perfect(오토플레이) 토글**: 켜면 각 노드의 도달 타이밍(`ExpectedTime`)마다 자동 Perfect 처리되어 패턴이 저절로 진행.
+- **튜토리얼 오토플레이**(§15, docs/TutorialAutoplay)가 코드로 켜고 끈다 — `DebugSetAutoPlay`(이전 상태 반환) · `DebugRestoreAutoPlay`, 진짜 키 경로로 누르기 `DebugPressKey(index)`(= `HandleKey(index, ignoreGuards: true)`). 전부 에디터 전용.
 - 인스펙터: On/Off 마스터 토글, 키 매핑, 마지막 사용 모드 색상 하이라이트, Force 버튼. 마스터가 꺼지면 전부 무반응. 상세: `docs/DebugInput/`

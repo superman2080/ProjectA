@@ -14,6 +14,8 @@
 - **빼고 싶은 것은 긍정문으로 적는다** — `no logo` 대신 `blank unmarked surfaces`.
 - 글자가 필요한 것(팩스 문면 · 노렌의 「拍子」 · 주차장 「B2」)은 모델에 넣지 않는다 — 텍스처·데칼로 붙인다.
 
+- ⚠ **HD Model 결과물은 개당 약 10만 삼각형이다 — 임포트 전에 감면한다**(Blender Decimate, 배경 소품 300~5,000). 원본 그대로 넣었다가 주차장 · 사무실이 화면 삼각형 900만이 됐다(`docs/Optimization/`). 내보내기는 `bake_space_transform` 끔 · `FBX_SCALE_UNITS`(Tripo 원본의 루트 X 270° 유지).
+
 **공통 꼬리**(모든 소품 이미지 프롬프트 끝):
 ```
 Single object isolated, three-quarter front view from slightly above, the whole object fully visible with margin around it. Soft 3D render with smooth shading gradients and subtle ambient occlusion, flat even studio lighting, sharp focus, realistic real-world proportions, late 1990s Japan, blank unmarked surfaces. Isolated product cutout floating on a pure uniform light grey background that fills the whole frame, no floor, no wall, no horizon line, no cast shadow, nothing behind or under the object.

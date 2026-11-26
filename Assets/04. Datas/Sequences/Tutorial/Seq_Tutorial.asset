@@ -29,6 +29,10 @@ MonoBehaviour:
   - DirectorWalkmanPress
   - OfficeCams
   - TapeMusic
+  - DirectorFaxPrint
+  - OfficeActor
+  - DirectorTakePaper
+  - FaxPaper
   steps:
   - rid: 8944131839609274813
   - rid: 8944131839609274768
@@ -36,8 +40,14 @@ MonoBehaviour:
   - rid: 8944131839609274770
   - rid: 8944131839609274524
   - rid: 8944131839609274525
-  - rid: 8944131839609274771
+  - rid: 8944131839609274934
   - rid: 8944131839609274772
+  - rid: 8944131839609275001
+  - rid: 8944131839609275002
+  - rid: 8944131839609275003
+  - rid: 8944131839609275004
+  - rid: 8944131839609275005
+  - rid: 8944131839609275006
   - rid: 8944131839609274773
   - rid: 8944131839609274774
   - rid: 8944131839609274775
@@ -45,6 +55,7 @@ MonoBehaviour:
   - rid: 8944131839609274777
   - rid: 8944131839609274778
   - rid: 8944131839609274779
+  - rid: 8944131839609274952
   - rid: 8944131839609274619
   - rid: 8944131839609274533
   - rid: 8944131839609274535
@@ -124,37 +135,6 @@ MonoBehaviour:
       data:
         targetSlot: OfficeScore
         active: 1
-    - rid: 8944131839609274771
-      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
-      data:
-        cameraSlot: CamFaxClose
-        priority: 15
-        duration: 3
-        ease:
-          serializedVersion: 2
-          m_Curve:
-          - serializedVersion: 3
-            time: 0
-            value: 0
-            inSlope: 0
-            outSlope: 0
-            tangentMode: 0
-            weightedMode: 0
-            inWeight: 0
-            outWeight: 0
-          - serializedVersion: 3
-            time: 1
-            value: 1
-            inSlope: 0
-            outSlope: 0
-            tangentMode: 0
-            weightedMode: 0
-            inWeight: 0
-            outWeight: 0
-          m_PreInfinity: 2
-          m_PostInfinity: 2
-          m_RotationOrder: 4
-        restoreOnExit: 0
     - rid: 8944131839609274772
       type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -332,6 +312,79 @@ MonoBehaviour:
           text: "\uC544\uBB34 \uC22B\uC790\uD0A4\uB098 \uBE60\uB974\uAC8C \uC5F0\uD0C0"
           duration: 3
           guide: 1
+    - rid: 8944131839609274934
+      type: {class: TimelineStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        timeline: {fileID: 11400000, guid: 71d9fbd6fbc2dd246a473441225de7e9, type: 2}
+        directorSlot: DirectorFaxPrint
+        cutsceneMode: 0
+    - rid: 8944131839609274952
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: OfficeActor
+        active: 0
+    - rid: 8944131839609275001
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamKiraOffice
+        priority: 17
+        duration: 0
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 8944131839609275002
+      type: {class: TimelineStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        timeline: {fileID: 11400000, guid: 8c215bbc7c4a5ab4fad0668e9276bbc8, type: 2}
+        directorSlot: DirectorTakePaper
+        cutsceneMode: 0
+    - rid: 8944131839609275003
+      type: {class: DocumentStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        action: 0
+        image: {fileID: 21300000, guid: e6e4b47be91d4684f858208cde1faaa9, type: 3}
+    - rid: 8944131839609275004
+      type: {class: WaitInputStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        kind: 0
+        nodeIndex: 0
+        anyNode: 1
+        requiredCount: 1
+        patternHandlerSlot: PatternHandler
+        inputHandlerSlot: 
+        moveHoldDuration: 0.3
+    - rid: 8944131839609275005
+      type: {class: DocumentStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        action: 1
+        image: {fileID: 0}
+    - rid: 8944131839609275006
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: FaxPaper
+        active: 0
     - rid: 9060497110594486400
       type: {class: PatternDrillStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:

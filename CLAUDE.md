@@ -69,6 +69,7 @@ Assets/
 │   │   ├── ScreenFader.cs           # 씬 전환 검은 화면 + 로딩 링(Managers 안, §9-1)
 │   │   ├── TutorialDirector.cs      # 튜토리얼 씬 글루(무대 준비 · 제자리 달리기 · 첫 노드 슬로우)
 │   │   ├── TutorialHighlightView.cs # 튜토리얼 강조 링 + 한 줄 설명
+│   │   ├── DocumentView.cs          # 문서 한 장 보여 주기 · 반으로 찢기(정적 Instance, §15)
 │   │   └── Editor/PatternHandlerEditor.cs # 디버그 입력 커스텀 인스펙터(§8)
 │   ├── SequenceSystem/              # 대사·브리핑·컷신을 에셋으로 저작·재생(§15)
 │   │   ├── SequenceAsset.cs         # SO - 시퀀스 정의(씬 참조 0개)
@@ -79,7 +80,7 @@ Assets/
 │   │   ├── SequenceContext.cs       # 스텝이 씬 세계에 닿는 유일한 통로
 │   │   ├── SequenceZoneTrigger.cs   # 자리를 지나면 시퀀스 재생(onceFlag, §9)
 │   │   ├── Steps/                   # Wait · MoveTo · Dialog · Bark · WaitFlag · WaitInput · Timeline · LoadScene · ScreenFade
-│   │   │                            #   CameraShot · Highlight · SetActive · Unlock · PatternDrill · TutorialCue · AudioFade
+│   │   │                            #   CameraShot · Highlight · SetActive · Unlock · PatternDrill · TutorialCue · AudioFade · Document
 │   │   └── Editor/                  # 씬 뷰 핸들 저작(SequenceRunnerEditor) + 슬롯 드롭다운
 │   ├── StateMachine/                # 평평한 FSM(IState·StateBase·StateMachine) — ⚠ 현재 사용처 0
 │   ├── ChartGen/                    # 채보 데이터·재생·굽기
@@ -98,6 +99,7 @@ Assets/
 │   │   ├── PlayerModeDirector.cs    # 플레이어 모드 유일 관리 지점 — 위치의 주인이 하나임을 보장
 │   │   ├── WeaponHolder.cs          # 칼·칼집 자세(전투/납도, docs/WeaponSheathe)
 │   │   ├── CutsceneDouble.cs        # 컷신 대역 ↔ 진짜 플레이어 숨기기·넘겨주기(Timeline Activation, §15)
+│   │   ├── HandGrab/                # 컷신 대역 손 집기(§6-3): HandGrabRig · IGrabbable(+HandContact) · GrabPoint · HandGrabTrack(+Marker)
 │   │   ├── VrmAutoBlink.cs          # VRM 눈 자동 깜빡임
 │   │   ├── SpringCenterLag.cs       # VRM 스프링 본 Center 지연
 │   │   ├── KiraExpressionTest.cs    # VRM 표정 테스트(디버그)
@@ -219,7 +221,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 | 1 · 1-1 · 2 · 3 · 7-6 · 10 · 13 | 패턴인풋 · 키 베기 · 판정 · 패턴 데이터 · 목숨 · 인프라 · 서사 | 이 파일 |
 | 2-1 · 4 · 8 | 연타 · 포커스 링 · 디버그 입력 | `Assets/02. Scripts/UI/CLAUDE.md` |
 | 5 · 16 | 채보 · 진행과 종료 | `Assets/02. Scripts/ChartGen/CLAUDE.md` |
-| 6 · 6-1 · 6-2 | 캐릭터 액션 · 합 · 박 클립 라이브러리 | `Assets/02. Scripts/Character/CLAUDE.md` |
+| 6 · 6-1 · 6-2 · 6-3 | 캐릭터 액션 · 합 · 박 클립 라이브러리 · 손 집기 | `Assets/02. Scripts/Character/CLAUDE.md` |
 | 7 · 7-4 · 14 | Canvas 이펙트 · 패턴 월드 이펙트 · 마무리 실루엣 | `Assets/02. Scripts/Effect/CLAUDE.md` |
 | 7-1 · 7-2 · 7-5 | 카메라 | `Assets/02. Scripts/Camera/CLAUDE.md` |
 | 7-3 · 7-3-1 | 히트스톱 | `Assets/02. Scripts/HitStop/CLAUDE.md` |

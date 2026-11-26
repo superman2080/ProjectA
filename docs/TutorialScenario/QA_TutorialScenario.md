@@ -536,3 +536,134 @@
 - "중간에 끊긴 타자기 칸 → 바로 다음 타자기 대사" 재사용 조합, 한 프레임에 같은 보이스가 다시 시작되는 8보이스 소진 상황(블립이 많이 겹칠 때)은 만들지 못했다.
 - 가이드 바크는 R1에서 시퀀스 마지막 바크로만 봤다(연타 드릴 자체는 사본에서 제거).
 - 실행 R1은 오토플레이(정타 경로) 위에서 진행했다. 이번 항목은 판정과 무관해 실패 경로는 범위 밖.
+
+---
+
+## J절 QA (Plan J-0 ~ J-4 · Step 41: 팩스 방향 · 종이 분리 · 종이가 나오는 컷)
+
+실행 환경: `Tutorial` 씬(판정 창 0.10/0.25, 이번 항목은 판정과 무관), 에디터 플레이 1회(R-J1, 시퀀스 자동 시작, 오토플레이 아님·판정 입력 없음), 플레이 중 리컴파일 없음. 플레이 도중 Walkman 대기 · 주차장 · `Unlock 'tutorial_done'`에는 닿기 전에 로거가 Insert 샷 +3.45초에서 `isPlaying = false`로 멈췄다. 코드·씬·에셋 수정 없음, 씬 저장 없음(플레이 종료 후 `isDirty = True`였으나 시작 전 git status에 이미 `Tutorial.unity`가 수정 상태였다 — 이번 실행이 만든 변경인지 구분 못 함).
+측정 방법: `eval_file`로 `EditorApplication.update` 로거를 심어 프레임마다 `Time.time` · 디렉터 시각 · `FaxPaper` 활성 · `Mask/Paper.anchoredPosition.y` · 종이 월드 최저 y를 파일로 기록, 지정 시각에 임시 카메라(`Camera.main` 복제, 1280x720)로 PNG 렌더. 에디터가 렌더 캡처 때문에 약 3fps(프레임 간격 0.1~0.33초)로 돌아 **시각은 프레임 단위(~0.3초)로만 해상도가 있다.** 증거: scratchpad `j_log.txt`, `j_close_{pre,start,mid,end,post}.png` · `j_oblique_*.png` · `j_side_*.png` · `j_game_ins{0,1,2}.png` (`C:\Users\tw.kim\AppData\Local\Temp\claude\4086480107d48d44\06388a7e-8872-4182-a9b7-62f0fccab5b4\scratchpad\`).
+
+### Plan 대조 (J)
+| Step | 상태 | 근거 |
+|---|---|---|
+| 37 방향 · 종이 두 장 제거 | 완료 | `Office/Prop_FaxMachine` 회전 (0, 180, 0), 단일 메시 렌더러(삼각형 9738) 하나. `Cam_FaxClose` 렌더에서 키패드·출력 트레이가 카메라 쪽, 뒤 급지대·앞 트레이에 종이 없음(`j_close_pre.png`) |
+| 38 `FaxPaper` · 시작 자세 | 완료 | `FaxPaper`(Canvas, `FaxPaperFeed`) > `Mask`(`RectMask2D`, 210x337) > `Paper`(210x297, 상단 피벗). 시작 y = 종이 높이(297) → 마스크 위쪽 밖. `j_close_start.png`에 종이 안 보임 |
+| 39 소리 · `TL_FaxPrint` · `Director_FaxPrint` | 완료(소리 실제 재생은 미확인) | 에셋: `Tutorial_PagerBuzz` 시작 0.0(길이 0.928) · `Tutorial_FaxReceive` 시작 0.9(길이 3.0) · Activation `FaxPaper` 1.6~4.2, Post-playback `Active`, 타임라인 길이 4.2. Plan 표기는 "소리 3종"인데 구현은 2종(수신음+인쇄음을 한 클립으로 합침) — Plan J-3 구현 노트가 이미 밝힌 편차 |
+| 40 `Cam_FaxInsert` · 시퀀스 · 시나리오 | 완료 | `Cam_FaxInsert` 위치 (-0.26, 1.25, -59.47) 회전 x 85.4 FOV 38. 시퀀스 6번 = `TimelineStep`(슬롯 `DirectorFaxPrint`), 0번 `Shot CamFaxClose`(duration 0) |
+
+### 테스트 케이스 (J)
+| ID | 분류 | 전제 | 절차 | 기대 결과 | 결과 |
+|---|---|---|---|---|---|
+| TC-J01 | 정상 | 플레이, `Cam_FaxClose` 자리 | 시작 직후(rel 1.53s) 렌더 | 팩스가 카메라를 향함(키패드·트레이), 종이 없음 | Pass — 키패드·핸드셋·앞 트레이가 정면. 뒤 급지대는 열린 뚜껑만 보이고 종이 없음 |
+| TC-J02 | 회귀 | 위와 같음 | 앞 트레이 상태 | 말려 나온 종이가 없음 | Pass(주의) — 트레이 중앙에 옅은 회색 사각 그림자가 남아 있다(Plan J-0이 "원본 그대로"라고 밝힌 텍스처). 입체 종이는 없다 |
+| TC-J03 | 경계 | 플레이 | 로그: `FaxPaper` 활성 시점 | 타임라인 1.6s 이후 첫 프레임 | Pass — 활성 전 프레임 `active=False`(디렉터 시각 1.533까지), 다음 프레임(1.866, Time.time 2.220)에 `active=True`, y=297.00. 프레임 해상도 0.33s라 "1.6s 정각"은 확인 못 함(1.6~1.87 사이) |
+| TC-J04 | 정상 | 플레이 | 프레임별 y 로그, 구간 속도 | 297 → −40을 2.0초 등속 | Pass — y 297.00(t 2.220) → 240.83(2.553) → 205.64(2.762) → 159.85(3.034) → 103.68(3.367) → 47.51(3.700) → 5.89(3.947) → −12.73(4.058) → −40.00(4.391). 구간 기울기 −168.4~−168.5/s(= 337/2.0 = 168.5)로 전 구간 일정, 297에서 시작해 2.0초 뒤 −40 정지 |
+| TC-J05 | 경계 | 플레이 | 타임라인 종료(길이 4.2) 후 종이 | 사라지지 않고 −40에 머묾(Post-playback Active, 되돌림 없음) | Pass — 디렉터가 Paused/time 0으로 내려간 뒤(rel 4.356부터 7.8초까지 15프레임 이상) `active=True`, y=−40.00 고정. 되돌아가는 프레임 없음 |
+| TC-J06 | 정상 | 플레이 | 정면(`Cam_FaxClose`) 시작·중간·끝 렌더 | 종이가 몸통 밖에서 보이지 않고 앞 출구에서 나옴 | Pass — 시작: 안 보임. 중간(y 160): 몸통 앞 아래 틈에서 종이 아랫부분(「黒塚組 本部」)이 나와 있음. 끝(y −13): 머리글 「絶縁状」「大野」까지 나옴. 몸통 위·뒤로 번지는 종이 없음 |
+| TC-J07 | 경계 | 플레이 | 비스듬한 각도(+x 앞쪽) 시작·중간·끝 렌더 | 몸통 속에서 종이가 삐져나오지 않음, 끝에 책상 위에 눕음 | Pass — 중간·끝 모두 종이가 앞 슬롯에서만 나와 트레이 위로 눕는다. 뒤·옆면으로 새는 조각 없음 |
+| TC-J08 | 경계 | 플레이 | 옆(−x)에서 렌더 | 종이가 책상을 뚫지 않음 | 미확정 — 렌더 위치 앞에 기둥(캐비닛 쪽 오브젝트)이 시야를 가려 종이 옆면이 거의 안 보인다. 수치로 대신 확인(TC-J09) |
+| TC-J09 | 경계 | 플레이 | 종이 사각형 월드 최저 y 로그(`GetWorldCorners`) | 끝에서 책상 윗면(0.719)을 안 뚫음 | Pass — 끝(y −40)에서 0.7200(책상 위 +1mm), 중간에는 0.7246~0.777 사이로 단조 감소. 바닥은 0.7200에서 멈춤. 책상 윗면 0.719는 지시문 값을 그대로 사용했고 책상 콜라이더/메시는 따로 재지 않았다 |
+| TC-J10 | 정상 | 플레이 | `Cam_FaxInsert` 샷(타임라인 종료 +0.5/+1.9/+3.1초) 렌더 | 문면 전체가 읽힘(머리글 受信 11.12.27 23:41 … 黒塚組 本部) | Pass — `j_game_ins1.png`: 「受信 11.12.27 23:41 P.01」 · 「絶縁状」 · 사진 자리 · 「大野」 · 「組の金 横領」 · 「場所 …駐車場」 · 「黒塚組 本部」 전부 프레임 안, 글자 크기 충분. 종이 위아래 여백은 위(팩스 하단 가림 ~110px) 아래(~20px)로 아래가 빠듯 |
+| TC-J11 | 정상 | 플레이 | 메인 카메라 포즈 | 타임라인 종료 후 `Cam_FaxInsert` 자리로 컷 | Pass — 종료 +0.53/+1.91/+3.12초 모두 메인 카메라 (-0.26, 1.25, -59.47) · 회전 x 85.43 · FOV 38(= `Cam_FaxInsert`), 3.12초까지 유지(3.5초 컷은 +3.45초에 플레이를 끊어 확인 못 함) |
+| TC-J12 | 회귀 | 플레이 | 소리 시각 | 삐삐 0.0 · 팩스음 0.9 | 부분 — 에셋 데이터(클립 시작 0.0 / 0.9)로만 확인. 실제 재생은 못 봤다: Timeline 오디오 트랙이 바인딩 없는 트랙이라 씬 `AudioSource` 목록에 `Tutorial_PagerBuzz`/`FaxReceive`가 안 잡혔다(`isPlaying` 감시, `Tutorial_DowntownAmbience`·`PreBattle`만 잡힘) |
+| TC-J13 | 회귀 | 플레이 | 시퀀스 0~9 순서 · 시간 | 이전과 동일 | 부분 — 0번(`CamFaxClose`)→6번 `TL_FaxPrint`(4.2초)→7번 `CamFaxInsert` 순으로 동작. 8~9번 이후는 의도적으로 멈춰 확인 안 함. 1~5번은 디렉터가 렌더 첫 프레임(frame 3)에서 이미 Playing이라 모두 즉시 지나간 것으로 보인다(스텝별 시각은 따로 안 쟀다) |
+| TC-J14 | 회귀 | 플레이 | 콘솔 | 이번 변경에서 나는 오류 없음 | Pass — 이번 변경 관련 오류·예외 0건(아래 "콘솔") |
+
+### 버그
+없음. (Critical / Major / Minor 해당 없음)
+
+### 관찰 (버그 아님 · 의견)
+- **종이가 아랫변부터 나온다**(TC-J06 중간 렌더: 「黒塚組 本部」가 먼저 보이고 머리글은 마지막에 나온다). 종이가 아래 방향으로 밀려 나오는 구조라 아랫변이 앞장선다. Plan J-3이 "머리글이 팩스 쪽"으로 둔 선택(Insert 샷에서 바로 읽힘)의 결과이고 Plan 위반은 아니다. 실제 팩스는 머리글부터 나온다 — 근거 문서 없음 → 의견(원하면 문면을 180도 돌려 나오는 쪽을 머리글로 하고 Insert 샷에서 위아래를 맞추는 대안).
+- **Insert 샷 종이 아래 여백이 얇다**(~20px/720px, 위쪽은 팩스에 ~110px 가림). 문면은 다 보이지만 해상도·카메라 FOV가 달라지면 아랫줄 「黒塚組 本部」가 가장자리에 걸릴 수 있다. 의견.
+- 종이 시작 시각은 `FaxPaperFeed.OnEnable`부터 2.0초라, 활성화가 늦으면(프레임 지연) 종이가 끝나는 시각도 같이 밀린다. 이번 실행: 활성 프레임 Time.time 2.220 → y −40은 4.391(정상 4.22 이후 첫 프레임). 타임라인 끝(4.2) 안에 완료되는 것은 이번에 확인했으나 에디터 3fps 조건이라 정상 fps에서는 더 여유가 있다.
+- 에디터 프레임이 약 3fps였던 것은 로거의 렌더 캡처(프레임마다 PNG 3장) 때문이다. 게임 시각 자체는 정상 진행(디렉터 시각 = `Time.time − 시작`).
+
+### 콘솔
+- 이번 구간(`Tutorial` 플레이 1회) 게임 코드 오류·예외 0건. 같은 목록의 오류 `No command named 'editor status'` · `Main thread operation timed out`은 도구 쪽(에디터 플레이 진입·렌더 중 응답 지연)이다. 경고는 기존 것(`MusicPlayer Tutorial_PreBattle 길이`, `Pattern` · `ClipAlignment` 검증 경고, `Attempting to get time on an audio source…` = 이전 I절 계측의 잔류)이다.
+
+### 미확인 (J절)
+- **소리가 실제로 그 시각에 나는지**(TC-J12): 에셋 값만 확인. 귀로 확인하지 못했다.
+- 시퀀스 6번 이전(1~5번)의 개별 소요 시간, 7번 `Shot CamFaxInsert` 3.5초 후의 컷(8번 이후)은 확인하지 않았다(Walkman 대기 · 주차장에 닿지 않으려 +3.45초에서 정지).
+- 옆(−x)에서 본 종이·책상 접촉 렌더(TC-J08)는 시야가 가려 확정 못 했다. 최저 y 수치로 대체.
+- 책상 윗면 높이 0.719는 지시값을 썼고 책상 메시를 직접 재지 않았다.
+- 정상 프레임레이트에서의 연속 움직임(눈으로 본 부드러움)은 3fps 조건이라 판단 못 했다. 수치상 등속만 확인.
+- 이 항목의 Step 41 `[ ]` 체크 갱신은 하지 않았다(Plan 문서는 QA가 고치지 않는다).
+
+
+---
+
+## K. 팩스 종이 IK · 문서 UI (Step 42~46)
+
+검증일 2026-11-26. 씬 `Tutorial`(판정 창 0.10/0.25 — 이 장면은 판정 없음), 시퀀스 `Seq_Tutorial` 스텝 0~18(18 = 워크맨 `WaitInput`에서 정지). 플레이 중 리컴파일 없음. 코드·씬·에셋 수정 없음(씬 저장 안 함).
+- 방식: 에디터를 일시정지 상태로 플레이 진입 → PlayerLoop PostLateUpdate에 프레임 로거 훅(리그 무게 · 손/종이 월드 좌표 · `DocumentView` 상태 · 스텝 번호) → 해제. 장면 속도는 `Time.timeScale` 0.4(실행 1) / 0.6(실행 2)로 낮췄고 끝나고 1로 확인. 스크린샷은 `ScreenCapture`(오버레이 UI 포함) + 임시 카메라 3대(옆 · 앞왼 · 위, 런타임 전용 오브젝트).
+- 실행 1(전체 흐름 · 로그): 훅이 스텝 7에서 붙어 **스텝 6(`TL_FaxPrint`) 구간은 로그가 없다**. 실행 2(일시정지 프록시): 스텝 1에서 훅.
+- 숫자키는 `PatternHandler.OnNodeConnected`를 리플렉션으로 `Invoke(4, Vector3.zero)` — 스텝 11에서 1회만. 스텝 18에서는 어떤 입력도 보내지 않았다.
+- 안전 확인: 시작 전 `Progress.Flag.tutorial_done` = 미설정(GetInt 기본값 -1), 종료 후 같은 값(-1). `Unlock` 도달 안 함. `Time.timeScale` 1 복귀. 실행 후 `isPlaying=False`. 씬 `isDirty=True`는 시작 전부터 `Tutorial.unity`가 git 수정 상태였던 것(저장 안 함).
+
+### Plan 대조
+| Step | 상태 | 근거 |
+|---|---|---|
+| 42 Animation Rigging · `RigBuilder`/`Rig_Office` · `OfficeActorRig` | 완료(기능 일부 불일치 아래 BUG) | 씬: `Kira_OfficeActor`에 `RigBuilder`(레이어 `Rig_Office` active, weight 1) · `MultiAimConstraint` 4(Lean 0.75 / LookChest 0.15 / LookNeck 0.35 / LookHead 0.6) · `TwoBoneIKConstraint` `ArmL`(upper_arm.L → lower_arm.L → hand.L, target `HandTarget`, hint `HandHint`). `OfficeActorRig` 직렬화 참조 전부 연결(NULL 없음). Animator 컨트롤러 `Talking_Casual_Idle`, culling AlwaysAnimate. 코드: `Assets/02. Scripts/Character/OfficeActorRig.cs`. Plan K-1의 "눈은 VRM LookAt을 같은 LookTarget으로"는 코드·씬에서 확인 못 함(`OfficeActorRig`에 눈 처리 없음) → 누락 가능, 확인 필요 |
+| 43 `TL_FaxPrint` 시선 Signal · `TL_TakePaper` · 배선 | 완료 | `TL_FaxPrint` 4.2초, 마커 `Sig_LookFax` t=0.9. `TL_TakePaper` 1.4초, 마커 `Sig_LookPaper` 0 · `Sig_Reach` 0.2 · `Sig_Grab` 0.8 · `Sig_Lift` 0.85(Plan K-5와 일치). `Director_TakePaper` · `Director_FaxPrint` 존재, playOnAwake 꺼짐. 런타임에 Signal이 실제로 `OfficeActorRig`를 움직임(아래 TC) |
+| 44 `DocumentView` · 다음 아이콘 · 찢기 · `DocumentStep` | 완료(톱니선·소리는 미확인) | `UI/DocumentView.cs`, `SequenceSystem/Steps/DocumentStep.cs`. 런타임 `DocumentView.Instance` 존재 |
+| 45 시퀀스 재저작 | 완료 | `Seq_Tutorial` 순서: 6 `TL_FaxPrint` → 7 `Shot CamFaxInsert 3.5s` → 8 Shot(0s) → 9 `TL_TakePaper`(슬롯 `DirectorTakePaper`) → 10 `Document Show` → 11 `WaitInput`(anyNode) → 12 `Document Tear` → 13 `SetActive FaxPaper off` → 14 `Shot CamKiraOffice 0.8s` → 15·16 AudioFade → 17 Shot → 18 `WaitInput`. 런타임 스텝 진행이 이 순서와 일치 |
+| 범위 밖 | 없음 | 이번 K 변경 외 수정 확인 못 함 |
+
+### 테스트 케이스 (K)
+| ID | 분류 | 전제 | 절차 | 기대 결과 | 결과 |
+|---|---|---|---|---|---|
+| TC-K01 | 정상 | 플레이, 스텝 7 | 로그: 머리 Aim 무게 · 머리→`LookTarget` 각도 | 인쇄 뒤 키라가 팩스 쪽을 봄 | Pass(부분) — 스텝 7 첫 프레임부터 LookHead 0.60 · LookNeck 0.35 · LookChest 0.15(= 저작 무게 × 1), 머리 축↔목표 각도 7~8도, 목 17~18도. 스텝 6 중 시각(0.9초 Signal)은 로그가 없어 **미확인** |
+| TC-K02 | 정상 | 스텝 9 | `Sig_LookPaper`(0) | 시선이 종이로 | Pass — 머리 각도 8~13도(`LookTarget`이 `PaperAnchor`/`LiftPoint`를 따라감, 로그 aimAng) |
+| TC-K03 | 정상 | 스텝 9, Reach | arm 무게·Lean·spine 각 로그 | 허리를 숙이며 손을 뻗음, 무게 부드럽게 증가 | Pass — arm 0.00→1.00을 0.3초 보간(T8.32~8.74), Lean 0→0.75, spine 각 3→27도. 도중 튐 없음 |
+| TC-K04 | 정상 | 스텝 9 도달 완료 | 손 뼈 ↔ 종이 면 거리(종이 `RectTransform` 기준 z), 손가락 뼈 전체 z 범위, 스크린샷 | 왼손이 종이 아래 가장자리에 닿음(관통 · 허공 없음) | **Fail** — BUG-K2 |
+| TC-K05 | 정상 | Grab 순간 | 프레임별 손/종이 월드 이동량, Lean 무게 | 무게 튐 · 위치 튐 없음 | **Fail** — BUG-K1 |
+| TC-K06 | 정상 | Lift | 종이 월드 y · 가슴 y 대비 | 집은 뒤 종이가 손을 따라 가슴 앞으로 올라옴 | Pass — 종이 부모 `hand.L`, 종이 중심 y 0.802→1.203(가슴 y −0.31→+0.09), 가슴과 거리 0.49→0.31m, 프레임당 이동 ≤0.019m 연속. 손 목표 오차 `handErr` 0.000(들어 올린 뒤) |
+| TC-K07 | 경계 | Lift 직후 | 종이 상대 위치 | 손 ↔ 종이 상대 자세 유지 | Pass — 손 기준 종이 좌표 (0.000, −0.055, −0.107) 고정(Lift 중 불변) |
+| TC-K08 | 정상 | 스텝 10~11 | 로그 `doc` · alpha · icon, 스크린샷 | 들어 올린 순간 문서 UI(이미지 + 오른쪽 아래 화살표 깜빡임) | Pass — Showing 0.25초 alpha 0→1(+위로 올라옴), Shown에서 icon alpha 0.97→0.85→0.44→0.14→0.10(깜빡임 최소 0.10, 최대 ~1.0). 스크린샷: 絶縁状 문면 전체 + 오른쪽 아래 `>` 아이콘. 문서가 뜬 시점에 3D 종이는 이미 가슴 높이에 있음 |
+| TC-K09 | 정상 | 스텝 11 | 숫자키 4(인덱스 4) 1회 | 하나로 반으로 찢김 | Pass — 입력 직후 스텝 12 진입, `Tearing` 0.83초 후 Hidden. 스텝 11을 벗어난 건 입력 1회뿐 |
+| TC-K10 | 정상 | 찢기 | `halfLeft` 위치 로그 · 스크린샷 | 톱니 선, 찢는 소리, 좌우로 벌어짐 | 부분 — 위치: strain 중 (−157.5→−221.3, −21.0)까지 벌어짐 확인. 스크린샷은 strain 단계(0.15초)라 가운데 이음선에 미세한 어긋남만 보임, **톱니 모양은 육안 확인 못 함**. 찢는 소리 재생(`tearClip` 연결 · 실제 출력)은 **미확인** |
+| TC-K11 | 정상 | 찢기 끝 | `FaxPaper` active, 손/시선 무게 | 찢은 뒤 3D 종이 꺼짐 · 손/시선 내려감 | Pass — 스텝 13에서 `paperAct=False`, arm 1.00→0.40→0.16→0.00, LookHead 0.60→0.24→0.10→0.00(스텝 14 진입 후 약 0.3초). 튐 없음(프레임당 손 이동 ≤0.0105m) |
+| TC-K12 | 경계 | 찢기 중 | 3D 종이 | 문서가 가리는 동안 꺼짐 | Pass(주의) — 3D 종이는 Tearing 내내 켜져 있다가 문서 alpha 0.09(거의 투명)에서 꺼진다. Plan K-3 "찢기가 끝나면" 그대로. alpha 0.5 이하 구간에서 뒤의 손 종이가 비칠 수 있으나 키라 샷이 아니라 검은 배경 위 문서라 거슬림은 확인 못 함 |
+| TC-K13 | 정상 | 스텝 14~18 | 카메라 · 스텝 | 이어서 이어폰 페이드 → 워크맨 샷 | Pass — 스텝 14 `Cam_KiraOffice`(0.8초) → 16 → 18에서 `Cam_Walkman`. 스텝 18에서 정지 |
+| TC-K14 | 회귀 | 스텝 9 | `Cam_KiraOffice` 화면 | 손과 종이가 보임 | 부분 — 게임 카메라(뒤 오른쪽 위)에서는 허리 숙인 키라와 팩스 · 종이가 보이나 **왼손은 몸에 가려 안 보인다**(`g_3_reached`, `g_4_grabbed`). 손 접촉 연출은 이 샷으로는 판단 불가(Plan K-5가 의도한 구도지만 기대 항목 "손이 종이에 닿음"은 이 샷에서 확인 불가) |
+| TC-K15 | 정상 | 일시정지 | `PauseDirector` 탐색 | ESC로 문서 등장/찢기 멈춤 | **실행 불가** — `Tutorial` 씬에 `PauseDirector`가 없다(비활성 포함 `FindObjectsByType` 0개, `Tutorial.unity` YAML에 스크립트 GUID 없음. 프리팹·씬 어디에도 YAML 참조 0개). ESC 자체가 이 씬에서 동작하지 않음 → BUG 아님 · 관찰로 기록 |
+| TC-K16 | 정상(대체) | 프록시 | `Time.timeScale = 0`을 1.5초 건 뒤 풀기(PauseDirector와 같은 방식) — P1 Reach 중 · P2 문서 Showing 중 · P3 Tearing 중 | 리그 · 타임라인 · 문서가 같이 멈추고 풀면 이어서 진행 | Pass — P1: arm 0.512, 손 좌표, `Director_TakePaper.time` 0.393 전부 불변. P2: `dvT` 0.089 · alpha 0.355 불변. P3: `dvT` 0.261 · `halfLeft` (−221.3, −21.0) 불변. 모두 풀면 이어서 진행해 스텝 18까지 도달. `DocumentView`가 `Time.deltaTime`을 쓰는 것과 일치. **진짜 ESC 경로는 미검증**(TC-K15) |
+| TC-K17 | 회귀 | 전체 | 콘솔 | 이번 변경 관련 오류 없음 | Pass — 실행 1·2에서 `LogType != Log`는 경고 1건뿐: `[MusicPlayer] 'Tutorial_PreBattle' 길이가 박의 정수배가 아닙니다(141.38박)` (기존 경고). 에러·예외 0건 |
+
+### 버그
+#### BUG-K1: 집는 순간 허리 숙임 무게와 자세가 한 프레임에 튄다
+- 심각도: Minor(연출 어긋남)
+- 재현율: 1/1회(수치 상 결정적 — `Apply`가 보간 없이 곱셈 값을 바로 대입하는 코드 경로)
+- 환경: `Tutorial`, 사무실 스텝 9(`TL_TakePaper`), 디버그 강제 입력 없음. 타임스케일 0.4
+- 재현 스텝: 1. `Tutorial` 플레이. 2. 스텝 9가 시작되고 `Sig_Grab`(0.8초)이 나갈 때까지 둔다. 3. `Rig_Office/Lean` 무게와 척추 각을 프레임별로 본다.
+- 기대 결과: 무게 튐 없음(Plan Step 46 · K-1 "0.3초 보간").
+- 실제 결과: f476→f477 사이에 Lean 무게 0.75 → 0.30(보간 없이 한 프레임), `spine`↔몸 위 방향 각 27도 → 10도, 같은 프레임에 손에 붙은 종이가 월드에서 0.0599m 이동(전후 프레임 이동량 0.0002 / 0.0023). 손 목표 오차 0.049 → 0.108. 이 프레임은 스크린샷 캡처로 지연(실시간 0.6초, 게임 0.133초)이 있었으나 자세 변화량은 시간이 아니라 무게 값에 의한 것이라 정상 프레임에서도 한 프레임에 같은 변화가 난다.
+- 증거: `kq/kA.txt`(스크래치패드) f476~f477 행. 코드: `OfficeActorRig.cs` `Apply()`의 `leanConstraint.weight = leanBase * reachWeight * (grabbed ? 0.4f : 1f)` — `grabbed`가 `Grab()`에서 즉시 true가 되어 배율 1→0.4가 바로 적용됨(다른 무게는 `MoveTowards`로 보간).
+- 추정 원인: 위 코드(확인한 사실은 값의 불연속, 원인은 코드 읽기에서의 추정)
+
+#### BUG-K2: 뻗은 왼손이 종이 아래 가장자리에 닿지 않고 허공에 뜬다
+- 심각도: Major(Plan 규칙 위반 — "손이 종이 집는 점에 닿음(관통 · 허공 없음)")
+- 재현율: 1/1회(Reach 완료 후 약 1초간 안정 상태에서 수치 일정)
+- 환경: `Tutorial`, 스텝 9 Reach 완료 ~ Grab 직전(T8.74~8.90). 타임스케일 0.4
+- 재현 스텝: 1. `Tutorial` 플레이. 2. 스텝 9 Reach(arm 무게 1.00) 도달 뒤 Grab 전까지 손 뼈 `hand.L`을 `Office/FaxPaper/Mask/Paper` 기준으로 측정한다.
+- 기대 결과: 손(손가락)이 종이 아래 가장자리 부근 종이 면에 닿는다(Plan K-2 · K-5, Step 46).
+- 실제 결과: `hand.L` 손목이 종이 면에서 법선 방향 0.107m, 아래 가장자리(`PaperAnchor`)보다 0.055m 아래. 손 뼈 전체(손가락 포함) 종이 면까지 거리 0.047~0.122m(전부 같은 쪽 — 면 관통 없음, 접촉도 없음). IK 목표 `HandTarget`에서 손 뼈가 0.043~0.049m 못 미침(`handErr`, 팔이 목표까지 안 닿음). 임시 카메라 옆 샷(`c_3_reached_side`, `c_4_grabbed_side`)에서 손이 종이 오른쪽 아래 가장자리 위에 떠 있다. 이어서 Grab에서 종이가 손으로 순간 이동하며 붙는다(BUG-K1의 6cm 점프와 같은 프레임).
+- 증거: `kq/kA.txt` f461~f476 `handInPaper(x,y,z)=(0.000,-0.088→-0.055,-0.110→-0.107)`, `fingerZ[-0.122,-0.047]`, `handErr` 0.022→0.049. 스크린샷 `kq/c_3_reached_side.png`, `kq/c_4_grabbed_side.png`, `kq/g_3_reached.png`(스크래치패드).
+- 추정 원인: 추측 — `GrabHand` 목표가 손뼈(손목) 기준인데 손 모델 두께·손가락 방향 보정이 없고(`z` 0.107m), 허리 숙임 0.75에서도 팔 길이가 모자라 `handErr`가 남는 것으로 보인다. 확인하지 않음. (Plan K-5가 이미 "어깨→종이 0.83m로 안 닿는다"고 자리를 옮긴 이력이 있음)
+
+### 관찰 (버그 아님 · 의견)
+- ESC 일시정지는 `Tutorial` 씬에 존재하지 않는다(TC-K15). Plan K-3 문구("일시정지 중엔 멈춘다")는 `Time.deltaTime` 사용으로 충족되나, 실제 ESC가 안 되므로 지금은 확인할 경로가 없다. 튜토리얼에 일시정지를 둘 계획이면 `PauseDirector`(`chartPlayer` 필요 — `Pause()`가 null이면 조용히 반환) 배선이 필요하다. 의견.
+- `Cam_KiraOffice`에서 왼손이 몸에 가려 접촉이 안 보인다(TC-K14). 접촉 불량(BUG-K2)이 화면에는 거의 안 드러날 수 있다 — 반대로 문서 UI가 곧바로 화면을 덮으므로 영향은 작다. 의견.
+- 종이는 찢은 뒤 `FaxPaper`가 꺼진 채 `hand.L` 자식으로 남는다(`par=hand.L`, `paperAct=False`). 장면 재시작은 씬 재로드라 영향 없음. 같은 씬에서 `Release` 뒤 재사용하면 위치가 손 기준일 수 있음. 의견.
+
+### 미확인 (K절)
+- 스텝 6(`TL_FaxPrint`, 0.9초 `Sig_LookFax`) 중 시선이 팩스로 돌아가는 모습 — 실행 1의 훅이 스텝 7에서 붙어 로그가 없다(스텝 7 시작 시 이미 LookHead 0.60 · 각도 7도로 팩스를 보는 상태만 확인).
+- 눈(VRM LookAt) 방향, 찢는 소리 실제 재생(`tearClip` 직렬화 값 · 출력), 찢는 선의 톱니 모양, `ESC` 실제 일시정지 경로.
+- Step 46의 `[ ]` 체크 갱신은 하지 않았다(Plan 문서는 QA가 고치지 않는다). 위 BUG-K1 · K2가 열려 있어 `[x]`는 보류 권장.
+
+### K 수정 (메인, 2026-11-26)
+- BUG-K1 수정: `OfficeActorRig` 숙임 배율 보간(`leanScale`).
+- BUG-K2 수정: 배우 5cm 전진 + 집는 손목 높임 — 재측정 손 IK 오차 2.7cm, 손가락 끝이 종이 가장자리 안쪽 6mm · 면 위 1.8cm.
+- 눈 LookAt 미연결 지적: 연결돼 있음(`Vrm10Instance.LookAtTarget = RigTargets/LookTarget`, 타입 값 0 = SpecifiedTransform).
+

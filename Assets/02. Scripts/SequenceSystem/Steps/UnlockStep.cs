@@ -29,6 +29,13 @@ namespace SequenceSpace
                 return;
             }
 
+            // 튜토리얼 오토로 끝난 판은 기록하지 않는다(docs/TutorialAutoplay — 빌드에서는 언제나 false).
+            if (context.Runner.AutoCombat || context.Runner.AutoInput)
+            {
+                Debug.Log($"[UnlockStep] 오토플레이 중이라 '{flagName}'을(를) 기록하지 않습니다.", context.Runner);
+                return;
+            }
+
             GameProgress.SetFlag(flagName);
         }
 
