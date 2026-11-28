@@ -170,6 +170,7 @@ Assets/
 │   │   ├── MusicPlayerBase.cs       # 음악 재생 공통부(VolumeFactor, §16)
 │   │   └── MusicPlayer.cs           # 탐색 BGM 루프 + NextBeatTime(§18)
 │   ├── Props/Editor/                # 배경 프롭·스테이지 배치 에디터 툴(§13, 에디터 전용)
+│   ├── ShotStudio/Editor/           # Character Shot Studio(§19): 창 · ShotPoser(캡처) · ShotWebUiClient · ShotGenerator · 데이터
 │   ├── Studio/Editor/               # Pattern Studio(§17): PatternStudioWindow · StudioPanel · StudioChecks
 │   │                                #   ClipMarkEditor · ComboCutPanel(4 절단) · PatternNodeEditing(노드 편집)
 │   ├── Pool/
@@ -237,6 +238,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 | 15 | 시퀀스 | `Assets/02. Scripts/SequenceSystem/CLAUDE.md` |
 | 17 | Pattern Studio | `Assets/02. Scripts/Studio/CLAUDE.md` |
 | 18 | 탐색 전투 | `Assets/02. Scripts/Explore/CLAUDE.md` |
+| 19 | Character Shot Studio(일러스트 · 대사 초상 생성, 에디터 전용) | `Assets/02. Scripts/ShotStudio/CLAUDE.md` |
 
 ### 공통 규칙 (모든 시스템)
 - **시스템마다 유일 관리 지점이 하나다**(`…Director`/`…Manager`). 연출·채점은 `PatternHandler`·`EnemyDirector`의 기존 이벤트만 구독해 붙이고 `PatternHandler`를 그것을 위해 고치지 않는다. 배선이 비면 조용히 비활성된다.
