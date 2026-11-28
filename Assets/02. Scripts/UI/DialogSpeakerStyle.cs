@@ -13,10 +13,21 @@ public class DialogSpeakerStyle : ScriptableObject
     {
         public string speaker;
         public Color color;
+        [Tooltip("이 화자의 대사 초상(docs/DialogPortrait). 비우면 초상 없이 뜬다.")]
+        public PortraitSet portraits;
     }
 
     [SerializeField] private Entry[] entries;
     [SerializeField] private Color fallback = Color.white;
+
+    /// <summary>화자의 초상 세트. 없으면 <c>null</c>.</summary>
+    public PortraitSet PortraitsOf(string speaker)
+    {
+        if (string.IsNullOrEmpty(speaker) || entries == null) return null;
+        foreach (Entry e in entries)
+            if (e.speaker == speaker) return e.portraits;
+        return null;
+    }
 
     public Color Resolve(string speaker)
     {

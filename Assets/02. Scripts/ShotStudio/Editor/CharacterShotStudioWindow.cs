@@ -479,6 +479,7 @@ namespace ShotStudio
                         string dest = ShotGenerator.ImportToProject(path);
                         EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<Texture2D>(dest));
                     }
+                    if (GUILayout.Button("초상 세트에 등록", EditorStyles.miniButtonMid)) RegisterPortrait(path);
                     if (GUILayout.Button("Claude에게 맡기기", EditorStyles.miniButtonRight))
                     {
                         memos.TryGetValue(path, out string m);
@@ -515,6 +516,24 @@ namespace ShotStudio
             e.tags = ShotGenerator.Join(e.tags, rec.addTags);
             EditorUtility.SetDirty(profile); AssetDatabase.SaveAssetIfDirty(profile);
             ShowNotification(new GUIContent($"'{e.name}' 표정 태그에 더했습니다 — ArtDirection.md도 맞춰 주세요"));
+        }
+
+        /// <summary>
+        /// 대사 초상(docs/DialogPortrait) — 프로젝트로 가져와 인물 초상 세트의 그 표정 칸에 넣는다(같은 표정이면 교체).
+        /// 표정 이름은 기록(.json)의 expression, 비었으면(기준 그림) 세트의 기본 표정.
+        /// </summary>
+        private void RegisterPortrait(string pngPath)
+        {
+            var rec = ShotGenerator.LoadRecord(pngPath);
+            if (rec == null || string.IsNullOrEmpty(rec.character)) { ShowNotification(new GUIContent("기록(.json)이 없어 인물을 모릅니다")); return; }
+            string dest = ShotGenerator.ImportToProject(pngPath);
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(dest);
+            // 기록의 표정이 비면 파일 이름 끝 조각(…_{표정}.png), 그것도 base면 세트의 기본 표정
+            string tail = System.IO.Path.GetFileNameWithoutExtension(pngPath).Split('_').Last();
+            string expr = !string.IsNullOrEmpty(rec.expression) ? rec.expression : (tail == "base" ? "" : tail);
+            string setPath = DialogPortraitTools.Register(rec.character, expr, sprite);
+            EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<PortraitSet>(setPath));
+            ShowNotification(new GUIContent($"'{rec.character}' 초상 세트에 '{(string.IsNullOrEmpty(expr) ? "기본 표정" : expr)}' 등록"));
         }
 
         // ---------- 생성 ----------
