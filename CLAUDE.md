@@ -170,6 +170,7 @@ Assets/
 │   │   ├── MusicPlayerBase.cs       # 음악 재생 공통부(VolumeFactor, §16)
 │   │   └── MusicPlayer.cs           # 탐색 BGM 루프 + NextBeatTime(§18)
 │   ├── Props/Editor/                # 배경 프롭·스테이지 배치 에디터 툴(§13, 에디터 전용)
+│   ├── ShotStudio/Editor/           # Character Shot Studio(§19): 창 · ShotPoser(캡처) · ShotWebUiClient · ShotGenerator · 데이터
 │   ├── Studio/Editor/               # Pattern Studio(§17): PatternStudioWindow · StudioPanel · StudioChecks
 │   │                                #   ClipMarkEditor · ComboCutPanel(4 절단) · PatternNodeEditing(노드 편집)
 │   ├── Pool/
@@ -237,6 +238,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 | 15 | 시퀀스 | `Assets/02. Scripts/SequenceSystem/CLAUDE.md` |
 | 17 | Pattern Studio | `Assets/02. Scripts/Studio/CLAUDE.md` |
 | 18 | 탐색 전투 | `Assets/02. Scripts/Explore/CLAUDE.md` |
+| 19 | Character Shot Studio(일러스트 · 대사 초상 생성, 에디터 전용) | `Assets/02. Scripts/ShotStudio/CLAUDE.md` |
 
 ### 공통 규칙 (모든 시스템)
 - **시스템마다 유일 관리 지점이 하나다**(`…Director`/`…Manager`). 연출·채점은 `PatternHandler`·`EnemyDirector`의 기존 이벤트만 구독해 붙이고 `PatternHandler`를 그것을 위해 고치지 않는다. 배선이 비면 조용히 비활성된다.
@@ -377,7 +379,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
   - **스테이지 곡 = 오가타가 남긴 테이프의 트랙**(0은 헌 테이프, 1~7은 새 테이프). 트랙 7 끝에 오가타의 목소리가 한 번 나온다.
 - **스테이지 구조**: **도입 → 전투(곡) → 대면(간부와 진실) → 마무리**. 스테이지 3~6은 간부 하나씩(정예 사슬 `EnemyCue.elite`), 7은 본가 — 친위대 「黒衣」와 친위대장(정예), 회장은 **칼을 뽑지 않고 앉은 채 베인다**(특별 처치 · 마무리 실루엣 §14).
 - **핵심 규칙**(연출을 붙일 때 먼저 확인한다):
-  - 주인공은 **대사가 없다**. 감정은 표정과 손으로만 — **팩스 사진 속 얼굴만은 뭉개진다**.
+  - 주인공도 **대사가 있다**(2026-11-28 사용자 결정 — 이전 "대사 없음" 규칙 폐기, `Story_Revenge.md` 해당 줄들은 갱신 전). 감정은 표정 초상(docs/DialogPortrait)으로도 보인다 — **팩스 사진 속 얼굴만은 뭉개진다**.
   - **진실은 간부의 입으로만 나온다** — 내레이션·회상 컷·일기를 쓰지 않는다. 모든 스테이지가 진실 한 조각을 내놓는다.
   - 1대 다수의 이유가 단계적으로 커진다(본대 → 현상금을 노리는 거리 → 간부 직속 → 친위대).
 - **확정**(`Story_Revenge.md` §8-1): 제목 **`KILLER TUNE`** · **엔딩은 하나** · 배경은 **일본의 가상 대도시**(실제 지명 금지) · **스테이지 사이는 탐색 씬**이고 탐색 중 전투는 씬을 넘기지 않는다(§18).

@@ -1,0 +1,223 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6080ef5211f460b4496146d39851201a, type: 3}
+  m_Name: ShotStyleProfile
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::ShotStudio.ShotStyleProfile
+  stylePositive: score_9, score_8_up, score_7_up, source_anime, rating_safe, 1990s
+    \(style\), retro artstyle, anime screencap, cel shading, flat color, limited
+    palette, muted colors, film grain, hand-drawn
+  styleNegative: score_4, score_5, score_6, source_furry, source_pony, rating_explicit,
+    nsfw, worst quality, low quality, signature, watermark, text, vibrant colors,
+    saturated, glossy, shiny skin, bloom, 3d, realistic, detailed shading, gradient,
+    glowing weapon, neon lights
+  plainBackgroundTags: simple background, paper background
+  backgroundTags: (detailed background:1.3), (scenery:1.2)
+  backgroundNegative: simple background, plain background, blank background
+  baseExpressionTags: expressionless, closed mouth
+  checkpoint: waiANIPONYXL_v140
+  clipSkip: 2
+  sampler: Euler a
+  steps: 28
+  cfg: 6.5
+  seed: 19991227
+  img2imgDenoise: 0.55
+  bgImg2imgDenoise: 0.95
+  plainCannyWeight: 0.7
+  plainCannyEnd: 0.9
+  bgCannyWeight: 0.65
+  bgCannyEnd: 0.8
+  bgDepthWeight: 0.5
+  bgDepthEnd: 0.7
+  faceDenoise: 0.55
+  faceModel: face_yolov8n.pt
+  cannyModelPrefix: xinsir_canny
+  depthModelPrefix: xinsir_depth
+  depthModule: depth_anything
+  renderBackground: {r: 0.8, g: 0.78, b: 0.72, a: 1}
+  weaponKeywords:
+  - Weapon
+  - Katana
+  - Sword
+  - Sheath
+  - Blade
+  standClip: {fileID: 7400000, guid: 5a30133f997de1f47b9794d7ba2f08fa, type: 3}
+  standTime: 0
+  torsoYaw: 20
+  cameras:
+  - camera: 0
+    span: 0.22
+    width: 1024
+    height: 1024
+    applyAngle: 0
+    yaw: 0
+    pitch: 0
+    zoom: 1
+  - camera: 1
+    span: 0.42
+    width: 896
+    height: 1152
+    applyAngle: 0
+    yaw: 0
+    pitch: 0
+    zoom: 1
+  - camera: 2
+    span: 0.6
+    width: 832
+    height: 1216
+    applyAngle: 0
+    yaw: 0
+    pitch: 0
+    zoom: 1
+  - camera: 3
+    span: 1.1
+    width: 832
+    height: 1216
+    applyAngle: 0
+    yaw: 0
+    pitch: 0
+    zoom: 1
+  - camera: 4
+    span: 0.22
+    width: 1024
+    height: 1024
+    applyAngle: 1
+    yaw: 25
+    pitch: -5
+    zoom: 1
+  expressions:
+  - name: "\uBB34\uD45C\uC815"
+    vrm:
+    - key: Neutral
+      weight: 1
+    tags: expressionless, closed mouth, cold eyes
+  - name: "\uACBD\uACC4"
+    vrm:
+    - key: Angry
+      weight: 0.2
+    tags: serious, narrowed eyes, closed mouth
+  - name: "\uD53C\uACE4"
+    vrm:
+    - key: Relaxed
+      weight: 0.4
+    tags: tired, half-closed eyes, parted lips
+  - name: "\uD76C\uBBF8\uD55C\uBBF8\uC18C"
+    vrm:
+    - key: Happy
+      weight: 0.3
+    tags: light smile, closed mouth smile
+  - name: "\uBE44\uC6C3\uC74C"
+    vrm:
+    - key: Happy
+      weight: 0.2
+    - key: Angry
+      weight: 0.2
+    tags: smirk, half-closed eyes, disdain
+  - name: "\uCC21\uADF8\uB9BC"
+    vrm:
+    - key: Angry
+      weight: 0.3
+    tags: frown, furrowed brow, wavy mouth
+  - name: "\uACE4\uB780\uD568"
+    vrm:
+    - key: Sad
+      weight: 0.3
+    tags: troubled eyebrows, closed mouth, sweatdrop
+  - name: "\uB9DD\uC124\uC784"
+    vrm:
+    - key: Sad
+      weight: 0.2
+    tags: biting lip, looking down, hesitant
+  - name: "\uC758\uC544\uD568"
+    vrm:
+    - key: Surprised
+      weight: 0.3
+    tags: raised eyebrow, slightly open mouth, confused
+  - name: "\uC6C3\uC74C"
+    vrm:
+    - key: Happy
+      weight: 0.8
+    tags: smile, open mouth, closed eyes
+  - name: "\uBD84\uB178"
+    vrm:
+    - key: Angry
+      weight: 0.8
+    tags: angry, v-shaped eyebrows, glaring, clenched teeth
+  - name: "\uACBD\uBA78"
+    vrm:
+    - key: Angry
+      weight: 0.5
+    tags: disgust, scowl, looking down on viewer
+  - name: "\uC2AC\uD514"
+    vrm:
+    - key: Sad
+      weight: 0.7
+    tags: sad, downcast eyes, trembling lips
+  - name: "\uB180\uB78C"
+    vrm:
+    - key: Surprised
+      weight: 0.8
+    tags: surprised, wide-eyed, open mouth, constricted pupils
+  - name: "\uACE0\uD1B5"
+    vrm:
+    - key: Angry
+      weight: 0.4
+    - key: Sad
+      weight: 0.4
+    tags: wince, one eye closed, clenched teeth, pain
+  - name: "\uC808\uB9DD"
+    vrm:
+    - key: Sad
+      weight: 0.5
+    tags: empty eyes, shaded face, parted lips
+  gazes:
+  - name: "\uC815\uBA74"
+    tags: looking at viewer
+  - name: "\uC606"
+    tags: looking away
+  - name: "\uC544\uB798"
+    tags: looking down
+  - name: "\uB4A4\uB3CC\uC544\uBD04"
+    tags: looking back
+  - name: "\uB208\uAC10\uC74C"
+    tags: closed eyes
+  modifiers:
+  - name: "\uB208\uBB3C"
+    tags: tears, tearing up
+  - name: "\uC18C\uB9AC\uC5C6\uB294\uC6B8\uC74C"
+    tags: streaming tears, expressionless
+  - name: "\uB540"
+    tags: sweat
+  - name: "\uC0C1\uCC98"
+    tags: bruise, blood on face
+  - name: "\uC5BC\uAD74\uADF8\uB298"
+    tags: shaded face
+  - name: "\uD64D\uC870"
+    tags: blush
+  characters:
+  - prefab: {fileID: 7034578900855309961, guid: 8ca350daab5f9b84ba9e0483a44bbebe, type: 3}
+    id: Kira
+    subjectTags: 1girl, solo, petite, (black hair:1.3), hair bun, (red hair ribbon:1.2),
+      long sidelocks, (crimson red eyes:1.3), pale skin, bandaid on cheek, (crimson
+      red knit scarf:1.4), (black coat:1.2), black hooded coat, dark turtleneck,
+      black gloves, (black pantyhose:1.3), black boots
+    negativeTags: multiple girls, white pantyhose, white scarf, striped scarf, red
+      coat, grey coat, red hair, brown scarf, brown eyes, orange eyes
+    hasFace: 1
+  - prefab: {fileID: 4985760489124392547, guid: e47302360baf02e4881a23dd835504ba, type: 3}
+    id: HannyaYakuza
+    subjectTags: 1boy, solo, male focus, yakuza, (red hannya mask:1.3), oni mask,
+      horns, covered face, (golden eyes:1.3), (mask eyes:1.2), no human eyes, slicked
+      back hair, black hair, (black suit:1.2), black jacket, white shirt, black necktie,
+      black pants
+    negativeTags: 1girl, multiple boys, visible face, blue mask, white mask, human
+      eyes, eyelids, eyelashes, skin around eyes, wrinkles
+    hasFace: 0

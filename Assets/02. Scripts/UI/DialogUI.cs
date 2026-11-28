@@ -16,7 +16,12 @@ public class DialogData
     [HideInInspector] [Range(0, 1)] public float skipProgress = 0.75f;
     [Tooltip("강조 줄 — 시작할 때 DialogUI.onEmphasisLine(효과음 · 쉐이크 등)이 한 번 나고 대사가 펀치한다(docs/GarageOnoTalk).")]
     public bool emphasis;
+    [Tooltip("초상 표정(docs/DialogPortrait) — 화자의 초상 세트에 있는 표정만 고른다. 비우면 기본 표정.")]
+    [DialogExpression] public string expression;
 }
+
+/// <summary><see cref="DialogData.expression"/> 드롭다운 표식 — 드로어는 <c>UI/Editor/DialogExpressionDrawer</c>.</summary>
+public class DialogExpressionAttribute : PropertyAttribute { }
 
 /// <summary>
 /// 대사 창(docs/DialogRestyle). 띠 위로 튀어나온 이름표(화자 색) + 대사 + 넘김 표시. 한 줄씩 타자기로 출력하고,
@@ -54,6 +59,21 @@ public class DialogUI : MonoBehaviour
     [SerializeField] private Graphic nameAccent;
     [Tooltip("넘김 표시 — 타자가 끝났을 때만 보이고 위아래로 까딱인다.")]
     [SerializeField] private RectTransform nextMark;
+
+    [Header("Portrait (docs/DialogPortrait)")]
+    [Tooltip("초상 칸 — 화자에게 초상이 없는 줄 · 프롬프트에선 숨긴다. 비우면 초상 기능만 꺼진다.")]
+    [SerializeField] private RectTransform portraitRoot;
+    [SerializeField] private Image portraitImage;
+    [Tooltip("초상 칸의 화자 색 획.")]
+    [SerializeField] private Graphic portraitAccent;
+    [Tooltip("초상이 있을 때 이름표 · 대사를 오른쪽으로 미는 거리.")]
+    [SerializeField] private float portraitShift = 440f;
+    [Tooltip("화자가 바뀔 때 왼쪽에서 밀려 들어오는 거리와 시간.")]
+    [SerializeField] private float portraitEnterOffset = 30f;
+    [Min(0.01f)] [SerializeField] private float portraitEnterDuration = 0.12f;
+    [Tooltip("같은 화자 · 표정만 바뀔 때 튀는 배율과 시간.")]
+    [SerializeField] private float portraitPopScale = 1.05f;
+    [Min(0.01f)] [SerializeField] private float portraitPopDuration = 0.08f;
 
     [Header("Style")]
     [Tooltip("화자 이름 → 이름 색. 비우면 흰색.")]
@@ -100,6 +120,11 @@ public class DialogUI : MonoBehaviour
     private Color tintColor = Color.white;
     private Vector2 nextMarkRest;
 
+    // 초상
+    private string portraitSpeaker;      // 지금 초상의 화자 — 바뀌면 밀려 들어온다
+    private float portraitEnterAge = -1f, portraitPopAge = -1f;
+    private Vector2 portraitImageRest, namePlateRest, scriptRestMin;
+
     /// <summary>컴포넌트를 붙이거나 Reset을 눌렀을 때 자식 이름으로 자동 배선한다. <b>에디터 전용 경로다.</b></summary>
     private void Reset()
     {
@@ -140,6 +165,11 @@ public class DialogUI : MonoBehaviour
         group = dialog.GetComponent<CanvasGroup>();
         if (group == null) group = dialog.AddComponent<CanvasGroup>();
         if (nextMark != null) nextMarkRest = nextMark.anchoredPosition;
+        if (namePlate != null) namePlateRest = ((RectTransform)namePlate.transform).anchoredPosition;
+        scriptRestMin = dialogScript.rectTransform.offsetMin;
+        if (portraitRoot != null && portraitImage == null) portraitRoot = null; // 반쯤 배선 — 초상만 끈다
+        if (portraitImage != null) portraitImageRest = portraitImage.rectTransform.anchoredPosition;
+        SetPortraitShown(false);
         dialog.SetActive(false);
     }
 
@@ -213,6 +243,7 @@ public class DialogUI : MonoBehaviour
         dialogName.text = hasName ? data.name : string.Empty;
         dialogName.color = color;
         if (nameAccent != null) nameAccent.color = color;
+        ApplyPortrait(data, color);
 
         dialogScript.text = data.script ?? string.Empty;
         dialogScript.color = Color.white;
@@ -254,6 +285,7 @@ public class DialogUI : MonoBehaviour
 
         lineAge += dt;
         if (typing) TickTyping(dt);
+        TickPortrait(dt);   // 강조 펀치(punchAge)를 읽으므로 TickEmphasis보다 먼저
         TickEmphasis(dt);
         TickNextMark();
     }
@@ -290,6 +322,61 @@ public class DialogUI : MonoBehaviour
         }
     }
 
+    // ─── 초상 ───
+
+    /// <summary>화자 이름 → 초상 세트 → 표정. 없으면 칸을 숨기고 이름표 · 대사가 원래 자리로 돌아온다.</summary>
+    private void ApplyPortrait(DialogData data, Color color)
+    {
+        if (portraitRoot == null) return;
+        PortraitSet set = speakerStyle != null ? speakerStyle.PortraitsOf(data.name) : null;
+        Sprite sprite = set != null ? set.Resolve(data.expression) : null;
+        SetPortraitShown(sprite != null);
+        if (sprite == null) { portraitSpeaker = null; return; }
+
+        if (portraitAccent != null) portraitAccent.color = color;
+        if (portraitSpeaker != data.name) { portraitEnterAge = 0f; portraitPopAge = -1f; }
+        else if (portraitImage.sprite != sprite) portraitPopAge = 0f;
+        portraitImage.sprite = sprite;
+        portraitSpeaker = data.name;
+    }
+
+    private void SetPortraitShown(bool shown)
+    {
+        if (portraitRoot == null) return;
+        portraitRoot.gameObject.SetActive(shown);
+        float shift = shown ? portraitShift : 0f;
+        if (namePlate != null) ((RectTransform)namePlate.transform).anchoredPosition = namePlateRest + Vector2.right * shift;
+        dialogScript.rectTransform.offsetMin = scriptRestMin + Vector2.right * shift;
+    }
+
+    private void TickPortrait(float dt)
+    {
+        if (portraitRoot == null || !portraitRoot.gameObject.activeSelf) return;
+        RectTransform rt = portraitImage.rectTransform;
+
+        float enter = 1f;
+        if (portraitEnterAge >= 0f)
+        {
+            portraitEnterAge += dt;
+            enter = Mathf.Clamp01(portraitEnterAge / portraitEnterDuration);
+            if (enter >= 1f) portraitEnterAge = -1f;
+        }
+        float e = 1f - (1f - enter) * (1f - enter);
+        rt.anchoredPosition = portraitImageRest + Vector2.left * (portraitEnterOffset * (1f - e));
+        Color c = portraitImage.color; c.a = e; portraitImage.color = c;
+
+        float scale = 1f;
+        if (portraitPopAge >= 0f)
+        {
+            portraitPopAge += dt;
+            float t = Mathf.Clamp01(portraitPopAge / portraitPopDuration);
+            scale *= Mathf.Lerp(portraitPopScale, 1f, t);
+            if (t >= 1f) portraitPopAge = -1f;
+        }
+        if (punchAge >= 0f) scale *= Mathf.Lerp(punchScale, 1f, Mathf.Clamp01(punchAge / punchDuration));
+        rt.localScale = Vector3.one * scale;
+    }
+
     private void TickNextMark()
     {
         if (nextMark == null) return;
@@ -316,6 +403,7 @@ public class DialogUI : MonoBehaviour
     {
         currentData = null;
         typing = false;
+        portraitSpeaker = null;   // 다음 대화의 첫 줄은 다시 밀려 들어온다
 
         LineStarted?.Invoke(null);
 
@@ -383,6 +471,8 @@ public class DialogUI : MonoBehaviour
     {
         typing = false;
         if (namePlate != null) namePlate.SetActive(false);
+        SetPortraitShown(false);
+        portraitSpeaker = null;
         dialogName.text = string.Empty;
         dialogScript.text = promptText;
         dialogScript.color = Color.white;
