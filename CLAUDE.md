@@ -23,6 +23,7 @@ Assets/
 │   ├── BattleScene.unity           # 메인 게임플레이 씬 (구 DefaultScene — 오래된 문서는 옛 이름으로 부른다)
 │   ├── CombatRig.unity             # 탐색 씬에 가산으로 올리는 전투 일습 + 플레이어(§18)
 │   ├── Explore_Stage1.unity        # 탐색 씬(스테이지 1, §18)
+│   ├── Explore_Tutorial.unity      # 튜토리얼 귀갓길 · 술집 「拍子」 · 새벽 거절(탐색, docs/TutorialScenario/Scenario_ExploreTutorial.md)
 │   ├── Tutorial.unity              # 튜토리얼(판정 창이 넓다, §2)
 │   ├── SongSelectScene.unity       # 곡 선택 씬(FreePlay 전용, §9)
 │   ├── KeySlashTest.unity          # 키 베기 테스트 벤치(KeySlashTestBench)
@@ -81,7 +82,7 @@ Assets/
 │   │   ├── SequenceBindings.cs      # 슬롯 이름 → 씬 오브젝트
 │   │   ├── SequenceSlotAttribute.cs # 슬롯 이름 문자열 표시(드롭다운)
 │   │   ├── SequenceContext.cs       # 스텝이 씬 세계에 닿는 유일한 통로
-│   │   ├── SequenceZoneTrigger.cs   # 자리를 지나면 시퀀스 재생(onceFlag, §9)
+│   │   ├── SequenceZoneTrigger.cs   # 자리를 지나면 시퀀스 재생(onceFlag, §9) · requireInteract면 E로(머리 위 키캡)
 │   │   ├── Steps/                   # Wait · MoveTo · Dialog · Bark · WaitFlag · WaitInput · Timeline · LoadScene · ScreenFade
 │   │   │                            #   CameraShot · Highlight · SetActive · Unlock · PatternDrill · TutorialCue · AudioFade · Document
 │   │   └── Editor/                  # 씬 뷰 핸들 저작(SequenceRunnerEditor) + 슬롯 드롭다운
@@ -103,6 +104,7 @@ Assets/
 │   │   ├── WeaponHolder.cs          # 칼·칼집 자세(전투/납도, docs/WeaponSheathe)
 │   │   ├── CutsceneDouble.cs        # 컷신 대역 ↔ 진짜 플레이어 숨기기·넘겨주기(Timeline Activation, §15)
 │   │   ├── DialogActor.cs           # 대화 배우 — 자기 줄엔 제스처, 남의 줄엔 대기(§6-4)
+│   │   ├── PleaHandIK.cs            # 주저앉은 대화 배우의 두 손을 대상 쪽으로 뻗는 IK(튜토리얼 오노 구걸)
 │   │   ├── HandGrab/                # 컷신 대역 손 집기(§6-3): HandGrabRig · IGrabbable(+HandContact) · GrabPoint · HandGrabTrack(+Marker)
 │   │   ├── VrmAutoBlink.cs          # VRM 눈 자동 깜빡임
 │   │   ├── SpringCenterLag.cs       # VRM 스프링 본 Center 지연
@@ -121,7 +123,8 @@ Assets/
 │   │   └── Tests/                   # 절단 코어 유닛테스트(asmdef)
 │   ├── Camera/
 │   │   ├── CameraDirector.cs        # 유일 관리 지점 — 쉐이크 · 펀치 · 프레이밍(TargetGroup) · 인트로(스플라인)
-│   │   └── CameraCueCatalog.cs      # CameraTrigger enum + CameraCueEntry
+│   │   ├── CameraCueCatalog.cs      # CameraTrigger enum + CameraCueEntry
+│   │   └── DialogShotSwitcher.cs    # 대사 줄마다 vcam 바꾸기(화자 · 표정 → 샷, DialogUI.LineStarted)
 │   ├── Enemy/                       # 무쌍 전투(무대 · 상대 배정 · 처치 · 체력)
 │   │   ├── EnemyDirector.cs         # 유일 관리 지점(무대 배치·표적 선택·결투 계획·처치)
 │   │   ├── EnemyDirector.Explore.cs # 탐색 교전 경로(§18)
@@ -140,7 +143,8 @@ Assets/
 │   │   ├── ExploreEnemy.cs          # 탐색 씬의 적 하나(제자리/순찰 · 시야 · 사거리 · 전투 구역)
 │   │   ├── ExploreCombatDirector.cs # 탐색 교전의 유일 관리 지점(리그에 하나)
 │   │   ├── ExploreCheckpoint.cs     # 체크포인트 트리거
-│   │   └── ExploreSceneDirector.cs  # 탐색 씬 진행(체크포인트·사망 재시작·재생성·처치 기록)
+│   │   ├── ExploreSceneDirector.cs  # 탐색 씬 진행(체크포인트·사망 재시작·재생성·처치 기록)
+│   │   └── ExploreWalkArea.cs       # 탐색 걷기 영역(박스 합) — 씬에 있으면 그 안에서만 움직인다
 │   ├── Encounter/                   # 탐색 ↔ 전투 씬 오가기(§9)
 │   │   ├── Encounter.cs             # 무대 하나(+ EncounterState: Locked/Fresh/Retry/Done)
 │   │   ├── EncounterDirector.cs     # 탐색 → 전투 진입의 유일 지점
@@ -371,7 +375,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 ---
 
 ### 13. 서사와 배경 프롭 (Story · StoryProps)
-- **서사의 진실의 원천은 `docs/StoryRevenge/`다** — `Story_Revenge.md`(설정·줄거리·인물·스테이지 구성·미정 사항) / `Character_Brief.md`(캐릭터 겉모습 브리프, 어긋나면 `Story_Revenge.md`를 따른다). CLAUDE.md는 "어떻게 보이는가", 스토리 문서는 "왜 그렇게 보이는가"를 다룬다.
+- **서사의 진실의 원천은 `docs/StoryRevenge/`다**(목차 `README.md`) — `Story_Revenge.md`(설정·줄거리·스테이지 구성·미정 사항) / `Characters/{인물}.md`(인물 하나에 문서 하나 — 컨셉·역할·말투·대사, **대사는 말투 규칙에서 파생**) / `Characters/Character_Brief.md`(겉모습 브리프, 어긋나면 `Story_Revenge.md`를 따른다). 스토리 문서는 새로 만들어도 이 폴더 안에 둔다. CLAUDE.md는 "어떻게 보이는가", 스토리 문서는 "왜 그렇게 보이는가"를 다룬다.
   - **⚠ 옛 스토리(심상세계 · 미오 · 카시마 · 균열/봉인 · 「등을 보인 사람」 · 「면을 쓴 자」)는 폐기됐다.** 코드·문서에 남은 그 이름들(§9 탐색 구조, §11-11 균열 등장, `StageLayoutBuilder` 배치표)은 흔적일 뿐 새 기능의 근거로 인용하지 않는다.
 - **한 줄 요약**: 1999년 12월, 일본의 가상 대도시. 스승(오가타)을 베라는 명령을 거절한 이름 없는 칼잡이 소녀 **키라**가, 가짜 이름과 자기 얼굴이 실린 절연장 한 장으로 조직(쿠로즈카파) 전체의 표적이 되는 복수극. 8곡(튜토리얼 0 + 스테이지 1~7), 연말 닷새.
 - **이야기가 장르를 설명한다**(`Story_Revenge.md` §2·§7):

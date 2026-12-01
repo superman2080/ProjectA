@@ -49,6 +49,7 @@
 - **⚠ 로드는 단일(Single)이다**(겹치면 라이트·오디오 리스너·`EventSystem`·플레이어가 둘씩). `StageBackground`만 가산이다.
 - **무대 중심은 월드 원점**이라 §11-2의 배치·이격·프레이밍, §13의 배치표 좌표가 그대로다. 씬 경계는 **좁고 시야가 막힌 통로**에만 둔다.
 - **⚠ 탐색 씬에 `CombatRig`가 올라오면 두 무버(`PlayerExploreMover`·`PlayerCombatMover`)가 같은 플레이어에 산다** — 위치의 주인은 `PlayerModeDirector`가 하나로 고른다(§11-2). `Cutscene`/`Overlay`도 거기서 정한다.
+- **`ExploreSceneBootstrap.hideRigStage`**: 켜면 리그의 `Combat/Stage`(도장 세트 · 조명 · 카메라 경계)를 끈다 — 자기 세트를 가진 탐색 씬(`Explore_Tutorial`)용.
 - **아직 안 된 것은 씬 배선 일부다** — 탐색 씬은 `Explore_Stage1` 하나뿐이고, `StageBackground_*` 씬이 없으며 `BattleScene`에서 배경을 분리하지 않았다. 코드는 전부 있다(`Encounter`·`EncounterDirector`·`BattleSceneBootstrap`·`ExploreSceneBootstrap`·`GameProgress`·`ScreenFader`·`UnlockStep`·`SequenceZoneTrigger`).
 - 상세: `docs/SceneSplit/`
 

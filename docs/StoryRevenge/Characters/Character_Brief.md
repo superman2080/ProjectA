@@ -23,6 +23,7 @@
 - 몸은 **T포즈**로 다시 그려지고 발은 어깨너비로 조금 벌린다. 원본 그림의 자세는 자유지만, 옷 구조가 앞뒤로 다 읽혀야 한다.
 - **얼굴은 무표정**으로 다시 그려진다(입 다묾, 눈썹 힘 뺌).
 - **칼은 모델에 넣지 않는다.** 게임의 무기는 따로 붙는다. 칼집도 몸에 붙이지 않는다(허리띠에 거는 고리 정도만).
+- **땀 · 피 · 눈물 · 얼룩 같은 체액은 원본 그림에 넣지 않는다.** 텍스처 생성이 그것을 무늬나 재질로 잘못 읽는다. 땀 · 피는 게임에서 이펙트로 붙인다.
 - 흔들리는 부위(머리카락, 코트 자락, 머플러 끝, 기모노 소매)는 키트가 흔들림 뼈를 넣는다. 너무 길거나 많으면 몸에 파고든다 — 무릎 아래로 내려오는 자락은 피한다.
 
 ## 2. 키라 (キラー) — 주인공, 플레이어 캐릭터
@@ -170,3 +171,55 @@ Muted palette of charcoal-black and white with faded brown on the obi as the onl
 | 친위대 「黒衣」      | 없음                        | 검은 하오리와 하카마, 얼굴을 반쯤 가린 검은 천. 일반 적 모델로 여럿 쓴다                                                             |
 | 친위대장             | 없음                        | **기존 남자 키라 모델을 쓴다.** 키라와 같은 검은 코트 실루엣 — "키라가 될 수도 있었던 사람". 모델 이름은 주인공과 겹치지 않게 바꾼다 |
 | 거리의 조직원        | 스테이지마다 다름           | 1990년대 야쿠자 하급원 차림(펀치파마, 짙은 셔츠, 금목걸이). 일반 적 모델                                                             |
+
+## 5. 오노 (大野) — 튜토리얼 표적 (초안)
+
+> 인물: `Ono.md`(컨셉 「종이 한 장에 지워지는 사람」). 튜토리얼 주차장 마지막에 무릎 꿇고 목숨을 구걸하다 참수된다.
+
+### 꼭 지킬 것
+
+- **40대 중반의 중간 브로커.** 버블 때 번 돈으로 차려입었지만 지금은 낡았다. "한때 잘나가던 사람이 사흘째 쫓기는 중"으로 읽혀야 한다.
+- **얼굴을 알아볼 수 있어야 한다.** 팩스 사진(흑백 망점)과 같은 얼굴이 주차장에 나온다(`Story_Revenge.md` §3 — 얼굴이 뭉개지는 건 키라뿐).
+- **겁이 많은 얼굴.** 기본 표정은 무표정(키트 규칙)이지만, 처진 눈과 얇은 입술처럼 겁먹은 표정을 지어도 어울리는 생김새로 그린다.
+- **강조색은 바랜 금색 하나**(손목시계 · 넥타이핀 · 반지). 버블의 흔적이다.
+
+### 겉모습
+
+| 부위 | 내용 | 쓰임 |
+| --- | --- | --- |
+| 머리카락 | 젤로 넘긴 올백, 정수리가 살짝 비어 간다. 사흘째 손질을 못 해 앞머리 몇 가닥이 이마로 흘러내렸다. 짙은 검정에 흰머리 조금 | 흔들림 뼈가 필요 없는 짧은 머리 |
+| 얼굴 | 둥글고 살이 오른 얼굴, 처진 눈, 굵은 눈 밑 다크서클, 짧게 다듬은 콧수염, 얇은 입술. 수염이 하루치 자랐다. 피부는 깨끗하고 마른 상태(땀은 그리지 않는다 — 공통 규칙) | 팩스 사진으로 알아볼 수 있는 얼굴 |
+| 체형 | 키 170cm 안팎, 배가 조금 나온 중년 체형. 어깨가 좁다 | 경호원(1.8m)보다 작아 보인다 |
+| 상의 | **회갈색 더블 브레스트 정장**, 넓은 라펠, 어깨 패드가 큰 버블 시대 재단. 구겨졌다(얼룩 · 먼지는 그리지 않는다). 단추는 풀었다 | 낡은 버블 |
+| 셔츠 · 넥타이 | 누렇게 바랜 흰 셔츠, 첫 단추를 풀고 넥타이(짙은 와인색 무지)를 느슨하게 내렸다. **금색 넥타이핀** | 쫓기는 사흘 |
+| 하의 | 정장과 같은 천의 통 넓은 바지 | |
+| 손 | 맨손. **왼손 금색 손목시계, 오른손 새끼손가락 금반지** | 강조색 |
+| 발 | 닳은 갈색 가죽 구두 | |
+
+### 피할 것
+
+- 칼, 총, 가방 — 모델에 넣지 않는다(공통 규칙). 돈가방은 따로 프롭으로 둔다.
+- 무릎 아래로 내려오는 코트 — 무릎 꿇고 앉는 자세에서 자락이 몸에 파고든다.
+- 펀치파마 · 문신 · 금목걸이 — 거리의 하급 조직원(일반 적)으로 읽힌다. 오노는 칼을 쓰는 사람이 아니라 돈을 만지는 사람이다.
+- 깨끗한 새 정장 — 사흘째 쫓기는 처지가 안 보인다.
+- 금색 외의 강조색, 줄무늬 · 체크 정장(필름 룩에서 뭉개진다).
+
+### 키트 · 게임 주의
+
+- **참수된다.** 절단 굽기는 `SkinnedMeshRenderer` 하나만 자른다(`docs/TutorialScenario/Research_TutorialScenario.md` §6-3). 시계 · 반지 · 넥타이핀이 따로 렌더러로 나오면 몸 하나로 합친다(`TutorialEnemyBuilder`와 같은 방식).
+- 구걸 장면은 `Male Sitting Pose` 클립 + 손 IK다(`../TutorialStory/Plan_TutorialStory.md` T3). 상의 자락이 엉덩이 아래로 길면 앉은 자세에서 바닥을 뚫는다 — 정장 기장은 엉덩이를 덮는 정도로 둔다.
+
+### 원본 그림 생성 프롬프트 (2차 — Tripo 이미지 생성용)
+
+- 2차 변경: 그림체를 서브컬처(애니메이션 게임 캐릭터) 풍으로 바꿨다. 땀 · 얼룩을 빼고 체액 금지 문구를 넣었다. 1차 결과 중 2번 이미지의 디자인(옷 · 얼굴 구성)을 기준으로 다시 생성한다.
+- **채택(2026-12-01): `ono-source-v2-2.png`**(Charakuru 키트 `local/ono-source/`). 참고 이미지가 그림체를 붙잡아 결과는 세이넨 풍으로 남았고, 반지는 왼손이다 — 사용자가 이대로 쓰기로 했다.
+
+```
+Full-body character illustration, Japanese anime subculture style (anime game character art) with clean lineart and flat cel shading, appealing stylized anime proportions and face, muted desaturated palette, single character, plain light gray background, strict T-pose facing the viewer with both arms stretched straight out horizontally to the sides, feet shoulder-width apart, whole body visible from head to feet with margin.
+
+A Japanese man in his mid 40s, a small-time money broker who got rich in the bubble era and is now on the run for three days, about 170 cm tall with a soft middle-aged build: narrow shoulders, a slightly protruding belly. Expressionless face with a timid, nervous look: a round fleshy face, drooping eyes with heavy dark circles underneath, a neatly trimmed short mustache, thin lips, one day of stubble, clean dry matte skin. Black slicked-back hair with gel and a few gray strands, slightly thinning at the crown, a few loose strands falling over the forehead.
+
+A rumpled late-1980s bubble-era grayish-brown double-breasted suit with wide lapels and big shoulder pads, unbuttoned and worn open, jacket length just covering the hips; matching wide-leg trousers; a yellowed white dress shirt with the top button undone and a plain dark wine-red tie pulled loose, a gold tie clip; a gold wristwatch on the left wrist and a gold pinky ring on the right hand; bare hands fully visible; worn brown leather dress shoes, both feet fully visible.
+
+Muted palette of grayish-brown, off-white and dark wine-red, with tarnished gold on the watch, ring and tie clip as the only accent color, no long coat, no bag, no weapons, no gold necklace, no tattoos, no punch perm, no sunglasses, no stripes, no checks, no logos, no text, no sweat, no sweat drops, no wet or shiny skin, no blood, no tears, no bodily fluids, no stains, no dirt marks.
+```

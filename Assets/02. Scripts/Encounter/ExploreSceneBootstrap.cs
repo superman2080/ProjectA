@@ -24,6 +24,9 @@ public class ExploreSceneBootstrap : MonoBehaviour
     [Tooltip("이 씬의 진행(체크포인트·처치 기록). 비우면 탐색 전투 진행이 꺼진다.")]
     [SerializeField] private ExploreSceneDirector exploreSceneDirector;
 
+    [Tooltip("켜면 리그에 딸린 무대(CombatRig의 Combat/Stage — 도장 세트 · 조명 · 카메라 경계)를 끈다. 자기 세트를 가진 탐색 씬(튜토리얼 골목 · 술집)용.")]
+    [SerializeField] private bool hideRigStage;
+
     private IEnumerator Start()
     {
         // 씬의 첫 프레임이 새어 보이지 않게 먼저 덮는다(전투 씬에서 이미 덮인 채로 왔으면 무해하다).
@@ -72,9 +75,30 @@ public class ExploreSceneBootstrap : MonoBehaviour
         var combat = ExploreCombatDirector.Instance;
         if (combat == null) return;
 
+        if (hideRigStage)
+        {
+            Scene rig = SceneManager.GetSceneByName(combatRigScene);
+            if (rig.isLoaded)
+                foreach (GameObject root in rig.GetRootGameObjects())
+                {
+                    Transform stage = root.name == "Combat" ? root.transform.Find("Stage") : null;
+                    if (stage != null) stage.gameObject.SetActive(false);
+                }
+        }
+
         if (player == null) player = combat.Player;
         if (modeDirector == null) modeDirector = combat.ModeDirector;
         encounterDirector?.Bind(combat.Player, combat.ModeDirector, combat.InputHandler);
+
+        // 이 씬의 시퀀스는 플레이어 · 입력을 인스펙터로 못 잇는다(리그가 다른 씬이다) — 여기서 한 번 잇는다.
+        foreach (var runner in FindObjectsByType<SequenceSpace.SequenceRunner>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (runner.gameObject.scene == gameObject.scene) runner.BindRig(combat.Player, combat.ModeDirector, combat.InputHandler);
+        }
+        foreach (var stand in FindObjectsByType<CutsceneDouble>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (stand.gameObject.scene == gameObject.scene) stand.BindPlayer(combat.Player);
+        }
     }
 
     /// <summary>복귀 정보가 이 씬을 가리키면 플레이어를 그 자리에 세우고, 그 자리의 무대를 돌려준다.</summary>

@@ -51,6 +51,18 @@ namespace SequenceSpace
         /// <summary>현재 스텝에 진입한 뒤 지난 시간(초).</summary>
         public float ElapsedInStep { get; private set; }
 
+        /// <summary>
+        /// 탐색 씬처럼 플레이어가 가산 로드된 리그에 사는 씬에서, 리그가 올라온 뒤 한 번 부른다(<c>ExploreSceneBootstrap</c>).
+        /// 인스펙터에서 비워 둔 칸만 채우고, 슬롯 <c>InputHandler</c> · <c>Player</c>가 선언돼 있으면 거기도 채운다.
+        /// </summary>
+        public void BindRig(Transform rigPlayer, PlayerModeDirector rigMode, InputHandler rigInput)
+        {
+            if (player == null) player = rigPlayer;
+            if (playerModeDirector == null) playerModeDirector = rigMode;
+            bindings.SetRuntime("InputHandler", rigInput);
+            bindings.SetRuntime("Player", rigPlayer);
+        }
+
         public SequenceAsset Asset => asset;
         public SequenceBindings Bindings => bindings;
 

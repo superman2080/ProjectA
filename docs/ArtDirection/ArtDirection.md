@@ -1,7 +1,7 @@
 # 아트 디렉션 — KILLER TUNE
 
 > 게임에 들어가는 그림(일러스트 · 대사 초상 · 로딩 · 문서 소품 · UI 그림)과 AI 이미지 생성이 **먼저 읽는 문서**다.
-> 이야기 설정의 원천은 `docs/StoryRevenge/Story_Revenge.md`, 인물 겉모습은 `docs/StoryRevenge/Character_Brief.md`, 3D 화면 룩은 `Assets/Shaders/CLAUDE.md` §12-1이다. 이 문서는 그것들을 **2D 그림 규칙**으로 모은다. 어긋나면 그 원천을 따른다.
+> 이야기 설정의 원천은 `docs/StoryRevenge/Story_Revenge.md`, 인물 겉모습은 `docs/StoryRevenge/Characters/Character_Brief.md`, 3D 화면 룩은 `Assets/Shaders/CLAUDE.md` §12-1이다. 이 문서는 그것들을 **2D 그림 규칙**으로 모은다. 어긋나면 그 원천을 따른다.
 > 툴이 읽는 값(그림체 태그 · 표정 프리셋)은 `Assets/04. Datas/ShotStudio/ShotStyleProfile.asset`에 있고, 이 문서와 같아야 한다(`docs/CharacterShotStudio/`).
 
 ## 1. 한 줄 방향

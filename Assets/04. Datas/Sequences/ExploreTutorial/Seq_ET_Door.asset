@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b24c6db856ef0d84eb5ba1bb84cb1427, type: 3}
+  m_Name: Seq_ET_Door
+  m_EditorClassIdentifier: Assembly-CSharp::SequenceSpace.SequenceAsset
+  holdMode: 1
+  requiredBindings:
+  - BarEntry
+  - DoorTrigger
+  steps:
+  - rid: 8944131932776825158
+  - rid: 8944131932776825159
+  - rid: 8944131932776825160
+  - rid: 8944131932776825161
+  - rid: 8944131932776825162
+  - rid: 8944131932776825163
+  references:
+    version: 2
+    RefIds:
+    - rid: 8944131932776825158
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 0
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 8944131932776825159
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: BarEntry
+        active: 1
+    - rid: 8944131932776825160
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: BarEntry
+        active: 0
+    - rid: 8944131932776825161
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: DoorTrigger
+        active: 0
+    - rid: 8944131932776825162
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 0.3
+    - rid: 8944131932776825163
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 1
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3

@@ -64,7 +64,7 @@ public class PlayerExploreMover : MonoBehaviour
 
         if (speed > 0f)
         {
-            transform.position += direction * (speed * Time.deltaTime);
+            transform.position = ExploreWalkArea.Constrain(transform.position, direction * (speed * Time.deltaTime));
 
             // 회전은 진행 방향으로. 도는 동안에도 이동은 계속되므로 두 주인이 다투지 않는다
             // (전투와 달리 여기서는 위치와 회전이 같은 입력에서 나온다).

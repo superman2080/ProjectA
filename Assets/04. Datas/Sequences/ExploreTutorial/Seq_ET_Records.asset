@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b24c6db856ef0d84eb5ba1bb84cb1427, type: 3}
+  m_Name: Seq_ET_Records
+  m_EditorClassIdentifier: Assembly-CSharp::SequenceSpace.SequenceAsset
+  holdMode: 1
+  requiredBindings:
+  - Self
+  steps:
+  - rid: 8944131932776825205
+  - rid: 8944131932776825206
+  references:
+    version: 2
+    RefIds:
+    - rid: 8944131932776825205
+      type: {class: DialogStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        lines:
+        - printTime: 0.77
+          name: "\uD0A4\uB77C"
+          script: "\uC774 \uB808\uCF54\uB4DC, \uB2E4 \uC120\uC0DD\uB2D8\uC774 \uBAA8\uC73C\uC2E0
+            \uAC70\uC608\uC694?"
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        - printTime: 0.56
+          name: "\uC624\uAC00\uD0C0"
+          script: "\uC190\uB300\uC9C0 \uB9C8\uB77C. \uADF8\uAC74 \uB0B4 \uAC70\uB2E4."
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        patternHandlerSlot: 
+    - rid: 8944131932776825206
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: Self
+        active: 0

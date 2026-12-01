@@ -19,6 +19,15 @@ public class CutsceneDouble : MonoBehaviour
 
     private readonly List<Renderer> hidden = new();
 
+    /// <summary>
+    /// 플레이어가 가산 로드된 리그에 사는 씬(탐색 씬)에서 리그가 올라온 뒤 한 번 부른다(<c>ExploreSceneBootstrap</c>).
+    /// 인스펙터에서 비워 둔 경우에만 채운다.
+    /// </summary>
+    public void BindPlayer(Transform rigPlayer)
+    {
+        if (player == null) player = rigPlayer;
+    }
+
     void OnEnable()
     {
         if (player == null)
