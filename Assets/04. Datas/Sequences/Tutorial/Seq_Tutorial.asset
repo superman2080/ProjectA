@@ -82,7 +82,11 @@ MonoBehaviour:
   - rid: 9060497138730926112
   - rid: 9060497110594486407
   - rid: 615896986546077983
+  - rid: 615896986546078019
+  - rid: 615896986546078020
+  - rid: 615896986546078021
   - rid: 615896986546077984
+  - rid: 615896986546078039
   - rid: 8944131932776825074
   - rid: 8944131932776825075
   - rid: 8944131932776825076
@@ -91,6 +95,7 @@ MonoBehaviour:
   - rid: 615896986546077987
   - rid: 8944131932776825077
   - rid: 615896986546077988
+  - rid: 615896986546078040
   - rid: 8944131932776825078
   - rid: 8944131932776825107
   - rid: 8944131839609274814
@@ -108,7 +113,7 @@ MonoBehaviour:
     - rid: 615896986546077983
       type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
-        duration: 1.5
+        duration: 1
     - rid: 615896986546077984
       type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -136,6 +141,51 @@ MonoBehaviour:
       data:
         targetSlot: CamPleaWide
         active: 0
+    - rid: 615896986546078019
+      type: {class: AudioFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        sourceSlot: TapeMusic
+        targetVolume: 0.35
+        duration: 2.5
+        lowPassCutoff: 1200
+        waitForEnd: 0
+        stopAtZero: 0
+    - rid: 615896986546078020
+      type: {class: PatternDrillStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        patterns: []
+        patternHandlerSlot: PatternHandler
+        targetDirectorSlot: 
+        targetAnchorSlot: OnoPleaActor
+        enemyDirectorSlot: 
+        tutorialDirectorSlot: 
+        target: {fileID: 0}
+        walkOnly: 1
+        killOnSuccess: 1
+        standOffDistance: 2.3
+        walkSpeed: 1.2
+        runToTarget: 0
+        arriveRadius: 0.15
+        turnDuration: 0.3
+        leadTime: 1.5
+        nodeInterval: 0.571
+        patternGap: 0.6
+        mashWindow: 4
+        retryDelay: 1
+    - rid: 615896986546078021
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 0.5
+    - rid: 615896986546078039
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: ScoreHud
+        active: 0
+    - rid: 615896986546078040
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: ScoreHud
+        active: 1
     - rid: 8944131839609274524
       type: {class: TutorialCueStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
