@@ -396,6 +396,11 @@ public class FinaleSilhouetteDirector : MonoBehaviour
         {
             if (data == null) continue;
 
+            // 화면에는 빨강 · 검정만 남아야 한다 — 두 피처는 불투명 큐만 덮으므로 그 뒤에 그려지는
+            // 반투명(파티클 이펙트 · 차 전조등 · 유리)이 제 색으로 얹힌다. 노출 동안 반투명을 아예 안 그린다.
+            // ponytail: 끌 때 "전부"로 되돌린다(모든 렌더러 에셋의 기본값) — 반투명 마스크를 따로 쓰게 되면 원래 값을 기록할 것.
+            data.transparentLayerMask = on ? 0 : ~0;
+
             foreach (var feature in data.rendererFeatures)
             {
                 if (feature == null) continue;
