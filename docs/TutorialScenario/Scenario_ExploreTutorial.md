@@ -19,10 +19,9 @@
 | 2 | `Trigger_Door`(술집 문, **E**) | `Seq_ET_Door`(Overlay) | 페이드 → 술집 안 입구로(`BarEntryMark` 켜고 끄기) → 페이드 인 |
 | 3 | `Trigger_Ogata`(카운터 앞, **E**) | `Seq_ET_Ogata`(Overlay) | 키라 대역이 카운터에 기댄다 → 넓은 샷 → 대화 14줄(오가타 줄 = 키라 어깨 너머, 키라 줄 = 오가타 어깨 너머, `DialogShotSwitcher`) → 나가기 트리거 켬 |
 | 4 | `Trigger_TV` · `Trigger_Records` · `Trigger_Rack`(**E**, 아무 때나, 한 번) | `Seq_ET_TV` · `_Records` · `_Rack` | 키라 한 줄 · 오가타 한 줄 |
-| 5 | `Trigger_Exit`(술집 입구, **E**, 대화 뒤) | `Seq_ET_Exit` | 폴라로이드가 나타났다 사라짐 → 카세트 → 「이건 뭐예요? 라벨도 없네요.」 / 「가는 길에 들어 봐라.」 → 「내일도 들러라.」 → 외경 샷: 팻말 「営業中」→「準備中」 → 새벽 사무실: 팩스 도착 → 인서트 → 키라 → `UnlockStep tutorial_done` → `Explore_Stage1` |
+| 5 | `Trigger_Exit`(술집 입구, **E**, 대화 뒤) | `Seq_ET_Exit` | 폴라로이드가 나타났다 사라짐 → 카세트 → 「이건 뭐예요? 라벨도 없네요.」 / 「가는 길에 들어 봐라.」 → 「내일도 들러라.」 → 외경 샷: 팻말 「営業中」→「準備中」 → 새벽 사무실: 팩스 도착 → 인서트 → 키라 → 라이터 불꽃으로 팩스가 탄다 → `UnlockStep tutorial_done` → `Explore_Stage1` |
 
 ## 간략화한 것
 - 앉는 클립이 없어 키라는 카운터에 팔꿈치를 기대 선다(`Talking_ElbowRest`).
 - 폴라로이드 · 테이프 · 팻말은 손 동작 없이 물건이 나타나거나 바뀐다.
-- 새벽 거절에서 라이터로 태우는 연출(`TL_Burn`)이 없다 — 팩스를 본 뒤 페이드.
-- 벽시계 바늘이 0시 40분을 가리키지 않는다(확인 필요).
+- 새벽 거절의 태우기는 라이터 소품 + 불꽃 · 연기 VFX(`OfficeDawn/BurnFx`)로만 보인다 — 손 동작은 없다.

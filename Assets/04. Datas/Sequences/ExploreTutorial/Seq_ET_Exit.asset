@@ -28,6 +28,7 @@ MonoBehaviour:
   - CamFaxInsert
   - CamKiraOffice
   - ExitTrigger
+  - BurnFx
   steps:
   - rid: 8944131932776825164
   - rid: 8944131932776825165
@@ -63,7 +64,11 @@ MonoBehaviour:
   - rid: 8944131932776825195
   - rid: 8944131932776825196
   - rid: 8944131932776825197
+  - rid: 615896986546077705
+  - rid: 615896986546077706
   - rid: 8944131932776825198
+  - rid: 615896986546077707
+  - rid: 615896986546077708
   - rid: 8944131932776825199
   - rid: 8944131932776825200
   - rid: 8944131932776825201
@@ -71,6 +76,51 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
+    - rid: 615896986546077705
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: BurnFx
+        active: 1
+    - rid: 615896986546077706
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamFaxInsert
+        priority: 30
+        duration: 3.5
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 615896986546077707
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1
+    - rid: 615896986546077708
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: BurnFx
+        active: 0
     - rid: 8944131932776825164
       type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
