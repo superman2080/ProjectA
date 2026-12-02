@@ -56,6 +56,10 @@
 | | 놀람 | Surprised 0.8 | `surprised, wide-eyed, open mouth, constricted pupils` |
 | | 고통 | Angry 0.4 + Sad 0.4 | `wince, one eye closed, clenched teeth, pain` |
 | | 절망 | Sad 0.5 | `empty eyes, shaded face, parted lips` |
+| 몰린 감정(오노 초상에서 추가, 이름 = 대사 표정 키) | Plead(애원) | Sad 0.6 + Surprised 0.3 | `(begging:1.2), pleading, (raised eyebrows:1.2), worried eyebrows, open mouth, desperate` |
+| | Grudge(원망) | Angry 0.7 | `bitter, resentful, angry, furrowed brow, glaring, (clenched teeth:1.2)` |
+| | Curse(저주) | Happy 0.4 + Angry 0.5 | `(twisted grin:1.3), sneer, evil smile, teeth, (wide eyes:1.2), constricted pupils, crazy eyes` |
+| | Fear(공포) | Surprised 0.9 | `(terrified:1.3), scared, (wide-eyed:1.2), constricted pupils, (open mouth:1.2), shocked, raised eyebrows` |
 
 ### 6-2. 시선
 정면 `looking at viewer` · 옆 `looking away` · 아래 `looking down` · 뒤돌아봄 `looking back` · 눈 감음 `closed eyes`

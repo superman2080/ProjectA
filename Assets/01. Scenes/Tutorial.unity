@@ -37767,11 +37767,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PleaHandIK
   target: {fileID: 1156112825}
+  targetOffset: {x: 0, y: -0.45, z: 0}
   handWeight: 0.85
   lookWeight: 0.8
   reach: 0.5
-  spread: 0.12
-  palmsToTarget: 1
+  reachWithRight: 1
+  supportOffset: {x: 0.32, y: 0.22}
+  supportWeight: 0.9
 --- !u!1 &1562063088
 GameObject:
   m_ObjectHideFlags: 0

@@ -81,10 +81,16 @@ MonoBehaviour:
   - rid: 9060497124397155029
   - rid: 9060497138730926112
   - rid: 9060497110594486407
+  - rid: 615896986546077983
+  - rid: 615896986546077984
   - rid: 8944131932776825074
   - rid: 8944131932776825075
   - rid: 8944131932776825076
+  - rid: 615896986546077985
+  - rid: 615896986546077986
+  - rid: 615896986546077987
   - rid: 8944131932776825077
+  - rid: 615896986546077988
   - rid: 8944131932776825078
   - rid: 8944131932776825107
   - rid: 8944131839609274814
@@ -99,6 +105,37 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
+    - rid: 615896986546077983
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1.5
+    - rid: 615896986546077984
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 0
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 615896986546077985
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 0.2
+    - rid: 615896986546077986
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 1
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 615896986546077987
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1
+    - rid: 615896986546077988
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: CamPleaWide
+        active: 0
     - rid: 8944131839609274524
       type: {class: TutorialCueStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -507,7 +544,7 @@ MonoBehaviour:
       data:
         cameraSlot: CamPleaWide
         priority: 25
-        duration: 2.5
+        duration: 0
         ease:
           serializedVersion: 2
           m_Curve:
@@ -532,7 +569,7 @@ MonoBehaviour:
           m_PreInfinity: 2
           m_PostInfinity: 2
           m_RotationOrder: 4
-        restoreOnExit: 1
+        restoreOnExit: 0
     - rid: 8944131932776825077
       type: {class: DialogStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -543,7 +580,7 @@ MonoBehaviour:
             \uC0BC\uCC9C \uC788\uC5B4. \uC804\uBD80 \uAC00\uC838\uAC00!"
           skipProgress: 0.75
           emphasis: 1
-          expression: 
+          expression: Plead
         - printTime: 0.3
           name: "\uD0A4\uB77C"
           script: "\uC548 \uBC1B\uC544."
@@ -558,7 +595,7 @@ MonoBehaviour:
             \uC624\uB298 \uBC24\uC5D0 \uC774 \uB3C4\uC2DC\uB97C \uB730\uAC8C!"
           skipProgress: 0.75
           emphasis: 0
-          expression: 
+          expression: Plead
         - printTime: 0.455
           name: "\uD0A4\uB77C"
           script: "\uD68C\uC7A5\uD55C\uD150 \uAC70\uC9D3\uB9D0 \uC548 \uD574."
@@ -573,7 +610,7 @@ MonoBehaviour:
             \uB0B4\uCAD3\uC558\uB2E4\uACE0!"
           skipProgress: 0.75
           emphasis: 1
-          expression: 
+          expression: Grudge
         - printTime: 1.33
           name: "\uC624\uB178"
           script: "\uB108\uB3C4 \uC5B8\uC820\uAC04 \uADF8 \uC885\uC774\uC5D0 \uC2E4\uB824.
@@ -581,7 +618,7 @@ MonoBehaviour:
             \uAC83 \uAC19\uB0D0!"
           skipProgress: 0.75
           emphasis: 1
-          expression: 
+          expression: Curse
         - printTime: 0.315
           name: "\uD0A4\uB77C"
           script: "\uD560 \uB9D0\uC740 \uB05D\uB0AC\uB098?"
