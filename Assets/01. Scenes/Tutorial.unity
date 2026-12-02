@@ -5104,6 +5104,11 @@ MonoBehaviour:
   m_limitSpaceOffset: {x: 0, y: 0, z: 0, w: 1}
   m_pitch: 3.1415927
   m_yaw: 0
+--- !u!137 &216294176 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+  m_PrefabInstance: {fileID: 1561591148}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &219983887
 GameObject:
   m_ObjectHideFlags: 0
@@ -7990,6 +7995,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 1792088125}
     m_Modifications:
     - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 9410e06fcd39bb6448336b0372b0d5b8, type: 2}
+    - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       propertyPath: m_DirtyAABB
       value: 0
       objectReference: {fileID: 0}
@@ -8296,6 +8305,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       insertIndex: -1
       addedObject: {fileID: 331272143}
+    - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 331272147}
   m_SourcePrefab: {fileID: -3956505258223990651, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
 --- !u!4 &331272141 stripped
 Transform:
@@ -8339,6 +8351,34 @@ MonoBehaviour:
   - {fileID: 1827226128182048838, guid: 38883a90b43d04d4db68897edcb4d831, type: 3}
   - {fileID: 1827226128182048838, guid: 39ba5aef9a60071449222999514725da, type: 3}
   crossFade: 0.25
+--- !u!114 &331272144 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: -4297446187249348513, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+  m_PrefabInstance: {fileID: 331272140}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 331272142}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfba4ccd3f854e64f868ce83553071a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRM10::UniVRM10.Vrm10Instance
+--- !u!114 &331272147
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 331272142}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b3fc8e7dcff2b04ba2df6868204e899, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VrmAutoBlink
+  vrm: {fileID: 331272144}
+  blinkRenderer: {fileID: 590590822}
+  blinkShape: Blink
+  interval: {x: 2, y: 5}
+  duration: 0.12
 --- !u!1 &334037271
 GameObject:
   m_ObjectHideFlags: 0
@@ -10951,6 +10991,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VrmAutoBlink
   vrm: {fileID: 442721459}
+  blinkRenderer: {fileID: 0}
+  blinkShape: Blink
   interval: {x: 2, y: 5}
   duration: 0.12
 --- !u!114 &442721459
@@ -14704,6 +14746,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1576113115}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!137 &590590822 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+  m_PrefabInstance: {fileID: 331272140}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &592675721
 GameObject:
   m_ObjectHideFlags: 0
@@ -30554,6 +30601,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VrmAutoBlink
   vrm: {fileID: 1238124202}
+  blinkRenderer: {fileID: 0}
+  blinkShape: Blink
   interval: {x: 2, y: 5}
   duration: 0.12
 --- !u!114 &1238124202
@@ -37674,6 +37723,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1388007868}
     m_Modifications:
+    - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 9410e06fcd39bb6448336b0372b0d5b8, type: 2}
     - target: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       propertyPath: m_Name
       value: Ono_Plea
@@ -37745,6 +37798,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1561591151}
+    - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1561591155}
   m_SourcePrefab: {fileID: -3956505258223990651, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
 --- !u!4 &1561591149 stripped
 Transform:
@@ -37776,6 +37832,39 @@ MonoBehaviour:
   reachWithRight: 1
   supportOffset: {x: 0.32, y: 0.22}
   supportWeight: 0.9
+  breathRate: 0.8
+  breathAngle: 3
+  trembleAngle: 1.2
+  trembleSpeed: 9
+  handTremble: 0.015
+--- !u!114 &1561591152 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: -4297446187249348513, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+  m_PrefabInstance: {fileID: 1561591148}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1561591150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfba4ccd3f854e64f868ce83553071a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRM10::UniVRM10.Vrm10Instance
+--- !u!114 &1561591155
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1561591150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b3fc8e7dcff2b04ba2df6868204e899, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VrmAutoBlink
+  vrm: {fileID: 1561591152}
+  blinkRenderer: {fileID: 216294176}
+  blinkShape: Blink
+  interval: {x: 2, y: 5}
+  duration: 0.12
 --- !u!1 &1562063088
 GameObject:
   m_ObjectHideFlags: 0
@@ -45494,6 +45583,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VrmAutoBlink
   vrm: {fileID: 1781050076}
+  blinkRenderer: {fileID: 0}
+  blinkShape: Blink
   interval: {x: 2, y: 5}
   duration: 0.12
 --- !u!114 &1781050082

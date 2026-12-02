@@ -53,6 +53,7 @@
 - **⚠ 노출 타이머는 `Time.unscaledDeltaTime`이다.**
 - **그림은 `RenderObjects` 피처 2장**(`FinaleBackground` 빨강 / `FinaleActors` 검정, 둘 다 `AfterRenderingOpaques`, 배경 → 배우 순서). ⚠ **깊이 상태를 건드리지 않는다**(`overrideDepthState = false`, §11-8).
   - **레이어는 `Silhouette`(10)** 이고 배우 서브트리를 통째로 올린다. ⚠ **원래 레이어를 오브젝트별로 기록해서 그 기록으로만 되돌린다** — 일괄로 0을 대입하면 `AmbushOutline`(9)의 기습자가 강조를 잃고, 원복이 어긋나면 **다음 대여가 검은 채로 나온다**.
+  - **⚠ 검정 재질(`FinaleSilhouetteBlack`)은 양면(`_Cull` 0)이다** — VRM MToon은 양면이라 감김이 뒤집힌 메시(음수 스케일 렌더러에서 구운 절단 조각 — 오노 참수 머리 · 목)도 평소엔 멀쩡히 보이는데, 뒷면을 버리는 검정이면 그 면만 색이 남는다.
   - **⚠ 절단 조각은 스왑 대상이 아니다** — `SlicePiece.Launch`가 이미 `pieceLayer`(8)로 올린다. 그래서 `FinaleActors`의 LayerMask가 `Silhouette | SlicePiece`다.
   - 실루엣 대상은 `EnemyDirector.CollectActorRoots`가 준다.
   - ⚠ **`SetActive`는 렌더러 <b>에셋</b>의 상태를 바꾼다** — 플레이 종료 시 반드시 false로 되돌린다.

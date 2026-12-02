@@ -25,9 +25,48 @@ public class PleaHandIK : MonoBehaviour
     [SerializeField] private Vector2 supportOffset = new Vector2(0.32f, 0.22f);
     [Range(0f, 1f)] [SerializeField] private float supportWeight = 0.9f;
 
-    private Animator animator;
+    [Header("살아 있음 — 가만히 앉아 있는 것처럼 안 보이게")]
+    [Tooltip("겁에 질린 가쁜 숨(회/초).")]
+    [SerializeField] private float breathRate = 0.8f;
+    [Tooltip("숨 쉴 때 가슴이 앞뒤로 기우는 각(도).")]
+    [SerializeField] private float breathAngle = 3f;
+    [Tooltip("몸 · 머리 떨림 각(도).")]
+    [SerializeField] private float trembleAngle = 1.2f;
+    [Tooltip("떨림 빠르기(Perlin 노이즈 진행 속도).")]
+    [SerializeField] private float trembleSpeed = 9f;
+    [Tooltip("뻗은 손이 떨리는 폭(m).")]
+    [SerializeField] private float handTremble = 0.015f;
 
-    void Awake() => animator = GetComponent<Animator>();
+    private Animator animator;
+    private float seed;
+
+    void Awake()
+    {
+        animator = GetComponent<Animator>();
+        seed = Random.value * 100f;
+    }
+
+    // 클립이 매 프레임 자세를 새로 쓰므로 그 위에 더해도 누적되지 않는다.
+    void LateUpdate()
+    {
+        if (animator == null) return;
+        float t = Time.time;
+        Vector3 right = transform.right;
+
+        float breath = Mathf.Sin(t * breathRate * Mathf.PI * 2f) * breathAngle;
+        Rotate(HumanBodyBones.Chest, right, breath * 0.6f + Noise(t, 0f) * trembleAngle);
+        Rotate(HumanBodyBones.UpperChest, right, breath * 0.4f);
+        Rotate(HumanBodyBones.Head, right, -breath * 0.3f + Noise(t, 1f) * trembleAngle);
+        Rotate(HumanBodyBones.Head, transform.up, Noise(t, 2f) * trembleAngle);
+    }
+
+    private void Rotate(HumanBodyBones bone, Vector3 axis, float degrees)
+    {
+        Transform b = animator.GetBoneTransform(bone);
+        if (b != null) b.rotation = Quaternion.AngleAxis(degrees, axis) * b.rotation;
+    }
+
+    private float Noise(float t, float channel) => Mathf.PerlinNoise(seed + channel * 17f, t * trembleSpeed) * 2f - 1f;
 
     void OnAnimatorIK(int layerIndex)
     {
@@ -46,7 +85,8 @@ public class PleaHandIK : MonoBehaviour
         Vector3 aim = target.position + targetOffset;
         Vector3 dir = (aim - shoulder.position).normalized;
         animator.SetIKPositionWeight(reachGoal, handWeight);
-        animator.SetIKPosition(reachGoal, shoulder.position + dir * reach);
+        Vector3 shake = new Vector3(Noise(Time.time, 3f), Noise(Time.time, 4f), Noise(Time.time, 5f)) * handTremble;
+        animator.SetIKPosition(reachGoal, shoulder.position + dir * reach + shake);
         animator.SetIKRotationWeight(reachGoal, handWeight * 0.7f);
         animator.SetIKRotation(reachGoal, Quaternion.LookRotation(dir, Vector3.up));
 
