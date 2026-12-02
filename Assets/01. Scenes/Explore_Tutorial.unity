@@ -403,6 +403,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 2104799299}
     m_Modifications:
     - target: {fileID: -9018204871112941507, guid: 83fa556263060ed4f9c2f7815412eb48, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 340579c43f7cad248bc520f6a6a97ae6, type: 2}
+    - target: {fileID: -9018204871112941507, guid: 83fa556263060ed4f9c2f7815412eb48, type: 3}
       propertyPath: m_DirtyAABB
       value: 0
       objectReference: {fileID: 0}
@@ -16247,6 +16251,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VrmAutoBlink
   vrm: {fileID: 1305624056}
+  blinkRenderer: {fileID: 0}
+  blinkShape: Blink
   interval: {x: 2, y: 5}
   duration: 0.12
 --- !u!114 &1305624056

@@ -111,7 +111,7 @@ Assets/
 │   │   ├── KiraExpressionTest.cs    # VRM 표정 테스트(디버그)
 │   │   ├── KeySlashTestBench.cs     # KeySlashTest 씬 벤치(채보·판정 없이 키 베기)
 │   │   └── Editor/                  # PatternActionEditorWindow(3 동작) · SlashPathWindow(+.Combo) · SlashPathAnalyzer · ComboFinder
-│   │                                #   WeaponBoneBaker(+Window) · WeaponSheatheBaker · CoatLegWeightBaker(Kira 코트 웨이트) · OgataCoatWeightBaker(오가타 코트 어깨 · 소매를 팔 뼈로)
+│   │                                #   WeaponBoneBaker(+Window) · WeaponSheatheBaker · CoatLegWeightBaker(Kira 코트 웨이트) · OgataCoatWeightBaker(오가타 코트 어깨 · 소매를 팔 뼈로) · OgataJawWeightBaker(오가타 턱을 neck → head로)
 │   ├── Slice/                       # 절단(연출 전용)
 │   │   ├── SliceSet.cs              # SO - 굽기 산출물(원본+조각 프리팹 N개+절단 평면)
 │   │   ├── SliceTargetDirector.cs   # 표적 유일 관리 지점(예약·확정·풀링)
