@@ -58,8 +58,10 @@
 | | 절망 | Sad 0.5 | `empty eyes, shaded face, parted lips` |
 | 몰린 감정(오노 초상에서 추가, 이름 = 대사 표정 키) | Plead(애원) | Sad 0.6 + Surprised 0.3 | `(begging:1.2), pleading, (raised eyebrows:1.2), worried eyebrows, open mouth, desperate` |
 | | Grudge(원망) | Angry 0.7 | `bitter, resentful, angry, furrowed brow, glaring, (clenched teeth:1.2)` |
-| | Curse(저주) | Happy 0.4 + Angry 0.5 | `(twisted grin:1.3), sneer, evil smile, teeth, (wide eyes:1.2), constricted pupils, crazy eyes` |
+| | Curse(저주) | Angry 0.9 | `(hateful:1.3), (furious:1.2), (shouting:1.2), open mouth, teeth, v-shaped eyebrows, furrowed brow, glaring, wrinkled nose` — 웃음으로 읽히면 안 된다(미소 태그 금지, 생성 시 부정에 `smile, grin, smirk, happy, laughing`) |
 | | Fear(공포) | Surprised 0.9 | `(terrified:1.3), scared, (wide-eyed:1.2), constricted pupils, (open mouth:1.2), shocked, raised eyebrows` |
+
+- **오노 초상**: 표정마다 얼굴을 다시 그리므로(face denoise 0.55) 수염 모양이 매번 새로 나온다 — 인물 태그에 `(neatly trimmed short mustache:1.3), (black mustache:1.1)`, 부정에 `handlebar mustache, curled mustache, long mustache, pencil mustache`로 고정한다. 머리가 커 보여 **줌 0.9**(Portrait 카메라)로 찍는다.
 
 ### 6-2. 시선
 정면 `looking at viewer` · 옆 `looking away` · 아래 `looking down` · 뒤돌아봄 `looking back` · 눈 감음 `closed eyes`
