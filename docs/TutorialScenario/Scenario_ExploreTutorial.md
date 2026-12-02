@@ -25,3 +25,7 @@
 - 앉는 클립이 없어 키라는 카운터 앞에 서서 말한다(`Talking_Casual_*`).
 - 폴라로이드 · 테이프 · 팻말은 손 동작 없이 물건이 나타나거나 바뀐다.
 - 새벽 거절의 태우기는 라이터 소품 + 불꽃 · 연기 VFX(`OfficeDawn/BurnFx`)로만 보인다 — 손 동작은 없다.
+
+## 모델 메모 (2026-12-02)
+- **Tripo 소품은 FBX 루트에 X −90°가 들어 있다** — 배치할 때 회전을 통째로 덮어쓰면 눕는다. 방향은 `Euler(0, yaw, 0) * 원본 루트 회전`으로 준다(의자 · 술병 선반 · 레코드 플레이어).
+- **오가타 코트 어깨가 떠 있던 원인**: 흔들림 부위로 분리된 `Spring_02_coat`의 어깨 · 소매 정점이 `upperChest`에 묶여 팔을 내려도 T포즈 자리에 남았다. `Tools/Ogata/Bake Coat Arm Weights (open scenes)`(`OgataCoatWeightBaker`)가 가슴 위 정점은 몸 웨이트로, 팔 축 위 정점은 팔 뼈로 다시 굽는다(`Ogata_CoatArmWeighted.asset`, 씬의 `Actor_Ogata`에 끼움). 오가타 VRM을 다시 내보내면 메뉴를 다시 누른다.
