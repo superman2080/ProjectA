@@ -221,7 +221,7 @@
 - 씬: `Explore_Tutorial`(골목 z 0→32 · 술집 실내 x=40 · 새벽 사무실 x=+80, `CombatRig` 가산 · 리그 무대 `Combat/Stage`는 끈다 `hideRigStage`). `Tutorial` 끝 → `Explore_Tutorial` → `Explore_Stage1`. 상세: `docs/TutorialScenario/Scenario_ExploreTutorial.md`
 - 바꾼 것: 키라는 앉지 않고 카운터에 기댄다(앉는 클립 없음) · 5-1 「왔나.」 · 폴라로이드 · 테이프는 손 동작 없이 물건이 나타난다 · 새벽 거절은 팩스 도착 → 인서트 → 키라 샷 → 라이터 불꽃으로 팩스가 타 없어진다(`OfficeDawn/BurnFx` — Epic Toon `Fire buff` · `Smoke` · `Prop_Lighter`, 손 동작은 없다).
 - 처형은 두 노드(키 4 → 6, `PatternExecute(3, 5)`)다 — 한 노드 패턴은 패턴 검사가 오류로 막는다(연타 외 2노드 이상).
-- 남은 세부: 오노 참수 절단(최종 모델 뒤). 벽시계는 0시 40분으로 고쳤다(새 바늘 `NewHand_*`, 원래 바늘 메시는 숨김).
+- 오노 최종 모델(Charakuru VRM, `06. Models/Ono/Ono.vrm`)로 교체했고 참수 절단을 구웠다(`Ono_Beheading`). ⚠ 오노 VRM의 머리 · 머리카락 렌더러는 음수 스케일이라 굳힌 메시에서 그 서브메시 삼각형을 뒤집었다. 벽시계는 0시 40분으로 고쳤다(새 바늘 `NewHand_*`, 원래 바늘 메시는 숨김).
 
 ## 6. 안 하는 것 · 확인 필요
 

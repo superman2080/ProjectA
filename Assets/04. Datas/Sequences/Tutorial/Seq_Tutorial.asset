@@ -40,6 +40,7 @@ MonoBehaviour:
   - CamPleaWide
   - KiraPleaDouble
   - OnoPleaActor
+  - SliceTargetDirector
   steps:
   - rid: 8944131839609274813
   - rid: 8944131839609274768
@@ -611,14 +612,14 @@ MonoBehaviour:
         patterns:
         - {fileID: 11400000, guid: edc0252468d7c604a937b919c716cf08, type: 2}
         patternHandlerSlot: PatternHandler
-        targetDirectorSlot: 
-        targetAnchorSlot: 
+        targetDirectorSlot: SliceTargetDirector
+        targetAnchorSlot: OnoPleaActor
         enemyDirectorSlot: 
         tutorialDirectorSlot: TutorialDirector
-        target: {fileID: 0}
+        target: {fileID: 11400000, guid: afa94b9aadc1c93498b9f0303b3ffc10, type: 2}
         walkOnly: 0
         killOnSuccess: 1
-        standOffDistance: 2.5
+        standOffDistance: 1.4
         walkSpeed: 4
         runToTarget: 1
         arriveRadius: 0.15

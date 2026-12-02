@@ -45,7 +45,7 @@
 | 20 | 주차장 | `Drill` (마지막 경호원) | 게임 카메라 | 남은 경호원 처치 — 실루엣 없음 | 있음 |
 | 20-1 | 주차장 | `Act` TalkOno 끔 · `Act` OnoPlea 켬 · `Cam` CamPleaWide 2.5s | `Cam_Plea_Wide` — 키라 등 뒤 낮은 앵글(참고 이미지 구도) | **구걸**(docs/StoryRevenge/TutorialStory T3): 오노(`Ono_Plea`)가 주저앉아 `Ono_SittingPlea` + 손 IK(`PleaHandIK`)로 키라 쪽에 손을 뻗는다. 키라는 대역(`Kira_PleaDouble`)이 칼을 들고 선다 | 신규: `OnoPlea.controller` · `KiraPleaDouble.controller` · `Ono_SittingPlea.anim` |
 | 20-2 | 주차장 | `D` 9줄 | 줄마다 `DialogShotSwitcher`: 오노 줄 `Cam_Plea_KiraOTS`(내려다봄) · 키라 줄 `Cam_Plea_OnoOTS`(올려다봄) · 오노 「……!」(표정 `Fear`) `Cam_Plea_OnoClose` | 돈 → 안 받아 → 처리했다고만 전해 줘 → 회장한텐 거짓말 안 해 → 원망 → 저주 → 할 말은 끝났나? → ……! → 책임을 져라 | |
-| 21 | 주차장 | `Act` KiraPleaDouble 끔(플레이어가 그 자리로) · `Act` EnemyDirector 끔 · `Bark` 가이드 · `Highlight` · `Cue` ArmFinale · `Drill` `PatternExecute(3, 5)` (키 4 → 6) · `Act` OnoPleaActor 끔 | 게임 카메라 | 처형 → 마무리 실루엣 → 오노가 사라진다. ⚠ EnemyDirector를 끄는 이유: 켜져 있으면 처치 패턴에 적이 없다고 경호원을 보충한다. ⚠ 참수 절단(목 높이 면 `SliceSet`)은 오노 최종 모델이 나온 뒤 굽는다 | 신규: `PatternExecute(3, 5)` |
+| 21 | 주차장 | `Act` KiraPleaDouble 끔(플레이어가 그 자리로) · `Act` EnemyDirector 끔 · `Bark` 가이드 · `Highlight` · `Cue` ArmFinale · `Drill` `PatternExecute(3, 5)` (키 4 → 6) · `Act` OnoPleaActor 끔 | 게임 카메라 | 처형 → 마무리 실루엣 → 오노가 사라진다. ⚠ EnemyDirector를 끄는 이유: 켜져 있으면 처치 패턴에 적이 없다고 경호원을 보충한다. 참수 절단 = `04. Datas/Slice/OnoBeheading/Ono_Beheading`(구걸 자세를 굳힌 메시 · 목 축 근처만 머리 조각 — 무한 평면이 올린 팔도 자르므로 팔 조각은 몸에 붙인다). 드릴이 `Ono_Plea`를 앵커로 숨기고 그 자리에 세워 자른다 | 신규: `PatternExecute(3, 5)` |
 | 22 | → 탐색 | `F` Out(`waitForFinale`) · `Act` TapeMusic 끔 · `L` `Explore_Tutorial` | — | 실루엣이 걷힌 뒤 검은 화면 → 귀갓길 · 술집 「拍子」 · 새벽 거절은 탐색 씬에서 이어진다(`Scenario_ExploreTutorial.md`). 옛 23~30번(술집 컷 · 사무실 새벽)은 그쪽으로 옮겼다 | |
 
 ## 메모

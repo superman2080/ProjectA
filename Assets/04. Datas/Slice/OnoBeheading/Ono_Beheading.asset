@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 297f4fd10214bd14fb0b8fb0fbdf0d11, type: 3}
+  m_Name: Ono_Beheading
+  m_EditorClassIdentifier: Assembly-CSharp::SliceSpace.SliceSet
+  originalPrefab: {fileID: 7352943381601595125, guid: 45281cc6bd8fe584481cfaab2d77e98d, type: 3}
+  piecePrefabs:
+  - {fileID: 8973392859570298989, guid: f879613887aa7d2439873cb373d7e9d3, type: 3}
+  - {fileID: 666589744863696486, guid: d1de0a925d1f98242b118f630a98be09, type: 3}
+  pieceLocalOffsets:
+  - {x: -0.017822772, y: 0.85664165, z: 0.10910044}
+  - {x: 0.017332584, y: 0.42938587, z: -0.27833945}
+  pieceScatterDirs:
+  - {x: -0.035155356, y: 0.37123498, z: 0.38744}
+  - {x: 0, y: -0.056020796, z: 0.00000011920929}
+  bakedPlanes:
+  - normal: {x: -0.00056170404, y: 0.99865335, z: -0.051876873}
+    distance: -0.67632765
+  bakedBladePlane:
+    normal: {x: 0, y: 0, z: 0}
+    distance: 0
+  hasBakedBladePlane: 0
+  bakedBladePlanes: []
+  shape: 5
+  skinned: 0
+  corpsePrefab: {fileID: 0}
+  rootPieceIndex: -1
+  bakedPoseClip: {fileID: 0}
+  bakedPoseTime: 0
+  initialPoolSize: 2
+  maxPoolSize: 8
