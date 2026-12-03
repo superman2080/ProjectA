@@ -91,6 +91,21 @@ public static class GameProgress
         }
     }
 
+    private const string LanguageKey = "Settings.Language";
+
+    /// <summary>게임 글자의 언어(문서 문면 등, docs/FaxDocument). 기본 한국어. 스팀 발매 때 시작 시 스팀 언어로 한 번 채운다.</summary>
+    public static SystemLanguage Language
+    {
+        get => (SystemLanguage)PlayerPrefs.GetInt(LanguageKey, (int)SystemLanguage.Korean);
+        set
+        {
+            if (value == Language) return;
+            PlayerPrefs.SetInt(LanguageKey, (int)value);
+            PlayerPrefs.Save();
+            OnSettingsChanged?.Invoke();
+        }
+    }
+
     /// <summary>전부 지운다. <b>디버그·새로 시작 전용</b>이다.</summary>
     public static void ResetAll()
     {

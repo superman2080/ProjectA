@@ -16,8 +16,8 @@ namespace SequenceSpace
 
         [SerializeField] private DocumentAction action;
 
-        [Tooltip("Show일 때 보여 줄 문서 이미지.")]
-        [SerializeField] private Sprite image;
+        [Tooltip("Show일 때 보여 줄 문면(언어마다 글자 + 사진).")]
+        [SerializeField] private DocumentContent content;
 
         [NonSerialized] private DocumentView view;
 
@@ -30,7 +30,7 @@ namespace SequenceSpace
                 return;
             }
 
-            if (action == DocumentAction.Show) view.Show(image);
+            if (action == DocumentAction.Show) view.Show(content);
             else view.Tear();
         }
 
@@ -38,7 +38,7 @@ namespace SequenceSpace
             => action == DocumentAction.Show || view == null || !view.IsBusy;
 
         public override string Label => action == DocumentAction.Show
-            ? $"Document Show '{(image != null ? image.name : "none")}'"
+            ? $"Document Show '{(content != null ? content.name : "none")}'"
             : "Document Tear";
     }
 }

@@ -1,11 +1,10 @@
 using UnityEngine;
-using UnityEngine.UI;
 
 /// <summary>
 /// 문서 한 장을 화면 가운데에 보여 주고, 다음 입력에 반으로 찢는다(docs/TutorialScenario K-3).
-/// 지금은 이미지 한 장(<see cref="Show"/>)만 — 문면은 이미지에 그려 둔다.
+/// 문면은 <see cref="DocumentContent"/>(언어마다 글자 + 사진)를 두 반쪽의 <see cref="DocumentSheetView"/>가 각각 그린다(docs/FaxDocument).
 ///
-/// <para>문서는 처음부터 조각 둘이다 — 같은 이미지를 stencil <c>Mask</c> 반쪽(톱니 가장자리) 둘로 가렸다(<see cref="KeyLaneCutPiece"/>와 같은 방식).
+/// <para>문서는 처음부터 조각 둘이다 — 같은 문면을 stencil <c>Mask</c> 반쪽(톱니 가장자리) 둘로 가렸다(<see cref="KeyLaneCutPiece"/>와 같은 방식).
 /// 찢기는 두 조각을 떨며 당겼다가 좌우로 벌리며 떨어뜨린다.</para>
 ///
 /// <para>입력을 모른다 — 다음 입력은 시퀀스(<c>WaitInputStep</c>)가 기다리고 <c>DocumentStep</c>이 <see cref="Tear"/>를 부른다.
@@ -20,8 +19,8 @@ public class DocumentView : MonoBehaviour
     [SerializeField] private RectTransform sheet;
     [SerializeField] private RectTransform halfLeft;
     [SerializeField] private RectTransform halfRight;
-    [SerializeField] private Image imageLeft;
-    [SerializeField] private Image imageRight;
+    [SerializeField] private DocumentSheetView sheetLeft;
+    [SerializeField] private DocumentSheetView sheetRight;
     [SerializeField] private CanvasGroup nextIcon;
 
     [Header("Sound")]
@@ -71,10 +70,10 @@ public class DocumentView : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    public void Show(Sprite image)
+    public void Show(DocumentContent content)
     {
-        imageLeft.sprite = image;
-        imageRight.sprite = image;
+        if (sheetLeft != null) sheetLeft.Apply(content);
+        if (sheetRight != null) sheetRight.Apply(content);
         ResetHalves();
         root.alpha = 0f;
         if (nextIcon != null) nextIcon.alpha = 0f;

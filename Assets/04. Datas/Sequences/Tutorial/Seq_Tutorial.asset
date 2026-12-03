@@ -470,7 +470,7 @@ MonoBehaviour:
       type: {class: DocumentStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
         action: 0
-        image: {fileID: 21300000, guid: e6e4b47be91d4684f858208cde1faaa9, type: 3}
+        content: {fileID: 11400000, guid: a318a6662b392ec4da67bb021b63e153, type: 2}
     - rid: 8944131839609275004
       type: {class: WaitInputStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -485,7 +485,7 @@ MonoBehaviour:
       type: {class: DocumentStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
         action: 1
-        image: {fileID: 0}
+        content: {fileID: 0}
     - rid: 8944131839609275006
       type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
