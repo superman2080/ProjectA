@@ -93,15 +93,22 @@ public static class GameProgress
 
     private const string LanguageKey = "Settings.Language";
 
-    /// <summary>게임 글자의 언어(문서 문면 등, docs/FaxDocument). 기본 한국어. 스팀 발매 때 시작 시 스팀 언어로 한 번 채운다.</summary>
-    public static SystemLanguage Language
+    /// <summary>
+    /// 플레이어가 고른 언어의 로케일 코드(<c>"ko"</c> · <c>"en"</c> · <c>"ja"</c> …, docs/Localization). 비면 고른 적 없음 —
+    /// 시작 언어 사슬(<c>GameProgressLocaleSelector</c> → 기본 en)이 다음 선택기로 넘어간다.
+    /// 설정하면 저장하고 Localization의 <c>SelectedLocale</c>을 바꾼다(글자는 패키지가 갱신한다).
+    /// </summary>
+    public static string LanguageCode
     {
-        get => (SystemLanguage)PlayerPrefs.GetInt(LanguageKey, (int)SystemLanguage.Korean);
+        get => PlayerPrefs.GetString(LanguageKey, string.Empty);
         set
         {
-            if (value == Language) return;
-            PlayerPrefs.SetInt(LanguageKey, (int)value);
+            value ??= string.Empty;
+            if (value == LanguageCode) return;
+            PlayerPrefs.SetString(LanguageKey, value);
             PlayerPrefs.Save();
+            var locale = UnityEngine.Localization.Settings.LocalizationSettings.AvailableLocales?.GetLocale(value);
+            if (locale != null) UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocale = locale;
             OnSettingsChanged?.Invoke();
         }
     }

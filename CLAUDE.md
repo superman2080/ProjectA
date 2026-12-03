@@ -69,12 +69,15 @@ Assets/
 │   │   ├── DialogSpeakerStyle.cs    # SO - 화자 이름 → 이름표 색(docs/DialogRestyle)
 │   │   ├── FontLibrary.cs           # SO - 폰트 역할(FontRole) → 폰트, `Resources/FontLibrary` 하나(§4-1)
 │   │   ├── FontRoleBinding.cs       # TMP 텍스트의 폰트 역할(§4-1)
+│   │   ├── DocumentContent.cs       # SO - 문서 문면(사진 + 칸별 문자열 키, §15)
+│   │   ├── DocumentSheetView.cs     # 문서 종이 한 장 그리기(프리팹 Doc_FaxSheet 루트)
 │   │   ├── CombatBarkView.cs        # 전투 대사 창(오른쪽, 3칸 · 최소 1초) + BarkLine · CombatBarkEntry(칸, §15)
 │   │   ├── ScreenFader.cs           # 씬 전환 검은 화면 + 로딩 링(Managers 안, §9-1)
 │   │   ├── TutorialDirector.cs      # 튜토리얼 씬 글루(무대 준비 · 제자리 달리기 · 첫 노드 슬로우)
 │   │   ├── TutorialHighlightView.cs # 튜토리얼 강조 링 + 한 줄 설명
 │   │   ├── DocumentView.cs          # 문서 한 장 보여 주기 · 반으로 찢기(정적 Instance, §15)
 │   │   └── Editor/PatternHandlerEditor.cs # 디버그 입력 커스텀 인스펙터(§8)
+│   ├── Localization/                # 로컬라이징(§4-2): L10n(테이블 창구) · GameProgressLocaleSelector · Editor/LocalizationTableCheck
 │   ├── SequenceSystem/              # 대사·브리핑·컷신을 에셋으로 저작·재생(§15)
 │   │   ├── SequenceAsset.cs         # SO - 시퀀스 정의(씬 참조 0개)
 │   │   ├── SequenceRunner.cs        # 씬에서 실행 + 씬 오브젝트 배선
@@ -230,7 +233,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 | § | 주제 | 위치 |
 |---|---|---|
 | 1 · 1-1 · 2 · 3 · 7-6 · 10 · 13 | 패턴인풋 · 키 베기 · 판정 · 패턴 데이터 · 목숨 · 인프라 · 서사 | 이 파일 |
-| 2-1 · 4 · 4-1 · 8 | 연타 · 포커스 링 · 폰트 · 디버그 입력 | `Assets/02. Scripts/UI/CLAUDE.md` |
+| 2-1 · 4 · 4-1 · 4-2 · 8 | 연타 · 포커스 링 · 폰트 · 로컬라이징 · 디버그 입력 | `Assets/02. Scripts/UI/CLAUDE.md` |
 | 5 · 16 | 채보 · 진행과 종료 | `Assets/02. Scripts/ChartGen/CLAUDE.md` |
 | 6 · 6-1 · 6-2 · 6-3 · 6-4 | 캐릭터 액션 · 합 · 박 클립 라이브러리 · 손 집기 · 대화 배우 | `Assets/02. Scripts/Character/CLAUDE.md` |
 | 7 · 7-4 · 14 | Canvas 이펙트 · 패턴 월드 이펙트 · 마무리 실루엣 | `Assets/02. Scripts/Effect/CLAUDE.md` |

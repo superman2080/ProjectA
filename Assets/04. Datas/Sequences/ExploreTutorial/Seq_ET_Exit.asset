@@ -199,14 +199,30 @@ MonoBehaviour:
       data:
         lines:
         - printTime: 0.49
-          name: "\uD0A4\uB77C"
-          script: "\uC774\uAC74 \uBB50\uC608\uC694? \uB77C\uBCA8\uB3C4 \uC5C6\uB124\uC694."
+          name: kira
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_exit.01
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
           expression: 
         - printTime: 0.42000002
-          name: "\uC624\uAC00\uD0C0"
-          script: "\uAC00\uB294 \uAE38\uC5D0 \uB4E4\uC5B4 \uBD10\uB77C."
+          name: ogata
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_exit.02
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
           expression: 
@@ -221,8 +237,16 @@ MonoBehaviour:
       data:
         lines:
         - printTime: 0.3
-          name: "\uC624\uAC00\uD0C0"
-          script: "\uB0B4\uC77C\uB3C4 \uB4E4\uB7EC\uB77C."
+          name: ogata
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_exit.03
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
           expression: 

@@ -4,14 +4,17 @@ using System;
 using TMPro;
 using UnityEngine.UI;
 using UnityEngine.Events;
+using UnityEngine.Localization;
 
 [Serializable]
 public class DialogData
 {
     [Tooltip("한 줄이 다 찍히는 데 걸리는 시간(초). 0이면 한 번에 뜬다.")]
     public float printTime;
+    [Tooltip("화자 ID(kira · ogata · ono · guard …, docs/Localization) — 번역하지 않는 키다. 이름표는 Speakers 테이블 speaker.{id}에서 꺼내 찍고, 이름표 색 · 초상 · 목소리 · 카메라 · 배우가 이 ID로 찾는다. 비우면 이름표 없음.")]
     public string name;
-    [TextArea(3, 10)] public string script;
+    [Tooltip("대사 — Dialogue 테이블 키(docs/Localization).")]
+    public LocalizedString line = new LocalizedString();
     // ⚠ 쓰지 않는다(docs/DialogRestyle) — 타자 중 입력은 이제 언제나 전문을 채운다. 저작물 직렬화 호환으로만 남긴다.
     [HideInInspector] [Range(0, 1)] public float skipProgress = 0.75f;
     [Tooltip("강조 줄 — 시작할 때 DialogUI.onEmphasisLine(효과음 · 쉐이크 등)이 한 번 나고 대사가 펀치한다(docs/GarageOnoTalk).")]
@@ -101,7 +104,7 @@ public class DialogUI : MonoBehaviour
     private readonly Queue<DialogData> dialogQueue = new Queue<DialogData>();
     private DialogData currentData;
     private Action onFinished;
-    private string promptText;
+    private LocalizedString promptText;   // 키로 든다 — 떠 있는 동안 언어가 바뀌면 다시 꺼낸다
 
     // 타자기
     private bool typing;
@@ -176,6 +179,14 @@ public class DialogUI : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
+    }
+
+    // 떠 있는 프롬프트는 언어가 바뀌면 다시 꺼낸다(docs/Localization QA BUG-2). 대사 줄은 다음 줄부터 새 언어다.
+    private void OnLocaleChanged(Locale _)
+    {
+        if (promptText != null && currentData == null && dialog != null && dialog.activeSelf)
+            dialogScript.text = L10n.Get(promptText);
     }
 
     /// <summary>
@@ -240,12 +251,12 @@ public class DialogUI : MonoBehaviour
         bool hasName = !string.IsNullOrEmpty(data.name);
         Color color = speakerStyle != null ? speakerStyle.Resolve(data.name) : Color.white;
         if (namePlate != null) namePlate.SetActive(hasName);
-        dialogName.text = hasName ? data.name : string.Empty;
+        dialogName.text = hasName ? L10n.Speaker(data.name) : string.Empty;
         dialogName.color = color;
         if (nameAccent != null) nameAccent.color = color;
         ApplyPortrait(data, color);
 
-        dialogScript.text = data.script ?? string.Empty;
+        dialogScript.text = L10n.Get(data.line);
         dialogScript.color = Color.white;
         dialogScript.maxVisibleCharacters = 0;
         dialogScript.ForceMeshUpdate();
@@ -446,9 +457,11 @@ public class DialogUI : MonoBehaviour
     // 그래서 프롬프트를 띄우는 쪽(Encounter)은 시퀀스가 도는지 알 필요가 없다.
 
     /// <summary>내려 달라고 할 때까지 떠 있는 한 줄. 대사가 들어오면 잠시 가려졌다가 되돌아온다.</summary>
-    public void ShowPrompt(string text)
+    public void ShowPrompt(LocalizedString text)
     {
         if (dialog == null) return;
+        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
+        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
 
         promptText = text;
         if (currentData != null) return; // 대사가 우선. 그 대사가 끝나면 Close가 되살린다.
@@ -474,7 +487,7 @@ public class DialogUI : MonoBehaviour
         SetPortraitShown(false);
         portraitSpeaker = null;
         dialogName.text = string.Empty;
-        dialogScript.text = promptText;
+        dialogScript.text = L10n.Get(promptText);
         dialogScript.color = Color.white;
         dialogScript.maxVisibleCharacters = int.MaxValue;
         Open();

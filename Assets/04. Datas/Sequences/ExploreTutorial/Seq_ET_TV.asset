@@ -26,15 +26,30 @@ MonoBehaviour:
       data:
         lines:
         - printTime: 0.56
-          name: "\uD0A4\uB77C"
-          script: "2000\uB144\uAE4C\uC9C0 \uB2F7\uC0C8 \uB0A8\uC558\uB300\uC694."
+          name: kira
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_tv.01
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
           expression: 
         - printTime: 0.98
-          name: "\uC624\uAC00\uD0C0"
-          script: "\uD574\uAC00 \uBC14\uB00C\uC5B4\uB3C4 \uAC00\uAC8C\uB294 \uC5F0\uB2E4.
-            \uC190\uB2D8\uC774 \uC5C6\uC5B4\uC11C \uADF8\uB807\uC9C0."
+          name: ogata
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_tv.02
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
           expression: 

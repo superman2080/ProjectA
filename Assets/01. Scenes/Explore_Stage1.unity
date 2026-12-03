@@ -156,6 +156,7 @@ MonoBehaviour:
   - {fileID: 1118799808}
   combatRigScene: CombatRig
   exploreSceneDirector: {fileID: 163778200}
+  hideRigStage: 0
 --- !u!114 &74981871
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -739,8 +740,19 @@ MonoBehaviour:
   stageIndex: 0
   unlockFlag: 
   completeFlag: Stage1.Cleared
-  retryText: "\uC544\uC9C1 \uC804\uBD80 \uCC98\uB9AC\uD558\uC9C0 \uC54A\uC558\uC5B4"
+  retryText:
+    m_TableReference:
+      m_TableCollectionName: UI
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: ui.encounter.retry
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
   shimmerVfx: {fileID: 0}
+  references:
+    version: 2
+    RefIds: []
 --- !u!65 &1118799809
 BoxCollider:
   m_ObjectHideFlags: 0

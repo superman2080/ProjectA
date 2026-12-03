@@ -95,7 +95,7 @@ namespace SequenceSpace
 
         private string Preview()
         {
-            string script = lines[0].script ?? string.Empty;
+            string script = L10n.Get(lines[0].line);
             return script.Length <= 16 ? script : script.Substring(0, 16) + "...";
         }
     }

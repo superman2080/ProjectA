@@ -49,9 +49,20 @@
 - 상세: `docs/FocusRingLane/` (구 수축 링: `docs/FocusRing/`, 구 낙하 노드: `docs/FallingNode/`)
 
 ### 4-1. 폰트 (FontLibrary, docs/DialogRestyle)
-- **텍스트는 폰트를 직접 고르지 않는다** — TMP 텍스트마다 `FontRoleBinding`(역할 `FontRole`: `Body` 한글 본문 · `Display` 숫자 · 일본어 · HUD · `Basic` 라틴 · `DialogName` 대사 이름표)을 붙이고, 실제 폰트는 **`04. Datas/Resources/FontLibrary.asset` 하나**가 준다(`FontLibrary.Instance` = `Resources.Load`). 폰트를 바꿀 때 이 에셋만 고친다. 가이드: `docs/!Guides/Guide_Fonts.md`
+- **텍스트는 폰트를 직접 고르지 않는다** — TMP 텍스트마다 `FontRoleBinding`(역할 `FontRole`: `Body` 한글 본문 · `Display` 숫자 · 일본어 · HUD · `Basic` 라틴 · `DialogName` 대사 이름표 · `Document` 문서 문면 — 언어마다 다름, §4-2)을 붙이고, 실제 폰트는 **`04. Datas/Resources/FontLibrary.asset` 하나**가 준다(`FontLibrary.Instance` = `Resources.Load`). 폰트를 바꿀 때 이 에셋만 고친다. 가이드: `docs/!Guides/Guide_Fonts.md`
 - **새 TMP 텍스트를 만들면 `FontRoleBinding`을 붙인다** — 한꺼번에: `Tools/Fonts/Bind TMP Texts (Open Scenes)` · `(All Prefabs)`(지금 폰트로 역할을 추정, 멱등, 프리팹 인스턴스는 프리팹 쪽에서).
 - ⚠ 바인딩은 라이브러리 폰트가 **지금 폰트와 다를 때만** 갈아 끼운다 — 다르면 머티리얼이 새 폰트 기본 머티리얼이 된다(외곽선 등 프리셋은 새 폰트용으로 다시 만든다). `FontRole` 서수가 직렬화 키다 — 새 값은 끝에.
+
+### 4-2. 로컬라이징 (docs/Localization)
+- **플레이어가 보는 글자는 문자열 테이블의 키로만 둔다**(Unity Localization) — 코드 · 에셋 · 씬에 원문 문자열을 두지 않는다. 테이블 4개(`Assets/Localization/Tables/`): `Dialogue`(대사 · 바크 · 하이라이트, `{씬}.{시퀀스}.{번호}`) · `Speakers`(`speaker.{id}`) · `Documents`(`doc.{문서}.{칸}`) · `UI`(`ui.{자리}`). 이름은 `L10n` 상수. 키마다 **맥락 주석**(화자 · 장면 · 길이)을 단다 — CSV로 번역가에게 같이 나간다.
+  - 데이터 필드는 `LocalizedString`(인스펙터에서 키 고르기 + 언어별 값 편집), 표시 코드는 `L10n.Get` / `L10n.Speaker`만 부른다. 정적 UI 라벨은 `LocalizeStringEvent`(+ `set_text` 영속 리스너, `EditorAndRuntime`).
+  - **⚠ 로직이 비교하는 값은 번역하지 않는 ID다** — 화자는 `DialogData.name` · `BarkLine.speaker` = `kira` · `ogata` · `ono` · `guard`(이름표 색 · 초상 · 목소리 · 대사 카메라 · 대화 배우가 이 ID로 찾는다). 새 화자 = ID + `Speakers` 키 + 위 표들의 항목.
+- **언어**: 로케일 en(기본) · ko · ja. 시작 사슬 = `GameProgressLocaleSelector`(저장된 선택, `GameProgress.LanguageCode`) → en. 게임 안 언어 바꾸기는 `GameProgress.LanguageCode = "ko"` 하나(저장 + `SelectedLocale`) — 언어 상태를 따로 들지 않는다. 스팀 언어 선택기는 사슬 둘 사이에 끼운다.
+- **폰트는 언어가 고른다** — `FontLibrary` 항목의 `locale`(비면 기본), `FontRoleBinding`이 언어 변경을 듣는다. CJK를 TMP 폴백에 맡기지 않는다(한글을 mplus 폴백으로 찍으면 속 빈 글자). 지금: `Document` 역할 = mplus / ko는 NotoSansKR, `Body` · `DialogName` = ja는 mplus. ⚠ `Display`(콤보)는 언어와 무관하다.
+- **제외**: 콤보 표시(「コンボ」 · `KanjiNumeral`) · 키 안내(W · A · S · D · Shift · E) · **레벨에 박힌 글자**(노렌 · 팻말 · TV 자막 · 주차장 표지 — 무대 글자라 번역하지 않는다).
+- **언어 추가** = 로케일 에셋 + 테이블 열(CSV 가져오기) + 그 언어에 글리프가 없는 역할의 `FontLibrary` 항목. 코드 수정 없음. 출시 · 추가 전 `Tools/Localization/Check Tables`(빈 칸 0이어야 한다 — 빈 칸은 화면에 "No translation found"로 나온다).
+- ⚠ 테이블은 Addressables로 읽는다 — 플레이어 빌드가 Addressables를 같이 빌드한다(설정 `BuildWithPlayer`). 테이블은 미리 읽기(Preload)라 `GetLocalizedString`을 동기로 불러도 된다.
+- 가이드: `docs/!Guides/Guide_Localization.md`
 
 ### 8. 디버그 입력 (에디터 전용)
 - `PatternHandler`의 `#if UNITY_EDITOR` 블록 + `PatternHandlerEditor` 커스텀 인스펙터. **빌드에는 포함되지 않는다.**

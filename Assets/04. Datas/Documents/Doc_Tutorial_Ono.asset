@@ -13,28 +13,96 @@ MonoBehaviour:
   m_Name: Doc_Tutorial_Ono
   m_EditorClassIdentifier: Assembly-CSharp::DocumentContent
   photo: {fileID: 21300000, guid: f7c332d274505af4ead26ccd6e65e5fa, type: 3}
-  pages:
-  - language: 23
-    font: 0
-    header: "\uC218\uC2E0 11.12.27  23:41   P.01"
-    title: "\uC808 \uC5F0 \uC7A5"
-    name: "\uC624\uB178"
-    reason: "\uC870\uC9C1 \uB3C8 \uD6A1\uB839"
-    place: "\uC7A5\uC18C\u3000\u2026\uC8FC\uCC28\uC7A5"
-    footer: "\uCFE0\uB85C\uC988\uCE74\uD30C \uBCF8\uBD80"
-  - language: 22
-    font: 1
-    header: "\u53D7\u4FE1 11.12.27  23:41   P.01"
-    title: "\u7D76 \u7E01 \u72B6"
-    name: "\u5927\u91CE"
-    reason: "\u7D44\u306E\u91D1 \u6A2A\u9818"
-    place: "\u5834\u6240\u3000\u2026\u99D0\u8ECA\u5834"
-    footer: "\u9ED2\u585A\u7D44 \u672C\u90E8"
-  - language: 10
-    font: 1
-    header: RCVD 11.12.27  23:41   P.01
-    title: NOTICE OF EXPULSION
-    name: ONO
-    reason: Embezzled clan funds
-    place: "Location\u3000\u2026Parking lot"
-    footer: Kurozuka-gumi HQ
+  title:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.title
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  name:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.name
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  reason:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.reason
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  header:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.header
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  role:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.role
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  details:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.details
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  ruling:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.ruling
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  place:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.place
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  date:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.date
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  issuer:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.issuer
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  references:
+    version: 2
+    RefIds: []

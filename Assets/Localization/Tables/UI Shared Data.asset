@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: UI Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: UI
+  m_TableCollectionNameGuidString: 61ef3a466cebd6841958e8cc0e7581dd
+  m_Entries:
+  - m_Id: 479177703424
+    m_Key: ui.encounter.retry
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958880
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 615897019861958866
+  references:
+    version: 2
+    RefIds:
+    - rid: 615897019861958866
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1796319886588
+    - rid: 615897019861958880
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uD0D0\uC0C9 \u2014 \uC774\uBBF8 \uB4E4\uB800\uC9C0\uB9CC
+          \uB2E4 \uCC98\uB9AC\uD558\uC9C0 \uBABB\uD55C \uC804\uD22C \uC790\uB9AC\uC5D0
+          \uB2E4\uAC00\uC11C\uBA74 \uB300\uC0AC \uCC3D\uC5D0 \uB728\uB294 \uD0A4\uB77C\uC758
+          \uD63C\uC7A3\uB9D0. \uAE30\uB2A5 \uC548\uB0B4\uAC00 \uC544\uB2C8\uB77C
+          \uB300\uC0AC."

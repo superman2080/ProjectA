@@ -1,0 +1,194 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: Documents Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: Documents
+  m_TableCollectionNameGuidString: ad4061d5d93208d4f9ab75960bd3c062
+  m_Entries:
+  - m_Id: 1197225771008
+    m_Key: doc.ono.header
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958931
+  - m_Id: 1197267714048
+    m_Key: doc.ono.title
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958932
+  - m_Id: 1197267714049
+    m_Key: doc.ono.name
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958933
+  - m_Id: 1197267714050
+    m_Key: doc.ono.role
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958934
+  - m_Id: 1197271908352
+    m_Key: doc.ono.reason
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958935
+  - m_Id: 1197271908353
+    m_Key: doc.ono.details
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958936
+  - m_Id: 1197271908354
+    m_Key: doc.ono.ruling
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958937
+  - m_Id: 1197271908355
+    m_Key: doc.ono.place
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958938
+  - m_Id: 1197271908356
+    m_Key: doc.ono.date
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958939
+  - m_Id: 1197271908357
+    m_Key: doc.ono.issuer
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958940
+  - m_Id: 1197271908358
+    m_Key: doc.order.header
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958941
+  - m_Id: 1197271908359
+    m_Key: doc.order.title
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958942
+  - m_Id: 1197271908360
+    m_Key: doc.order.name
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958943
+  - m_Id: 1197271908361
+    m_Key: doc.order.reason
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958944
+  - m_Id: 1197271908362
+    m_Key: doc.order.place
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958945
+  - m_Id: 1197271908363
+    m_Key: doc.order.issuer
+    m_Metadata:
+      m_Items:
+      - rid: 615897019861958946
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 615897019861958865
+  references:
+    version: 2
+    RefIds:
+    - rid: 615897019861958865
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1796319886366
+    - rid: 615897019861958931
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uD329\uC2A4 \uAE30\uACC4\uAC00 \uCC0D\uC740 \uC218\uC2E0
+          \uBA38\uB9AC\uAE00(\uC791\uAC8C) \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC
+          \uAC80\uC218 \uC804)"
+    - rid: 615897019861958932
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uBB38\uC11C \uC81C\uBAA9(\uD06C\uAC8C) \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC
+          \uAC80\uC218 \uC804)"
+    - rid: 615897019861958933
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uD45C\uC801 \uC774\uB984(\uAC00\uC7A5 \uD06C\uAC8C) \xB7
+          en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218 \uC804)"
+    - rid: 615897019861958934
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uC774\uB984 \uC544\uB798 \uC9C1\uD568(\uC791\uAC8C) \xB7
+          en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218 \uC804)"
+    - rid: 615897019861958935
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uC0AC\uC720 \uD55C \uC904(\uD06C\uAC8C, \uAD75\uAC8C) \xB7
+          en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218 \uC804)"
+    - rid: 615897019861958936
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uC0AC\uC720 \uC0C1\uC138 \uBB38\uB2E8(\uC791\uAC8C) \xB7
+          en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218 \uC804)"
+    - rid: 615897019861958937
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uCC98\uBD84 \uBB38\uB2E8(\uC791\uAC8C, \uD14C\uB450\uB9AC
+          \uC0C1\uC790) \u2014 \uC808\uC5F0\uC7A5 \uADDC\uCE59: \uC228\uAE30\uC9C0
+          \uB9C8\uB77C \xB7 \uBAA9\uC744 \uAC00\uC838\uC624\uBA74 \uD68C\uC7A5\uC758
+          \uC740\uD61C \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218 \uC804)"
+    - rid: 615897019861958938
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uC18C\uC7AC \u2014 \uC624\uB298 \uBC24 \uD329\uC2A4\uAC00
+          \uB367\uBD99\uC778 \uC904 \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218
+          \uC804)"
+    - rid: 615897019861958939
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uBC1C\uD589\uC77C(\uC791\uAC8C) \u2014 \uD329\uC2A4 \uC218\uC2E0
+          \uC0AC\uD758 \uC804 \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218
+          \uC804)"
+    - rid: 615897019861958940
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uBC1C\uC2E0 \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218
+          \uC804)"
+    - rid: 615897019861958941
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uD329\uC2A4 \uC218\uC2E0 \uBA38\uB9AC\uAE00(\uC791\uAC8C)
+          \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218 \uC804)"
+    - rid: 615897019861958942
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uBB38\uC11C \uC81C\uBAA9 \u2014 \uD0A4\uB77C\uC5D0\uAC8C
+          \uC624\uAC00\uD0C0\uB97C \uBCA0\uB77C\uB294 \uC9C0\uB839 \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC
+          \uAC80\uC218 \uC804)"
+    - rid: 615897019861958943
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uD45C\uC801 \uC774\uB984 \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC
+          \uAC80\uC218 \uC804)"
+    - rid: 615897019861958944
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uC0AC\uC720 \u2014 \uBE44\uC5B4 \uC788\uC74C(\uC904\uD45C)
+          \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218 \uC804)"
+    - rid: 615897019861958945
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uC7A5\uC18C \u2014 \uC624\uAC00\uD0C0\uC758 \uC220\uC9D1
+          \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218 \uC804)"
+    - rid: 615897019861958946
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "\uBC1C\uC2E0 \xB7 en/ja \uCD08\uC548(\uC6D0\uC5B4\uBBFC \uAC80\uC218
+          \uC804)"

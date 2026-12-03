@@ -26,15 +26,30 @@ MonoBehaviour:
       data:
         lines:
         - printTime: 0.77
-          name: "\uD0A4\uB77C"
-          script: "\uC774 \uB808\uCF54\uB4DC, \uB2E4 \uC120\uC0DD\uB2D8\uC774 \uBAA8\uC73C\uC2E0
-            \uAC70\uC608\uC694?"
+          name: kira
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_records.01
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
           expression: 
         - printTime: 0.56
-          name: "\uC624\uAC00\uD0C0"
-          script: "\uC190\uB300\uC9C0 \uB9C8\uB77C. \uADF8\uAC74 \uB0B4 \uAC70\uB2E4."
+          name: ogata
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_records.02
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
           expression: 

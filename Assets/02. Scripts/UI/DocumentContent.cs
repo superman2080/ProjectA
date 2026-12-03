@@ -1,37 +1,27 @@
-using System;
 using UnityEngine;
+using UnityEngine.Localization;
 
 /// <summary>
-/// 문서(팩스 절연장 등) 한 장의 문면 — 사진 하나 + 언어마다 글자 한 벌(docs/FaxDocument).
-/// 언어를 더하려면 <see cref="pages"/>에 한 장 더한다. 없는 언어는 첫 장으로 보인다.
+/// 문서(팩스 절연장 · 지령 등) 한 장의 문면 — 사진 하나 + 칸마다 문자열 테이블 키(<c>Documents</c>, docs/Localization).
+/// 언어는 테이블이 든다 — 언어를 더해도 이 에셋은 안 바뀐다. 빈 칸은 종이에서 빈 줄이 된다.
+/// 칸의 크기 · 자리(글자 위계)는 프리팹 <c>Doc_FaxSheet</c>가 정한다(docs/FaxDocument H).
 /// </summary>
 [CreateAssetMenu(menuName = "Document/Document Content")]
 public class DocumentContent : ScriptableObject
 {
-    [Serializable]
-    public class Page
-    {
-        public SystemLanguage language = SystemLanguage.Korean;
-        [Tooltip("이 장의 글자를 찍을 폰트 역할(FontLibrary). 한국어 = Body, 일본어 · 라틴 = Display. 새 언어에 맞는 폰트가 없으면 FontLibrary에 역할을 더한다.")]
-        public FontRole font = FontRole.Display;
-        public string header;
-        public string title;
-        public string name;
-        public string reason;
-        public string place;
-        public string footer;
-    }
-
     public Sprite photo;
 
-    [Tooltip("언어마다 한 장. 첫 장이 없는 언어의 폴백이다.")]
-    public Page[] pages = Array.Empty<Page>();
+    [Header("크게 — 핵심")]
+    public LocalizedString title;
+    public LocalizedString name;
+    public LocalizedString reason;
 
-    /// <summary>그 언어 장 → 없으면 첫 장 → 없으면 <c>null</c>.</summary>
-    public Page Resolve(SystemLanguage language)
-    {
-        foreach (Page p in pages)
-            if (p.language == language) return p;
-        return pages.Length > 0 ? pages[0] : null;
-    }
+    [Header("작게 — 세부")]
+    public LocalizedString header;
+    public LocalizedString role;
+    public LocalizedString details;
+    public LocalizedString ruling;
+    public LocalizedString place;
+    public LocalizedString date;
+    public LocalizedString issuer;
 }

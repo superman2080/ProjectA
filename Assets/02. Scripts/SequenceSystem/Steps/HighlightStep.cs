@@ -25,9 +25,8 @@ namespace SequenceSpace
         [Tooltip("강조할 UI 슬롯(RectTransform). 비우고 캡션도 비우면 강조를 끈다.")]
         [SerializeField] private string targetSlot;
 
-        [TextArea(2, 4)]
-        [Tooltip("화면 위쪽에 뜨는 한 줄. 조작만 설명하고 세계는 설명하지 않는다.")]
-        [SerializeField] private string caption;
+        [Tooltip("화면 위쪽에 뜨는 한 줄(Dialogue 테이블 키, docs/Localization). 조작만 설명하고 세계는 설명하지 않는다.")]
+        [SerializeField] private UnityEngine.Localization.LocalizedString captionText = new UnityEngine.Localization.LocalizedString();
 
         [Tooltip("링이 대상보다 이만큼 크게 그려진다(픽셀).")]
         [Min(0f)]
@@ -46,7 +45,7 @@ namespace SequenceSpace
                 return;
             }
 
-            if (string.IsNullOrEmpty(targetSlot) && string.IsNullOrEmpty(caption))
+            if (string.IsNullOrEmpty(targetSlot) && captionText.IsEmpty)
             {
                 view.Hide();
                 return;
@@ -56,7 +55,7 @@ namespace SequenceSpace
                 ? null
                 : context.Bindings.Resolve<RectTransform>(targetSlot, context.Runner);
 
-            view.Show(target, caption, padding);
+            view.Show(target, L10n.Get(captionText), padding);
         }
 
         // Exit에서 끄지 않는다 — 끄면 다음 스텝(드릴·키 입력) 동안 강조가 유지되지 않는다.
@@ -68,7 +67,7 @@ namespace SequenceSpace
             get
             {
                 if (!string.IsNullOrEmpty(targetSlot)) return $"Highlight '{targetSlot}'";
-                return string.IsNullOrEmpty(caption) ? "Highlight (off)" : "Highlight (caption)";
+                return captionText.IsEmpty ? "Highlight (off)" : "Highlight (caption)";
             }
         }
     }
