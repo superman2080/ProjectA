@@ -1,0 +1,92 @@
+{
+  "note": "소품 목록. tier = 역할별 삼각형 예산(budgets). longest = 실측 가장 긴 변(m). description = 물건 묘사만(톤 · 배경 · 카메라는 ArtDirection.json의 propConcept3D 블록이 붙인다). tags = 로컬 Pony 체크포인트용 짧은 태그(앞에 붙는다, 가중치 문법).",
+  "budgets": {
+    "near": {
+      "triangles": 12000,
+      "texture": 1024,
+      "note": "가까이 · 화면 중앙 · 클로즈업"
+    },
+    "mid": {
+      "triangles": 3500,
+      "texture": 512,
+      "note": "중간 거리"
+    },
+    "background": {
+      "triangles": 800,
+      "texture": 256,
+      "note": "배경에 깔리는 것"
+    }
+  },
+  "props": [
+    {
+      "name": "Prop_FaxMachine",
+      "tier": "near",
+      "longest": 0.36,
+      "description": "A compact late-1990s office thermal fax machine with a corded telephone handset resting on its left side, a small grey LCD panel, a row of rubber number keys, a paper feed slot on top and a curved paper output tray at the front. Off-white beige plastic body slightly yellowed with age, dark grey handset and keys.",
+      "tags": "(fax machine:1.4), office telephone handset, beige plastic box, keypad"
+    },
+    {
+      "name": "Prop_BarStool",
+      "tier": "mid",
+      "longest": 0.75,
+      "description": "A simple round wooden bar stool with four straight legs, a footrest ring between the legs, and a round seat with a thin dark red vinyl cushion, plain and slightly worn.",
+      "tags": "(bar stool:1.4), single stool, round seat, four wooden legs, no table"
+    },
+    {
+      "name": "Prop_WheelStop",
+      "tier": "background",
+      "longest": 1.6,
+      "description": "A single concrete parking wheel stop block, long low rectangular shape with chamfered top edges, plain grey concrete with two faded yellow painted stripes.",
+      "tags": "(concrete parking curb block:1.4), long low concrete bar on the ground, rectangular, flat, no wheel"
+    },
+    {
+      "name": "Prop_GarbageBags",
+      "tier": "mid",
+      "longest": 0.9,
+      "description": "A small pile of four tied black plastic garbage bags stacked against a wall, lumpy rounded shapes, matte black plastic, Japanese back alley, late 1990s.",
+      "tags": "(pile of black garbage bags:1.4), trash bags, tied plastic bags"
+    },
+    {
+      "name": "Prop_BeerCrates",
+      "tier": "mid",
+      "longest": 0.65,
+      "description": "A stack of three plastic beer bottle crates, square open-top crates with a grid of bottle slots and side hand holes, faded yellow plastic, empty.",
+      "tags": "(stack of plastic beer crates:1.4), bottle crates, yellow plastic"
+    },
+    {
+      "name": "Prop_TrashCan",
+      "tier": "mid",
+      "longest": 0.7,
+      "description": "A round plastic outdoor trash can with a fitted lid and two side handles, about seventy centimetres tall, plain grey-blue plastic, slightly scuffed.",
+      "tags": "(round plastic trash can with lid:1.4), garbage bin, outdoor bin"
+    },
+    {
+      "name": "Prop_Bicycle",
+      "tier": "mid",
+      "longest": 1.75,
+      "description": "An old Japanese city bicycle (mamachari) standing on its kickstand, upright handlebars, a wire basket on the front, a rear rack, mudguards, dark navy frame with chrome parts.",
+      "tags": "(city bicycle:1.4), mamachari, front basket, kickstand, side view"
+    },
+    {
+      "name": "Prop_ACUnit",
+      "tier": "mid",
+      "longest": 0.8,
+      "description": "A wall air conditioner outdoor unit, rectangular metal box with a large round fan grille on the front and side vents, off-white beige metal casing, two refrigerant pipes coming out of the side.",
+      "tags": "(air conditioner outdoor unit:1.4), condenser unit, fan grille, metal box"
+    },
+    {
+      "name": "Prop_WallLamp",
+      "tier": "background",
+      "longest": 0.45,
+      "description": "A simple industrial wall lamp, a small metal arm holding a downward conical metal shade with a bare bulb, dark grey painted metal.",
+      "tags": "(industrial wall lamp:1.4), gooseneck lamp, metal shade"
+    },
+    {
+      "name": "Prop_CardboardBoxes",
+      "tier": "background",
+      "longest": 0.7,
+      "description": "A small stack of three flattened and folded brown cardboard boxes tied with string, plain unprinted cardboard.",
+      "tags": "(stack of cardboard boxes:1.4), brown cardboard, plain boxes"
+    }
+  ]
+}

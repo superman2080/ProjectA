@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "source": "docs/ArtDirection/ArtDirection.md — 이 파일은 그 문서의 데이터 사본이다. 문서를 고치면 같은 커밋에서 이 파일도 고친다.",
+  "palette": [
+    { "id": "ink",          "name": "먹",            "hex": "#0A0A0A", "role": "base",   "use": "그림자 · 밤하늘" },
+    { "id": "nightNavy",    "name": "밤 남색",       "hex": "#151B2B", "role": "base",   "use": "그늘진 벽 · 바닥" },
+    { "id": "darkGrey",     "name": "짙은 회색",     "hex": "#2B2E34", "role": "base",   "use": "콘크리트 · 정장" },
+    { "id": "paper",        "name": "바랜 종이",     "hex": "#D8D0BF", "role": "base",   "use": "종이 · 하이라이트 · 셔츠 · HUD 글자" },
+    { "id": "concrete",     "name": "콘크리트 회색", "hex": "#6A6D70", "role": "mid",    "use": "밝은 면" },
+    { "id": "fadedWood",    "name": "바랜 나무",     "hex": "#5B4636", "role": "mid",    "use": "나무 · 가구" },
+    { "id": "fadedRedBrown", "name": "바랜 적갈색", "hex": "#6E4B3D", "role": "mid",    "use": "소품의 빨간 부분(비닐 · 천 · 칠) — 빨강 대신. 색상 16°라 빨강(키라 · 적)과 구분된다" },
+    { "id": "fadedYellow",  "name": "바랜 노랑",     "hex": "#A8935E", "role": "mid",    "use": "소품의 노란 부분(띠 · 표지 · 칠) — 노랑 네온 대신" },
+    { "id": "steelNavy",    "name": "바랜 강철 남색", "hex": "#4A586B", "role": "mid",    "use": "금속 · 차" },
+    { "id": "sodium",       "name": "나트륨 주황",   "hex": "#D98A3D", "role": "light",  "use": "가로등 · 건물 벽 반사(주 광원)" },
+    { "id": "fluorescent",  "name": "형광 청백",     "hex": "#CFE0DA", "role": "light",  "use": "실내 · 주차장 형광등" },
+    { "id": "neonCyan",     "name": "네온 청록",     "hex": "#4FB0AE", "role": "light",  "use": "간판" },
+    { "id": "neonOrange",   "name": "네온 주황",     "hex": "#E07A3C", "role": "light",  "use": "간판" },
+    { "id": "magenta",      "name": "자홍",          "hex": "#FF2D95", "role": "light",  "use": "간판 · 창 너머 빛 · 콤보 HUD" },
+    { "id": "kiraCrimson",  "name": "키라 진홍",     "hex": "#9B1C26", "role": "accent", "use": "키라 전용(머플러 · 머리끈 · 눈)" },
+    { "id": "enemyRed",     "name": "적 빨강",       "hex": "#6E1A1C", "role": "accent", "use": "적 가면 · 피" },
+    { "id": "minegishiIndigo", "name": "미네기시 쪽빛", "hex": "#007BA7", "role": "accent", "use": "미네기시 전용" },
+    { "id": "outline",      "name": "외곽선",        "hex": "#10131C", "role": "line",   "use": "화면 외곽선(docs/ScreenOutline)" }
+  ],
+  "screen": {
+    "darkValueMax": 0.15,
+    "darkRatioMin": 0.55,
+    "darkRatioMax": 0.75,
+    "litValueMin": 0.25,
+    "litSaturationMin": 0.35,
+    "litRatioMax": 0.30,
+    "forbiddenShareMax": 0.01,
+    "forbiddenScreenMin": 0.002,
+    "limitedShareWarn": 0.05,
+    "redShareWarn": 0.10,
+    "closeupKeywords": ["Close", "Insert", "Walkman"],
+    "closeupNote": "클로즈업 · 인서트 샷은 물체가 화면을 채우므로 어둠 · 빛 비율을 보지 않고 색상만 검사한다"
+  },
+  "image": {
+    "surfaceSaturationMax": 0.45,
+    "highSaturationValueMin": 0.25,
+    "highSaturationMin": 0.80,
+    "highSaturationRatioMax": 0.08,
+    "forbiddenShareMax": 0.02,
+    "forbiddenScreenMin": 0.002,
+    "skipSuffixes": ["_Normal"],
+    "skipNote": "노멀 맵은 색이 아니라 방향 데이터라 검사하지 않는다"
+  },
+  "hues": [
+    { "name": "red",     "min": 345, "max": 15,  "rule": "reserved", "note": "키라 · 적(가면 · 피)만. 배경 · HUD 금지" },
+    { "name": "orange",  "min": 15,  "max": 45,  "rule": "allowed",  "note": "나트륨 · 네온 주황" },
+    { "name": "yellow",  "min": 45,  "max": 70,  "rule": "limited",  "note": "바랜 노랑(이누카이 강조색)만. 노랑 네온 금지" },
+    { "name": "green",   "min": 70,  "max": 160, "rule": "forbidden","note": "초록 네온 금지(시라이시 강조색 녹색은 인물 전용 예외)" },
+    { "name": "cyan",    "min": 160, "max": 200, "rule": "allowed",  "note": "네온 청록 · 형광 청백 · 쪽빛" },
+    { "name": "blue",    "min": 200, "max": 260, "rule": "allowed",  "note": "밤 남색 · 강철 남색(저채도)" },
+    { "name": "purple",  "min": 260, "max": 300, "rule": "forbidden","note": "보라 조명 · 보라 광택 금지" },
+    { "name": "magenta", "min": 300, "max": 345, "rule": "allowed",  "note": "자홍 광원" }
+  ],
+  "proportions": {
+    "method": "목 기준 등신 = (발바닥 ~ 머리 꼭대기, 머리카락 포함) / (머리 꼭대기 - 목 뼈 높이). 모델 원본(스케일 1) 바인드 자세에서 잰다.",
+    "standard": "kira",
+    "targets": [
+      { "id": "girl",      "headsMin": 4.8, "headsMax": 5.5, "note": "키라 기준" },
+      { "id": "adultMale", "headsMin": 5.4, "headsMax": 6.6, "note": "애니 비율 성인 남성" }
+    ],
+    "measured": [
+      { "id": "kira",   "model": "Assets/06. Models/Kira_Girl/Kira_Girl.vrm",                 "settingCm": 155, "modelHeight": 1.71, "heads": 5.1, "target": "girl" },
+      { "id": "ono",    "model": "Assets/06. Models/Ono/Ono.vrm",                             "settingCm": 170, "modelHeight": 1.72, "heads": 5.4, "target": "adultMale" },
+      { "id": "ogata",  "model": "Assets/06. Models/Ogata/Ogata.vrm",                         "settingCm": 178, "modelHeight": 1.91, "heads": 6.1, "target": "adultMale" },
+      { "id": "hannya", "model": "Assets/03. Prefabs/TutorialEnemy/Enemy_HannyaYakuza.prefab", "settingCm": 180, "modelHeight": 1.80, "heads": 6.4, "target": "adultMale" }
+    ]
+  },
+  "prompts": [
+    {
+      "id": "illustration2D",
+      "use": "대사 초상 · 일러스트(Character Shot Studio, Pony 계열 체크포인트)",
+      "positive": "score_9, score_8_up, score_7_up, source_anime, rating_safe, 1990s \\(style\\), retro artstyle, anime screencap, cel shading, flat color, limited palette, muted colors, film grain, hand-drawn",
+      "negative": "score_4, score_5, score_6, source_furry, source_pony, rating_explicit, nsfw, worst quality, low quality, signature, watermark, text, vibrant colors, saturated, glossy, shiny skin, bloom, 3d, realistic, detailed shading, gradient, glowing weapon, neon lights, purple lighting, pink lighting, rim light"
+    },
+    {
+      "id": "illustrationBackground",
+      "use": "그림에 배경을 넣을 때 앞 블록 뒤에 붙인다",
+      "positive": "(detailed background:1.3), (scenery:1.2), night, dark city alley, orange sodium street lamp light, faded cyan and magenta neon signs as flat color shapes, large dark shadows",
+      "negative": "simple background, plain background, blank background, purple lighting, green neon, yellow neon, glowing halo, lens flare, daytime, blue sky"
+    },
+    {
+      "id": "propConcept3D",
+      "use": "3D 소품 형상 추출용 컨셉 이미지(TripoSG 입력). 최종 룩이 아니다 — 형상만 쓰고 색은 팔레트로 다시 칠한다",
+      "positive": "Single object isolated, three-quarter front view from slightly above, the whole object fully visible with margin around it. Soft 3D render with smooth shading gradients and subtle ambient occlusion, flat even studio lighting, sharp focus, realistic real-world proportions, late 1990s Japan, blank unmarked surfaces, muted low-saturation real-world colors, matte surfaces. Isolated product cutout floating on a pure uniform light grey background that fills the whole frame, no floor, no wall, no horizon line, no cast shadow, nothing behind or under the object.",
+      "negative": "text, logo, brand, glossy, neon, glowing, floor, shadow, multiple objects",
+      "localPrefix": "(no humans:1.4), (object focus:1.3), still life, 3d render, product render, realistic, grey background,",
+      "localNegative": "(1girl:1.3), (1boy:1.3), person, human, face, hands, anime, cartoon, illustration, drawing, sketch, flat color, cel shading, character, person, text, watermark"
+    },
+    {
+      "id": "characterConcept3D",
+      "use": "3D 인물 형상용 컨셉 이미지. 애니 비율을 지킨다",
+      "positive": "Full-body front view, standing in A-pose with arms held out at 45 degrees and a clear gap between the arms and the sides, both feet fully visible, empty hands. Anime character proportions with a slightly large head, simple clean shapes, matte flat-colored clothing without fine patterns. Soft 3D render with smooth shading gradients and subtle ambient occlusion, flat even studio lighting, plain solid light grey background, sharp focus, orthographic front view.",
+      "negative": "realistic proportions, photorealistic skin, hatching, fine patterns, stripes, checks, logo, glossy, neon"
+    }
+  ]
+}

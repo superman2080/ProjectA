@@ -7,7 +7,7 @@
 
 | 구역 | 자리 | 내용 |
 |---|---|---|
-| 골목 `Alley` | z 0 → 32(걷기 영역 x ±1.6) | `Set_BackAlley` · 전봇대(깨끗함) · 자판기 · 끝에 `Set_BarFacade`(노렌 「拍子」 · 등 · 영업 팻말 「営業中」/「準備中」) |
+| 골목 `Alley` | z 0 → 32(걷기 영역 x ±1.6) | `Set_BackAlley` · 전봇대(깨끗함) · 자판기 · 끝에 `Set_BarFacade`(노렌 「拍子」 · 등 · 영업 팻말 「営業中」/「準備中」) · **`Alley/Dressing`**(2026-12-03, 메뉴 `Tools/Explore Tutorial/Dress Alley` — 창 · 철문 · 발코니 · 철계단 · 간판 · 전선 · 생활 소품 · 벽등, `docs/ExploreTutorialStreet/`). 씬 환경광 · 달빛을 낮춰 골목 끝 술집 등불이 가장 밝다 |
 | 술집 `Bar` | x = 40, 실내 9 × 6.5m(걷기 영역 카운터 앞 x 36 ~ 44 · z 0.4 ~ 2.6, 카운터 z 3.4, 오가타 z 4.3) | `Set_BarInterior`(천장 · 정면 벽은 안쪽에서만 보이는 한쪽 면) · 카운터 · 의자 여섯 · 술병 선반 · 레코드 플레이어 · 브라운관 TV(「2000年まで あと5日」) · 벽시계 · 빈 칼걸이 · 술잔 · 오가타(`Actor_Ogata`, `DialogActor`) |
 | 새벽 사무실 `OfficeDawn` | x = +80 | `Tutorial` 사무실 세트 사본(푸른 조명) · `FaxPaper_Ogata`(「指 令 / 緒方宗一 / 場所 酒場「拍子」」) |
 

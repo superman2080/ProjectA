@@ -63,6 +63,11 @@ public class FinaleSilhouetteDirector : MonoBehaviour
              "비우면 긁힘은 그대로 남는다.")]
     [SerializeField] private string scratchFeatureName = "FilmScratch";
 
+    [Tooltip("화면 외곽선(AnimeScreenOutline)을 찍는 FullScreenPass 피처의 이름(docs/ScreenOutline).\n" +
+             "긁힘과 같이 부호가 반대다 - 실루엣 위에 선이 겹치지 않게 노출 동안 끈다.\n" +
+             "비우면 외곽선은 그대로 남는다.")]
+    [SerializeField] private string outlineFeatureName = "ScreenOutline";
+
     [Header("Film Look")]
     [Tooltip("채도를 내리는 필름 룩 Volume(FilmLookVolume). 노출 동안 weight를 0으로 내렸다 되돌린다.\n" +
              "안 내리면 채도 저하가 실루엣의 빨강까지 바래게 한다.\n" +
@@ -405,8 +410,8 @@ public class FinaleSilhouetteDirector : MonoBehaviour
             {
                 if (feature == null) continue;
 
-                // 긁힘만 부호가 반대다 - 실루엣이 올라가면 내려간다.
-                if (feature.name == scratchFeatureName) feature.SetActive(!on);
+                // 긁힘 · 외곽선은 부호가 반대다 - 실루엣이 올라가면 내려간다.
+                if (feature.name == scratchFeatureName || feature.name == outlineFeatureName) feature.SetActive(!on);
                 else if (feature.name == backgroundFeatureName || feature.name == actorFeatureName) feature.SetActive(on);
             }
         }

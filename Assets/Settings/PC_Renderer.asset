@@ -109,6 +109,23 @@ MonoBehaviour:
   _fps: 60
   _scale: 0.5
   _hdr: 0
+--- !u!114 &-1940249101697632989
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25ebb7ef71a479d4eb3014fbe5747bc0, type: 3}
+  m_Name: SceneAlbedo
+  m_EditorClassIdentifier: Assembly-CSharp::SceneAlbedoFeature
+  m_Active: 1
+  albedoShader: {fileID: 4800000, guid: 0a436d5e132089343a9fb61097ebfc9e, type: 3}
+  layerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!114 &-968209493394567987
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -122,9 +139,9 @@ MonoBehaviour:
   m_Name: ToonPosterize
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.FullScreenPassRendererFeature
   m_Active: 1
-  injectionPoint: 600
+  injectionPoint: 550
   fetchColorBuffer: 1
-  requirements: 0
+  requirements: 1
   passMaterial: {fileID: 2100000, guid: 420c4b9f2c7b4fc42ac70aa897d5238f, type: 2}
   passIndex: 0
   bindDepthStencilAttachment: 0
@@ -203,9 +220,11 @@ MonoBehaviour:
   - {fileID: 5056448797074111942}
   - {fileID: 1931847733029277974}
   - {fileID: -200732028447463826}
+  - {fileID: 3757112143309204244}
   - {fileID: -968209493394567987}
   - {fileID: -4086243506621231710}
-  m_RendererFeatureMap: ad6b866f10d7b46cb443308a01509dd588f608ffd7436d2bb3a358ec98c26093c6bd8d06641d2c4616915a1f474dcf1a6e66589d48db36fdcd4c0e76983a90f2a24d183a2ebf4ac7
+  - {fileID: -1940249101697632989}
+  m_RendererFeatureMap: ad6b866f10d7b46cb443308a01509dd588f608ffd7436d2bb3a358ec98c26093c6bd8d06641d2c4616915a1f474dcf1a6e66589d48db36fd146b409b96f12334cd4c0e76983a90f2a24d183a2ebf4ac723b58acdb8d912e5
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
@@ -318,6 +337,26 @@ MonoBehaviour:
       restoreCamera: 1
       offset: {x: 0, y: 0, z: 0, w: 0}
       cameraFieldOfView: 60
+--- !u!114 &3757112143309204244
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b00045f12942b46c698459096c89274e, type: 3}
+  m_Name: ScreenOutline
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.FullScreenPassRendererFeature
+  m_Active: 1
+  injectionPoint: 600
+  fetchColorBuffer: 0
+  requirements: 3
+  passMaterial: {fileID: 2100000, guid: 67ff3db6fc5bc9848965423aaaba956d, type: 2}
+  passIndex: 0
+  bindDepthStencilAttachment: 1
+  m_Version: 1
 --- !u!114 &5056448797074111942
 MonoBehaviour:
   m_ObjectHideFlags: 3

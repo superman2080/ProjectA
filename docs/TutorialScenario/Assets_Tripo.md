@@ -1,5 +1,7 @@
 # Assets — 튜토리얼 Tripo 발주 (이미지 생성 → 모델)
 
+> ⚠ **2026-12-03부터 색 · 빛 · 비율 · 프롬프트 블록의 원천은 `docs/ArtDirection/ArtDirection.md`(+ `ArtDirection.json`)다.** 이 문서의 프롬프트 꼬리는 그 `propConcept3D` · `characterConcept3D` 블록으로 옮겨졌고, 새 소품은 `docs/AssetPipeline/`(로컬 생성)로 만든다. 아래는 기록이다.
+
 근거: `Scenario_Tutorial.md`의 에셋 열. 이미지 규칙은 `docs/!Guides/Guide_TripoPropAssets.md` §3 · `Guide_TripoEnemyAssets.md` §1-b를 따른다.
 
 ## 절차

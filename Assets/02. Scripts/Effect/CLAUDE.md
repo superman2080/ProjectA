@@ -60,6 +60,6 @@
   - ⚠ **`SetActive`는 렌더러 <b>에셋</b>의 상태를 바꾼다** — 플레이 종료 시 반드시 false로 되돌린다.
 - **HUD는 감춘다** — `ScoreHudView.SetHidden(bool)`이 `CanvasGroup` 알파만 민다. ⚠ **오브젝트를 끄지 않는다**(`OnDisable`이 구독을 푼다). 감출지는 부르는 쪽이 정한다.
 - **오디오는 안 느려진다**(timeScale 밖). `audioPitchScale` 기본 1 — ⚠ 내리면 **곡 종료가 그만큼 늦어진다**(`ChartPlayer`가 `audioSource.isPlaying`을 본다).
-- **필름 룩(§12-1)을 노출 동안 끈다** — `filmLookVolume.weight`를 0으로(원래 값 캐시 후 복원), 세로선 피처는 `SetFeatures`가 **부호 반대로** `SetActive(!on)`. 복구는 기존 `Restore()` 세 경로가 든다. 실루엣의 빨강을 채도 저하만큼 보정할 필요가 없다.
+- **필름 룩(§12-1)을 노출 동안 끈다** — `filmLookVolume.weight`를 0으로(원래 값 캐시 후 복원), 세로선 피처와 화면 외곽선 피처(`ScreenOutline`)는 `SetFeatures`가 **부호 반대로** `SetActive(!on)`. 복구는 기존 `Restore()` 세 경로가 든다. 실루엣의 빨강을 채도 저하만큼 보정할 필요가 없다.
 - **`OnFinaleBegan`/`OnFinaleEnded`** — 결과 화면(§12의 `GameSession.LastResult`)·서사 연출의 진입점. 지금은 구독자가 없다.
 - 상세: `docs/FinaleSilhouette/`

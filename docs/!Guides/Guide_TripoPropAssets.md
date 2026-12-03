@@ -1,5 +1,7 @@
 # Guide_TripoPropAssets — Tripo3D로 배경 프롭 만들기
 
+> ⚠ **2026-12-03부터 색 · 빛 · 비율 · 프롬프트 블록의 원천은 `docs/ArtDirection/ArtDirection.md`(+ `ArtDirection.json`)다.** 이 문서의 프롬프트 꼬리는 그 `propConcept3D` · `characterConcept3D` 블록으로 옮겨졌고, 새 소품은 `docs/AssetPipeline/`(로컬 생성)로 만든다. 아래는 기록이다.
+
 `Guide_TripoEnemyAssets.md`의 짝 문서다. 저쪽이 **사람 형체**(리그·애니메이션·절단 세트)를 다루고, 이쪽은 **배경 프롭**(리그 없음, 배치만)을 다룬다.
 
 서사 원본: `docs/Story/Story_Narrative.md` §3-3(무대에 놓이는 것들 · 아트 발주 규율), `docs/Story/Story_Overview.md` §2-2(닫힌 문)·§2-6(문건)·§7(엔딩).

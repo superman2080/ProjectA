@@ -42,6 +42,26 @@ MonoBehaviour:
       restoreCamera: 1
       offset: {x: 0, y: 0, z: 0, w: 0}
       cameraFieldOfView: 60
+--- !u!114 &-6545486505787756412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b00045f12942b46c698459096c89274e, type: 3}
+  m_Name: ScreenOutline
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.FullScreenPassRendererFeature
+  m_Active: 1
+  injectionPoint: 600
+  fetchColorBuffer: 0
+  requirements: 3
+  passMaterial: {fileID: 2100000, guid: 67ff3db6fc5bc9848965423aaaba956d, type: 2}
+  passIndex: 0
+  bindDepthStencilAttachment: 1
+  m_Version: 1
 --- !u!114 &-4554274754022549567
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -131,9 +151,10 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: -8174461301364840016}
   - {fileID: -3809132680704179095}
+  - {fileID: -6545486505787756412}
   - {fileID: -4554274754022549567}
   - {fileID: 5969249127095921522}
-  m_RendererFeatureMap: b0a9f8adc17a8e8e69c44b30023e23cbc1d7f4a43df7cbc072eb5c647408d752
+  m_RendererFeatureMap: b0a9f8adc17a8e8e69c44b30023e23cb847068d4b3c229a5c1d7f4a43df7cbc072eb5c647408d752
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}

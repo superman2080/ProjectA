@@ -173,6 +173,7 @@ Assets/
 │   │   ├── SoundManager.cs          # SfxTrigger 요청만 받는 싱글톤(게임플레이를 모른다)
 │   │   ├── MusicPlayerBase.cs       # 음악 재생 공통부(VolumeFactor, §16)
 │   │   └── MusicPlayer.cs           # 탐색 BGM 루프 + NextBeatTime(§18)
+│   ├── ArtDirection/Editor/         # ArtDirectionData(아트 디렉션 JSON 창구) · ArtSceneCheck(장면 검사 메뉴, §13)
 │   ├── Props/Editor/                # 배경 프롭·스테이지 배치 에디터 툴(§13, 에디터 전용)
 │   ├── ShotStudio/Editor/           # Character Shot Studio(§19): 창 · ShotPoser(캡처) · ShotWebUiClient · ShotGenerator · 데이터
 │   ├── Studio/Editor/               # Pattern Studio(§17): PatternStudioWindow · StudioPanel · StudioChecks
@@ -203,6 +204,7 @@ Assets/
 │   ├── StoryProps/                  # 배경 프롭 낱개 프리팹(툴 산출물, §13)
 │   └── Target_TatamiRoll*.prefab    # 표적
 ├── 04. Datas/
+│   ├── ArtDirection/                # ArtDirection.json — 아트 디렉션 데이터 사본(팔레트 · 검사 기준 · 프롬프트 블록)
 │   ├── Patterns/Templates/          # Pattern 에셋(모양 원본, Combos/ 포함)
 │   ├── Song/                        # SongChart 에셋
 │   ├── KeySlash/                    # KeySlashSet
@@ -375,6 +377,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 ---
 
 ### 13. 서사와 배경 프롭 (Story · StoryProps)
+- **그래픽의 원천은 `docs/ArtDirection/ArtDirection.md`다**(색 · 빛 · 인물 비율 · 매체별 프롬프트) — 데이터 사본 `Assets/04. Datas/ArtDirection/ArtDirection.json`을 생성 도구가 읽고, 결과물은 `Tools/ArtCheck/art_check.py` · 메뉴 `Tools/Art Direction/Scene Check`를 통과해야 쓴다. 규칙을 다른 문서에 베껴 적지 않는다.
 - **서사의 진실의 원천은 `docs/StoryRevenge/`다**(목차 `README.md`) — `Story_Revenge.md`(설정·줄거리·스테이지 구성·미정 사항) / `Characters/{인물}.md`(인물 하나에 문서 하나 — 컨셉·역할·말투·대사, **대사는 말투 규칙에서 파생**) / `Characters/Character_Brief.md`(겉모습 브리프, 어긋나면 `Story_Revenge.md`를 따른다). 스토리 문서는 새로 만들어도 이 폴더 안에 둔다. CLAUDE.md는 "어떻게 보이는가", 스토리 문서는 "왜 그렇게 보이는가"를 다룬다.
   - **⚠ 옛 스토리(심상세계 · 미오 · 카시마 · 균열/봉인 · 「등을 보인 사람」 · 「면을 쓴 자」)는 폐기됐다.** 코드·문서에 남은 그 이름들(§9 탐색 구조, §11-11 균열 등장, `StageLayoutBuilder` 배치표)은 흔적일 뿐 새 기능의 근거로 인용하지 않는다.
 - **한 줄 요약**: 1999년 12월, 일본의 가상 대도시. 스승(오가타)을 베라는 명령을 거절한 이름 없는 칼잡이 소녀 **키라**가, 가짜 이름과 자기 얼굴이 실린 절연장 한 장으로 조직(쿠로즈카파) 전체의 표적이 되는 복수극. 8곡(튜토리얼 0 + 스테이지 1~7), 연말 닷새.
@@ -389,6 +392,8 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 - **확정**(`Story_Revenge.md` §8-1): 제목 **`KILLER TUNE`** · **엔딩은 하나** · 배경은 **일본의 가상 대도시**(실제 지명 금지) · **스테이지 사이는 탐색 씬**이고 탐색 중 전투는 씬을 넘기지 않는다(§18).
 - ⚠ **새 연출은 판정을 방해하면 안 된다**(§12 색수차 규율과 같은 근거).
 - **⚠ 무대 원 안은 반드시 평면이다**(반경 8m) — 이동이 `transform.position` 대입이라 경사를 못 탄다. 경사·계단·단차는 무대 원 밖 배경으로만. 무대 중심은 월드 원점(씬의 `Stage` 오브젝트).
+- **레벨 디자인에서 식물 · 조경 · 일본풍 에셋이 필요하면 `Assets/99. External Assets/Stylized Asia RG`(`Prefabs/`)를 쓴다.**
+- **새 소품은 로컬 에셋 파이프라인으로 만든다**(무료 · 외부 전송 없음, `docs/!Guides/Guide_AssetPipeline.md`) — 있는 에셋 → 단순 형상은 Blender 직접 → 고유한 것만 TripoSG 생성, 색은 아트 디렉션 팔레트로 다시 칠하고 노멀 맵으로 디테일을 살린다. 산출물 `Assets/06. Models/Props/Pipeline/`, 스크립트 `Tools/AssetPipeline/`, Unity 마무리는 메뉴 `Tools/Asset Pipeline/Setup Imported Props`.
 - **배경 프롭은 에디터 전용 파이프라인 셋**(`Props/Editor/`, `StoryProps.EditorTools`, 빌드 제외)이다. 순서대로:
   1. `Tools/Story Props/Setup Materials` — `06. Models/Props` FBX 임포트 설정 + URP/Lit 머티리얼(`07. Materials/Props`). 멱등.
   2. `Tools/Story Props/Extract Prefabs` — FBX 하나의 여러 프롭을 낱개 프리팹(`03. Prefabs/StoryProps`)으로. 이미 있는 프리팹은 안 건드린다(씬 참조 보호).
