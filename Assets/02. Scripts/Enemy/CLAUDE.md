@@ -19,7 +19,7 @@
 - **다음 표적은 가장 가까운 적이다 — 미리 와서 기다린 후보가 있으면 그것**(`TakeNearestTarget`, docs/SpreadAndStandby). `BindReservation`에서 결투 계획으로 **이 패턴이 끝날 플레이어 자리**(`적 자리 − 축 × 거리 커브 끝 값`)를 구하고, 거기에 가장 가까운 적 하나를 **다음 상대 후보**(`standbyOpponent`)로 정해 미리 보낸다. 대기 거리: `clamp(cruiseSpeed × 지금 패턴의 이동 창 + 기준 간격, standbyDistance 2.5, standbyMaxDistance 4)`. **⚠ 다음 패턴의 창은 지정 시점에 모른다** — 지금 창으로 추정하고 상한이 오차를 묶는다. ⚠ 플레이어가 서 있는 시간이 늘어 **기습(§11-8) 기회가 늘어난다**(제동은 `cooldown`).
 - **만나는 지점의 비율은 `playerShare`(현재 1.0 — 적은 제자리에 선다)**. 적이 정지 표적으로 보이는 것은 견제 클립(`Pattern.EnemyFeint`, §11-4)이 막는다 — 1보다 낮추면 적이 마중 나오는 만큼 견제 구간이 잘린다. `EnemyView.EarliestArrival`은 이동이 남는 경로(후퇴 후 복귀·링 등장)에서 여전히 필요하다.
 - **⚠ 다음 상대 후보는 확정이 아니다** — 처치가 안 되면 같은 상대가 이어지고 후보는 그 자리에서 계속 기다린다.
-- **⚠ `Attacker.Player`의 결말은 성패와 무관하게 제자리다**(`EnemyDirector.ResolveRetreatDistance`가 0 → `EnemyView.Resolve`의 `parried` 식 → `Pattern.EnemyParry`, 없으면 `parryStateName`). **`Attacker.Enemy`는 실패에서만 물러난다**(벤 뒤의 여파). 성공(패링당함)은 넉백 없이 제자리에서 리액션(`Pattern.EnemyHit`, 없으면 `knockBackStateName`)만 재생한다.
+- **⚠ `Attacker.Player`의 결말은 성패와 무관하게 제자리다**(`EnemyDirector.ResolveRetreatDistance`가 0 → `EnemyView.Resolve`의 `parried` 식 → `Pattern.EnemyParry`, 없으면 `parryStateName`). **`Attacker.Enemy`는 실패에서만 물러난다**(벤 뒤의 여파). 성공(막힘)은 넉백도 맞는 리액션도 없다 — 적은 자기 공격 클립을 끝까지 휘두른다(`EnemyView.Resolve`가 상호 공격 실패와 같은 `reactionUntil` 홀드 분기를 탄다).
   - 근거: 실패에서 물러나면 미스 뒤에도 나가는 플레이어 칼(§6)을 두고 혼자 뒷구르기하고, 사슬 중간 성공에서 물러나면 재접근이 `TakeNearestTarget`를 안 거쳐 기어간다. 제자리면 이동 거리가 `convergeMinDistance`(0.15m) 아래라 수렴 로코모션을 안 건다.
   - **`Attacker.Player`에서 `Evade`는 상호 공격의 피격에만 뜬다**(§7-4의 이펙트 큐 조건도 그 뜻으로 읽는다). 상세: `docs/FailSwing/` · `docs/FailConverge/`
 - **⚠ 적은 도착 시각까지 끌지 않고 `moveSpeed`(3 m/s)로 빨리 가서 선다**(`EnemyView.EarliestArrival`) — 안 그러면 도착 순간이 곧 베이는 순간이라 서 있는 구간이 없다. 앞당기는 건 언제나 안전하다.

@@ -219,7 +219,7 @@ public class HitStopDirector : MonoBehaviour
         pending.RemoveAll(r => r.isNode);
 
         if (!hitStopEnabled || !nodeHitStopEnabled) return;
-        if (info.Kind != KeySlashKind.Matched || info.IsLastNode || info.Template == null || info.Template.IsMash) return;
+        if (info.Kind != KeySlashKind.Matched || info.IsLastNode || info.Template == null || !info.Template.HasNodeReactions) return;
 
         var set = enemyDirector != null ? enemyDirector.KeySlashSet : null;
         var variant = set != null ? set.Resolve(info) : null;

@@ -2021,7 +2021,7 @@ namespace EnemySpace
             bool chainHead = r.cue != null && !r.cue.isResidual && r.cue.chainHealth > 0;
             bool finisherReserved = r.cue != null && r.cue.finisher && (chainAllMatched || chainHead)
                                     && r.template != null && !r.template.HasCombo;
-            if (r.template != null && AttackerOf(r.template) == Attacker.Player && !r.template.IsMash && !finisherReserved)
+            if (r.template != null && AttackerOf(r.template) == Attacker.Player && !r.template.AlwaysReservesFinisher && !finisherReserved)
                 arriveTime = Mathf.Min(arriveTime, r.firstNodeTime);
 
             // ⚠ 마감을 적 클립만으로 잡으면 안 된다 — Attacker.Player 패턴에는 r.attack이 없어 마감이
@@ -2377,7 +2377,7 @@ namespace EnemySpace
         private void PlayKeyReaction(KeySlashInfo info, Reservation head)
         {
             if (currentOpponent == null || keySlashSet == null || info.Template == null) return;
-            if (info.Kind == KeySlashKind.Mash || info.Template.IsMash) return;
+            if (info.Kind == KeySlashKind.Mash || !info.Template.HasNodeReactions) return;
             bool guard = AttackerOf(info.Template) != Attacker.Player;
             if (!guard && head.SoloFinisherClip && chainAllMatched) return;   // 특별 처치(결정타 단독) — 적은 가드로 선다
 

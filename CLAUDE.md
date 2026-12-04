@@ -35,7 +35,6 @@ Assets/
 │   ├── Pattern/
 │   │   ├── Pattern.cs               # SO - 패턴 '모양 원본'(+NodeType, PatternData)
 │   │   ├── ActivePattern.cs         # 재생 중 패턴 하나의 런타임 상태
-│   │   ├── JudgementResult.cs       # enum: Perfect/Good/Miss
 │   │   ├── PatternQueuedInfo.cs     # 큐 투입 페이로드(§7-4)
 │   │   ├── JudgeTargetInfo.cs       # 판정 대상 승계 페이로드(§6)
 │   │   ├── PatternCompletionInfo.cs # 패턴 완료 페이로드(struct)
@@ -50,6 +49,7 @@ Assets/
 │   │   ├── KeySlashInfo.cs          # 키 입력 페이로드(정타/변칙타/헛손질/연타/예정 + BPM·다음 노트 시각)
 │   │   ├── KeySlashPlayback.cs      # 키 베기 구간·배속 — 플레이어와 적 반응이 같이 부른다
 │   │   ├── Core/                    # 순수 계산(asmdef): ClipAlignment · ClipSequence · BeatClip · DuelGap · EngageSlots
+│   │   │                            #   NodeJudge(판정 창 · 키 일치) · JudgementResult(Perfect/Good/Miss)
 │   │   │                            #   ExchangePlayback · MissPairPicker · ExchangeMissPair · MashStrike · ComboRules
 │   │   │                            #   DuetTimeline · PatternEffectCue · SlashPath(검 경로, 툴 전용)
 │   │   ├── Editor/                  # PatternEditor(인스펙터) · BeatClipToolWindow · BeatClipAssign · BeatClipSync
@@ -57,6 +57,7 @@ Assets/
 │   │   └── Tests/                   # Core 유닛테스트(asmdef)
 │   ├── UI/
 │   │   ├── PatternHandler.cs        # 패턴인풋 전체 관리(판정·큐·링 스폰의 중심 허브)
+│   │   ├── Debug/JudgeRegressionRecorder.cs # 판정 회귀 기록(에디터 전용, §8)
 │   │   ├── FocusRingView.cs         # 포커스 링 뷰 — 레인 양옆에서 다가오는 표시 한 쌍(IPoolable, 임시 구현)
 │   │   ├── KeyLaneView.cs           # 레인 가운데 숫자 + 베어짐·쉐이크 반응(§4)
 │   │   ├── KeyLaneCutPiece.cs       # 베어짐 조각 하나(회전 stencil Mask 반쪽 둘)
@@ -316,6 +317,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 
 ### 3. 패턴 데이터 모델
 **`Pattern`** (ScriptableObject, `PatternSpace`) — 패턴의 **'모양 원본'**. 진행 상태를 갖지 않는다(같은 템플릿이 동시에 둘 살 수 있다 → 상태는 `ActivePattern`).
+- **패턴 종류 `PatternKind`**(`Normal` · `Mash`, docs/NodeKindRefactor). **⚠ 새 종류는 `Pattern`의 질문 속성 `switch`(`NoteCount` · `ChartTimeCount` · `HasNodeReactions` · `AlwaysReservesFinisher`)와 `Pattern/Core/NodeJudge`(판정 창 · 키 일치), `PatternHandler`의 입력 분배(`HandleKey`)·레인 함수(`LaneShow` · `LaneKeyAt` · `LaneDropOnExpire`)에서 시작한다** — 호출부가 `IsMash`를 직접 묻지 않게. `IsMash`는 연타 고유 규칙(입력 가드 · 연타 전용 에디터 화면 · 잔여 삽입 후보 등)에만 남는다. 판정 경로를 고치면 회귀 기록(§8)으로 전후를 비교한다.
 - `PatternData[]`(각 `index` 0~8의 나열), `GetNodeType(position)`(0=Start, 마지막=End, 그 외=Progress), **클립 슬롯들**(`PlayerAttack`·`PlayerParry`·`EnemyAttack`·`EnemyFeint`·`EnemyHit`·`EnemyParry`·`EnemyDeath` — 전부 `ClipAlignment`), 노드별 콤보 변주(`comboVariants`).
 - **누가 휘두르는가(`Attacker`)와 임팩트 보정(`impactOffset`)은 패턴이 소유한다** — 모션의 성질이라 채보에 두면 같은 패턴이 엔트리마다 어긋난다(§5).
 - **교전 배치도 패턴이 든다**(`engageOffsets : List<Vector2>`, 임팩트 시점 플레이어 기준 결투 축 로컬 m — `y`=앞, `x`=오른쪽). **⚠ 리스트 길이가 곧 교전 인원이다**(`EngagedCount`). 비우면 마주보고 한 명. 자리 계산은 `Pattern/Core/EngageSlots` 하나이고 런타임과 짝 에디터가 같이 부른다. 저작은 짝 에디터의 배치 패드뿐. ⚠ **연타와 다수는 같이 못 쓴다**(`OnValidate`가 막는다). 상세: `docs/PatternMultiTarget/`

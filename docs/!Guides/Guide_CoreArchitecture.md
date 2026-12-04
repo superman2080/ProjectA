@@ -92,7 +92,7 @@ private JudgementResult Judge(float delta)
 
 ### 1-9. 연타는 같은 파이프라인의 다른 물음
 
-`Pattern.isMash`면 `AddPattern`이 `HandleMashHit`으로 빠진다. 아무 인덱스나 유효타이고 타이밍을 안 본다
+연타(`Pattern.Kind == PatternKind.Mash`)면 `HandleKey`가 `HandleMashHit`으로 빠진다. 아무 인덱스나 유효타이고 타이밍을 안 본다
 (창 안의 모든 타격이 Perfect). `IsComplete`의 뜻도 갈린다 — 노드를 다 소비했는가가 아니라 **목표 타수를 채웠는가**.
 
 핵심 규칙 둘:

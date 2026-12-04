@@ -247,7 +247,7 @@ public class PlayerCombatMover : MonoBehaviour
     /// ⚠ 연타는 제외 — 마무리 일격 예약이 있고, 결정타 이전 구간을 구동하지 않는 규칙(§2-1)이 그대로다.
     /// </summary>
     private bool UsesWorldClock() =>
-        !curveTemplate.IsMash
+        !curveTemplate.AlwaysReservesFinisher
         && !Mathf.Approximately(actionPlayer.PlayingImpactAlignTime, curveImpactTime)
         && !Mathf.Approximately(actionPlayer.PendingImpactAlignTime, curveImpactTime);
 
@@ -312,7 +312,7 @@ public class PlayerCombatMover : MonoBehaviour
             return playing;
         }
 
-        if (!curveTemplate.IsMash && Mathf.Approximately(actionPlayer.PendingImpactAlignTime, curveImpactTime))
+        if (!curveTemplate.AlwaysReservesFinisher && Mathf.Approximately(actionPlayer.PendingImpactAlignTime, curveImpactTime))
         {
             preFinal = true;
             return actionPlayer.PendingDuelCurveTime;

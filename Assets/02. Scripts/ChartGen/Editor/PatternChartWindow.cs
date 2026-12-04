@@ -134,7 +134,7 @@ namespace ChartGen
             {
                 var t = drafts[i].template;
                 if (t == null || t.Attacker != EnemySpace.Attacker.Player) continue;
-                health += t.IsMash ? t.MashTargetHits : t.AllData.Count;
+                health += t.NoteCount;
             }
             return health;
         }
@@ -539,9 +539,7 @@ namespace ChartGen
         private static int RequiredOnsets(Pattern template)
         {
             if (template == null) return 0;
-            if (template.IsMash) return 2;
-
-            return template.AllData == null ? 0 : template.AllData.Count;
+            return template.ChartTimeCount;
         }
 
         /// <summary>연타가 아닌데 노드가 <see cref="Pattern.MinNodeCount"/> 미만인 패턴(docs/NoSingleNotePattern).</summary>
