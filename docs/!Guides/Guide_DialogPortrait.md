@@ -10,7 +10,7 @@
 3. 초상 세트 인스펙터에서 표정 썸네일과 **아직 없는 표정(회색)** 을 본다. `*` = 기본 표정.
 
 ## 2. 화자와 세트 잇기 (한 번)
-`Assets/04. Datas/Dialog/DialogSpeakerStyle` → 화자 이름(대사의 `name`과 같은 글자) 줄의 `Portraits`에 세트를 넣는다. 지금: `키라` → Kira · `경호원` → HannyaYakuza.
+`Assets/04. Datas/Dialog/DialogSpeakerStyle` → 화자 이름(대사의 `name`과 같은 글자) 줄의 `Portraits`에 세트를 넣는다. 지금: `키라` → Kira · `경호원` → HannyaYakuza · `오노` → Ono.
 
 ## 3. 대사에 표정 고르기
 시퀀스 에셋의 `DialogStep` 줄마다 **Expression** 드롭다운 — 그 화자의 세트에 **있는 표정만** 나온다. "(기본)" = 기본 표정. 세트에 없는 표정이 적혀 있으면 빨간 경고가 뜨고, 게임에서는 기본 표정으로 대신 뜬다.

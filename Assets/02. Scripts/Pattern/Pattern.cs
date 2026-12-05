@@ -11,6 +11,20 @@ namespace PatternSpace
         End
     }
 
+    /// <summary>
+    /// 패턴 종류 — 패턴 하나가 박을 어떤 입력 규칙으로 처리하는가(docs/NodeKindRefactor).
+    /// <b>새 종류를 더하면 <see cref="Pattern"/>의 질문 속성(<c>NoteCount</c> 등)의 <c>switch</c>와 <see cref="NodeJudge"/>에서 시작한다.</b>
+    /// ⚠ 서수가 직렬화 키다 — 새 값은 끝에 붙인다.
+    /// </summary>
+    public enum PatternKind
+    {
+        /// <summary>노드마다 키 하나를 박에 누른다.</summary>
+        Normal = 0,
+
+        /// <summary>연타 — 창 안에서 아무 키나 목표 타수만큼(§2-1).</summary>
+        Mash = 1,
+    }
+
     [Serializable]
     public class PatternData
     {
@@ -104,11 +118,13 @@ namespace PatternSpace
                  "⚠ 비우면 마주보고 한 명(예전 경로). 저작은 Pattern Studio › 3 동작의 배치 패드.")]
         [SerializeField] private List<Vector2> engageOffsets = new List<Vector2>();
 
+        [Header("Kind")]
+        [Tooltip("패턴 종류. Mash(연타)면 아무 노드나 눌러 타수를 채우는 구간이 된다(노드 순서를 보지 않는다).\n" +
+                 "⚠ 연타의 patternDatas는 정확히 1칸이어야 한다 — 그 자리가 게이지(포커스 링)가 앉는 곳이다.\n" +
+                 "⚠ 연타는 Attacker.Player 전용.")]
+        [SerializeField] private PatternKind kind = PatternKind.Normal;
+
         [Header("Mash (연타)")]
-        [Tooltip("연타 패턴인가. 켜면 아무 노드나 눌러 타수를 채우는 구간이 된다(노드 순서를 보지 않는다).\n" +
-                 "⚠ patternDatas는 정확히 1칸이어야 한다 — 그 자리가 게이지(포커스 링)가 앉는 곳이다.\n" +
-                 "⚠ Attacker.Player 전용.")]
-        [SerializeField] private bool isMash;
 
         [Tooltip("성공에 필요한 타수. 이 수까지는 입력마다 점수가 오르고, 그 이상은 애니메이션만 나온다.\n" +
                  "⚠ 창 전체가 아니라 '입력 마감'까지 안에 들어가야 한다 — 마감은 마무리 일격(playerAttack)의 와인드업만큼 앞당겨진다.")]
@@ -236,7 +252,7 @@ namespace PatternSpace
         /// 이 패턴에서 합이 나오는가(어느 배우든). 합이 있으면 그 패턴의 동작이 <b>첫 노드부터</b> 시작하므로
         /// 결투 도착 마감과 견제의 앵커가 첫 노드로 당겨진다(Plan 2 D-4 · Plan 3 D-2).
         /// </summary>
-        public bool HasExchange => !isMash && (HasPlayerExchange || HasEnemyExchange);
+        public bool HasExchange => HasNodeReactions && (HasPlayerExchange || HasEnemyExchange);
 
         private static bool AnyUsable(List<ClipAlignment> list)
         {
@@ -256,7 +272,49 @@ namespace PatternSpace
         /// 노드 하나하나가 시각을 가지므로 20타를 20칸으로 적으면 타이밍 판정이 붙는다 — 연타는 "몇 번"만 묻는다.
         /// 여기서 <c>patternDatas</c>는 <b>게이지가 앉을 자리 하나</b>만 뜻한다.</para>
         /// </summary>
-        public bool IsMash => isMash;
+        public bool IsMash => Kind == PatternKind.Mash;
+
+        /// <summary>패턴 종류. 새 종류의 규칙은 아래 질문 속성들의 <c>switch</c>에 더한다.</summary>
+        public PatternKind Kind => kind;
+
+        // ───────────── 종류별 질문(docs/NodeKindRefactor) — 새 종류는 여기의 switch에 더한다 ─────────────
+
+        /// <summary>
+        /// 이 패턴의 노트 수 — 적 체력(<c>ChartPlayer</c>)·채점 총량과 뺄셈(<c>ScoreDirector</c>)·채보 창 사슬 체력이 같은 값을 본다.
+        /// 연타는 노드 수(게이지 자리 1칸)가 아니라 목표 타수다. ⚠ 방어 0 같은 쓰는 쪽 규칙은 여기 넣지 않는다.
+        /// </summary>
+        public int NoteCount => Kind switch
+        {
+            PatternKind.Mash => MashTargetHits,
+            _ => patternDatas != null ? patternDatas.Length : 0,
+        };
+
+        /// <summary>채보 엔트리가 들어야 할 시각 수(<c>SongChartEntry.onsetTimes</c>). 연타는 창의 시작 · 끝 둘이다.</summary>
+        public int ChartTimeCount => Kind switch
+        {
+            PatternKind.Mash => 2,
+            _ => patternDatas != null ? patternDatas.Length : 0,
+        };
+
+        /// <summary>
+        /// 노드마다 반응(적 키 반응 · 노드 히트스톱 · 합 · 콤보 예정 시작)이 나가는가.
+        /// 연타는 노드 단위 반응이 없고 타격마다 <c>OnMashHit</c>가 대신한다.
+        /// </summary>
+        public bool HasNodeReactions => Kind switch
+        {
+            PatternKind.Mash => false,
+            _ => true,
+        };
+
+        /// <summary>
+        /// 결정타(<see cref="PlayerAttack"/>)를 특별 처치와 상관없이 <b>늘</b> 예약하는가.
+        /// 일반 공격 패턴은 결정타가 특별 처치 전용이고(§1-1), 연타는 창 끝 마무리 일격에 입력 마감이 묶여 있어 늘 예약한다(§2-1).
+        /// </summary>
+        public bool AlwaysReservesFinisher => Kind switch
+        {
+            PatternKind.Mash => true,
+            _ => false,
+        };
 
         /// <summary>성공에 필요한 타수. 이 수까지가 점수 대상이고 그 이상은 연출만이다.</summary>
         public int MashTargetHits => Mathf.Max(mashTargetHits, 1);
@@ -516,7 +574,7 @@ namespace PatternSpace
         {
             missingImpact?.Clear();
             int nodes = patternDatas != null ? patternDatas.Length : 0;
-            if (nodes == 0 || HasCombo || isMash || attacker != EnemySpace.Attacker.Player) return 0;
+            if (nodes == 0 || HasCombo || IsMash || attacker != EnemySpace.Attacker.Player) return 0;
 
             comboVariants ??= new List<KeySlashSet.Variant>();
             comboVariants.Clear();
@@ -555,10 +613,10 @@ namespace PatternSpace
         }
 
         /// <summary>노드를 더하거나 뺄 수 있는가 — 연타는 정확히 1칸(게이지 자리)이라 안 된다.</summary>
-        public bool EditorCanAddNode => !isMash;
+        public bool EditorCanAddNode => !IsMash;
 
         /// <summary>노드를 지울 수 있는가 — 연타가 아니고 <see cref="MinNodeCount"/>보다 많을 때만.</summary>
-        public bool EditorCanRemoveNode => !isMash && patternDatas != null && patternDatas.Length > MinNodeCount;
+        public bool EditorCanRemoveNode => !IsMash && patternDatas != null && patternDatas.Length > MinNodeCount;
 
         /// <summary>
         /// 툴 전용 — 끝에 노드 하나를 더하고 노드 수에 묶인 리스트를 맞춘다(docs/PatternNodeEdit D3).
@@ -763,7 +821,7 @@ namespace PatternSpace
             int nodes = patternDatas != null ? patternDatas.Length : 0;
             if (comboVariants.Count != nodes)
                 Debug.LogWarning($"[Pattern] '{name}' 콤보 변주 {comboVariants.Count}개 ≠ 노드 {nodes}개 — 모자란 노드는 키 베기, 남는 변주는 무시된다.", this);
-            if (isMash)
+            if (IsMash)
                 Debug.LogWarning($"[Pattern] '{name}' 연타 패턴에는 콤보 변주가 쓰이지 않는다(연타는 mashStrikes).", this);
         }
 
@@ -795,7 +853,7 @@ namespace PatternSpace
         {
             if (list == null || list.Count == 0) return;
 
-            if (isMash && AnyUsable(list))
+            if (IsMash && AnyUsable(list))
             {
                 Debug.LogError(
                     $"[Pattern] 연타 '{name}'에 {label} 클립이 배선돼 있습니다. 연타는 합을 쓸 수 없습니다 — " +
@@ -832,7 +890,7 @@ namespace PatternSpace
         /// </summary>
         private void ValidateMash()
         {
-            if (!isMash)
+            if (!IsMash)
             {
                 // 연타의 "정확히 1칸"과 대칭이다 — 연타가 아니면 노드가 MinNodeCount개 이상이어야 한다.
                 int count = patternDatas != null ? patternDatas.Length : 0;
@@ -916,7 +974,7 @@ namespace PatternSpace
         /// </summary>
         private void ValidateEngageOffsets()
         {
-            if (!isMash || EngagedCount <= 1) return;
+            if (!IsMash || EngagedCount <= 1) return;
 
             Debug.LogError(
                 $"[Pattern] '{name}'은 연타인데 교전 배치가 {EngagedCount}개입니다 - " +
@@ -938,7 +996,7 @@ namespace PatternSpace
                         $"[Pattern] '{name}'의 이펙트 큐 {i}('{cue.Label}')는 타이밍이 NodeHit인데 조건이 {cue.Condition}입니다. " +
                         "합 순간에는 성패가 아직 안 정해져 재생되지 않습니다 — 조건을 Always로 두세요.", this);
 
-                if (isMash)
+                if (IsMash)
                     Debug.LogWarning(
                         $"[Pattern] 연타 '{name}'에 NodeHit 큐 {i}('{cue.Label}')가 있습니다. 연타는 합이 없어 뜨지 않습니다 — MashHit을 쓰세요.", this);
             }
@@ -1022,7 +1080,7 @@ namespace PatternSpace
 
                 if (cue.Timing == EffectTiming.NodeImpact)
                 {
-                    if (isMash)
+                    if (IsMash)
                         Debug.LogWarning($"[Pattern] 연타 '{name}'에 NodeImpact 큐 {i}('{cue.Label}')가 있습니다. 연타 입력은 노드 베기가 아니라 뜨지 않습니다 — MashHit을 쓰세요.", this);
                     if (nodeCount > 0 && cue.NodeIndex >= nodeCount)
                         Debug.LogWarning($"[Pattern] '{name}'의 이펙트 큐 {i}('{cue.Label}')의 노드 {cue.NodeIndex}가 노드 수({nodeCount})를 넘습니다. 뜨지 않습니다.", this);

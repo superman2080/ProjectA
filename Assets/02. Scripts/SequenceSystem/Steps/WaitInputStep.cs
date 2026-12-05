@@ -40,6 +40,8 @@ namespace SequenceSpace
 
             /// <summary>상호작용(E).</summary>
             Interact,
+            /// <summary>탐색 달리기(Shift + 이동). ⚠ 서수가 직렬화 키라 끝에 붙인다.</summary>
+            Sprint,
         }
 
         [SerializeField] private InputKind kind = InputKind.Node;
@@ -130,10 +132,11 @@ namespace SequenceSpace
             if (autoInput && count < requiredCount && PresentationBusy()) autoAt = Time.time + context.Runner.AutoInputDelay;
             if (autoInput && count < requiredCount && Time.time >= autoAt) AutoPress();
 
-            if (kind != InputKind.Move || input == null) return;
+            if ((kind != InputKind.Move && kind != InputKind.Sprint) || input == null) return;
 
             // 이동만 폴링이다 - InputHandler가 상태로 노출한다(눌린 동안이 곧 상태라서).
-            if (input.MoveInput.sqrMagnitude > 0.04f) moveHeld += Time.deltaTime;
+            bool moving = input.MoveInput.sqrMagnitude > 0.04f && (kind == InputKind.Move || input.SprintHeld);
+            if (moving) moveHeld += Time.deltaTime;
             else moveHeld = 0f;
 
             if (moveHeld >= moveHoldDuration) count = requiredCount;

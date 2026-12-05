@@ -91,6 +91,28 @@ public static class GameProgress
         }
     }
 
+    private const string LanguageKey = "Settings.Language";
+
+    /// <summary>
+    /// 플레이어가 고른 언어의 로케일 코드(<c>"ko"</c> · <c>"en"</c> · <c>"ja"</c> …, docs/Localization). 비면 고른 적 없음 —
+    /// 시작 언어 사슬(<c>GameProgressLocaleSelector</c> → 기본 en)이 다음 선택기로 넘어간다.
+    /// 설정하면 저장하고 Localization의 <c>SelectedLocale</c>을 바꾼다(글자는 패키지가 갱신한다).
+    /// </summary>
+    public static string LanguageCode
+    {
+        get => PlayerPrefs.GetString(LanguageKey, string.Empty);
+        set
+        {
+            value ??= string.Empty;
+            if (value == LanguageCode) return;
+            PlayerPrefs.SetString(LanguageKey, value);
+            PlayerPrefs.Save();
+            var locale = UnityEngine.Localization.Settings.LocalizationSettings.AvailableLocales?.GetLocale(value);
+            if (locale != null) UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocale = locale;
+            OnSettingsChanged?.Invoke();
+        }
+    }
+
     /// <summary>전부 지운다. <b>디버그·새로 시작 전용</b>이다.</summary>
     public static void ResetAll()
     {

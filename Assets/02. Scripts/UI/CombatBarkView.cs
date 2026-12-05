@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Localization;
 
 /// <summary>전투 대사 한 줄 — 적 일러스트 + 이름 + 대사.</summary>
 [Serializable]
 public struct BarkLine
 {
     public Sprite portrait;
+    [Tooltip("화자 ID(docs/Localization) — 이름은 Speakers 테이블에서. 비우면 이름 없음(가이드 줄).")]
     public string speaker;
-    [TextArea(1, 3)] public string text;
+    [Tooltip("대사 — Dialogue 테이블 키.")]
+    public LocalizedString line;
 
     [Tooltip("보이는 시간(초). 0이면 창의 기본값.")]
     [Min(0f)] public float duration;

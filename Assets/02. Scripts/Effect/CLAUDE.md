@@ -53,11 +53,13 @@
 - **⚠ 노출 타이머는 `Time.unscaledDeltaTime`이다.**
 - **그림은 `RenderObjects` 피처 2장**(`FinaleBackground` 빨강 / `FinaleActors` 검정, 둘 다 `AfterRenderingOpaques`, 배경 → 배우 순서). ⚠ **깊이 상태를 건드리지 않는다**(`overrideDepthState = false`, §11-8).
   - **레이어는 `Silhouette`(10)** 이고 배우 서브트리를 통째로 올린다. ⚠ **원래 레이어를 오브젝트별로 기록해서 그 기록으로만 되돌린다** — 일괄로 0을 대입하면 `AmbushOutline`(9)의 기습자가 강조를 잃고, 원복이 어긋나면 **다음 대여가 검은 채로 나온다**.
+  - **⚠ 노출 동안 반투명을 아예 안 그린다**(`SetFeatures`가 렌더러 에셋의 `transparentLayerMask`를 0, 끌 때 전부로) — 두 피처는 불투명 큐만 덮어 그 뒤에 그려지는 파티클 이펙트 · 차 전조등 · 유리가 제 색으로 남았다. 화면에는 빨강 · 검정만 남는다.
+  - **⚠ 검정 재질(`FinaleSilhouetteBlack`)은 양면(`_Cull` 0)이다** — VRM MToon은 양면이라 감김이 뒤집힌 메시(음수 스케일 렌더러에서 구운 절단 조각 — 오노 참수 머리 · 목)도 평소엔 멀쩡히 보이는데, 뒷면을 버리는 검정이면 그 면만 색이 남는다.
   - **⚠ 절단 조각은 스왑 대상이 아니다** — `SlicePiece.Launch`가 이미 `pieceLayer`(8)로 올린다. 그래서 `FinaleActors`의 LayerMask가 `Silhouette | SlicePiece`다.
   - 실루엣 대상은 `EnemyDirector.CollectActorRoots`가 준다.
   - ⚠ **`SetActive`는 렌더러 <b>에셋</b>의 상태를 바꾼다** — 플레이 종료 시 반드시 false로 되돌린다.
 - **HUD는 감춘다** — `ScoreHudView.SetHidden(bool)`이 `CanvasGroup` 알파만 민다. ⚠ **오브젝트를 끄지 않는다**(`OnDisable`이 구독을 푼다). 감출지는 부르는 쪽이 정한다.
 - **오디오는 안 느려진다**(timeScale 밖). `audioPitchScale` 기본 1 — ⚠ 내리면 **곡 종료가 그만큼 늦어진다**(`ChartPlayer`가 `audioSource.isPlaying`을 본다).
-- **필름 룩(§12-1)을 노출 동안 끈다** — `filmLookVolume.weight`를 0으로(원래 값 캐시 후 복원), 세로선 피처는 `SetFeatures`가 **부호 반대로** `SetActive(!on)`. 복구는 기존 `Restore()` 세 경로가 든다. 실루엣의 빨강을 채도 저하만큼 보정할 필요가 없다.
+- **필름 룩(§12-1)을 노출 동안 끈다** — `filmLookVolume.weight`를 0으로(원래 값 캐시 후 복원), 세로선 피처와 화면 외곽선 피처(`ScreenOutline`)는 `SetFeatures`가 **부호 반대로** `SetActive(!on)`. 복구는 기존 `Restore()` 세 경로가 든다. 실루엣의 빨강을 채도 저하만큼 보정할 필요가 없다.
 - **`OnFinaleBegan`/`OnFinaleEnded`** — 결과 화면(§12의 `GameSession.LastResult`)·서사 연출의 진입점. 지금은 구독자가 없다.
 - 상세: `docs/FinaleSilhouette/`

@@ -30,7 +30,7 @@ namespace SequenceSpace
         public override bool IsFinished(SequenceContext context) => true;
 
         public override string Label => lines != null && lines.Count > 0
-            ? $"Bark x{lines.Count} \"{lines[0].speaker}: {lines[0].text}\""
+            ? $"Bark x{lines.Count} \"{lines[0].speaker}: {L10n.Get(lines[0].line)}\""
             : "Bark (empty)";
     }
 }

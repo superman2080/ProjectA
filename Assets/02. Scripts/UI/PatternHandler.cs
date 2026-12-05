@@ -80,6 +80,15 @@ public class PatternHandler : MonoBehaviour
     [Tooltip("판정 대상의 다음 노드에 '다른 키'를 정시 입력한다(변칙타). 오토플레이로는 이 경로를 못 만든다.")]
     [SerializeField] private Key debugOffKeyKey = Key.F4;
     [SerializeField] private bool debugAutoPerfect = false; // 자동 Perfect(오토플레이) 토글 상태
+    [Tooltip("회귀 기록용 스크립트 입력(docs/NodeKindRefactor Step 0). 켜면 자동 Perfect 대신 노드 순번 % 6으로 " +
+             "0·1·2 Perfect · 3 Good · 4 변칙타 · 5 놓침(창이 닫힌 뒤 헛손질 한 번)을 넣는다. 연타는 자동 Perfect와 같다.")]
+    [SerializeField] private bool debugAutoScript = false;
+
+    // 스크립트 입력 상태 — 곡마다 BeginSong에서 비운다.
+    private int debugScriptNode;
+    private ActivePattern debugScriptTarget;
+    private int debugScriptPosition = -1;
+    private float debugScriptWhiffAt = float.NaN;
 
     /// <summary>디버그 강제 입력 시 <see cref="JudgeInput"/>이 이 값을 사용해 판정을 대체한다(창 검사도 건너뛴다).</summary>
     private JudgementResult? debugForcedResult;
@@ -92,7 +101,7 @@ public class PatternHandler : MonoBehaviour
     /// 오토플레이(자동 Perfect)가 켜져 있는가. <b>패턴 밖 판정(기습 회피)도 이 스위치 하나를 따른다</b> —
     /// 회피가 자기 토글을 들면 "패턴만 오토 / 회피만 오토"라는 아무도 원하지 않는 조합이 생긴다.
     /// </summary>
-    public bool DebugAutoPerfect => debugInputEnabled && debugAutoPerfect;
+    public bool DebugAutoPerfect => debugInputEnabled && (debugAutoPerfect || debugAutoScript);
 
     /// <summary>
     /// 오토플레이를 켜거나 끈다(마스터 · 자동 Perfect 둘 다) — 튜토리얼 오토(docs/TutorialAutoplay)가 드릴 동안만 켠다.
@@ -195,12 +204,67 @@ public class PatternHandler : MonoBehaviour
                 DebugForceOffKey();
         }
 
-        if (debugAutoPerfect)
+        if (debugAutoScript)
+        {
+            ProcessDebugScript();
+        }
+        else if (debugAutoPerfect)
         {
             var target = JudgeTarget;
             if (target != null && Time.time >= target.ExpectedTime && (!target.IsMash || Time.time < target.MashInputDeadline))
                 DebugForceInput(JudgementResult.Perfect); // 도달 타이밍에 맞춰 프레임당 1노드씩 자동 진행
         }
+    }
+
+    /// <summary>
+    /// 회귀 기록용 스크립트 입력. 판정 대상 노드에 처음 닿은 순서(<see cref="debugScriptNode"/>)로 입력을 정한다 —
+    /// 판정은 강제 입력 경로(<see cref="debugForcedResult"/>)라 프레임 차이가 결과를 안 흔든다.
+    /// </summary>
+    private void ProcessDebugScript()
+    {
+        if (!float.IsNaN(debugScriptWhiffAt) && Time.time >= debugScriptWhiffAt)
+        {
+            debugScriptWhiffAt = float.NaN;
+            HandleKey(0, ignoreGuards: true);   // 창 밖 → 헛손질
+        }
+
+        var target = JudgeTarget;
+        if (target == null || Time.time < target.ExpectedTime) return;
+
+        if (target.IsMash)
+        {
+            if (Time.time < target.MashInputDeadline) DebugForceInput(JudgementResult.Perfect);
+            return;
+        }
+
+        if (target == debugScriptTarget && target.CurrentPosition == debugScriptPosition) return;
+        debugScriptTarget = target;
+        debugScriptPosition = target.CurrentPosition;
+
+        switch (debugScriptNode++ % 6)
+        {
+            case 3: DebugForceInput(JudgementResult.Good); break;
+            case 4: DebugForceOffKey(); break;
+            case 5: debugScriptWhiffAt = target.ExpectedTime + goodWindow * 2f + 0.05f; break;
+            default: DebugForceInput(JudgementResult.Perfect); break;
+        }
+    }
+
+    /// <summary>스크립트 입력을 켠다(마스터 포함, 자동 Perfect는 끈다). 회귀 기록기가 부른다.</summary>
+    public void DebugSetAutoScript(bool on)
+    {
+        debugInputEnabled = on || debugInputEnabled;
+        debugAutoScript = on;
+        if (on) debugAutoPerfect = false;
+        ResetDebugScript();
+    }
+
+    private void ResetDebugScript()
+    {
+        debugScriptNode = 0;
+        debugScriptTarget = null;
+        debugScriptPosition = -1;
+        debugScriptWhiffAt = float.NaN;
     }
 #endif
 
@@ -413,12 +477,9 @@ public class PatternHandler : MonoBehaviour
                 bool wasCorrect = expired.AllCorrect;
                 expired.MarkIncorrect();
                 if (wasCorrect) OnJudgeTargetFirstMiss?.Invoke();
-                if (keyLane != null && !expired.IsMash) keyLane.Drop(KeyText(expired));
             }
 
-            // 연타는 노드를 진행하지 않아 IsComplete가 서지 않는다 — 타수로 성패를 본다.
-            if (keyLane != null && expired.IsMash && expired.MashHits < expired.Template.MashTargetHits) keyLane.Drop(null);
-
+            LaneDropOnExpire(expired);
             CompletePattern(expired);
         }
     }
@@ -468,7 +529,7 @@ public class PatternHandler : MonoBehaviour
                            bool finisher = false)
     {
         // 연타는 노드의 나열이 아니라 '창'이다 — 시각이 시작·끝 둘뿐이고 목표 타수는 패턴이 든다.
-        int expectedTimes = pattern.IsMash ? 2 : pattern.AllData.Count;
+        int expectedTimes = pattern.ChartTimeCount;
 
         if (inputTimes == null || inputTimes.Count != expectedTimes)
         {
@@ -619,14 +680,18 @@ public class PatternHandler : MonoBehaviour
         lastPressedKey = index;
         int pressCount = keyStreak;
 
-        if (mash)
+        // 패턴 종류마다 입력 처리 하나(docs/NodeKindRefactor). 판정 대상이 없으면 일반 처리(헛손질)로 간다.
+        switch (target != null ? target.Template.Kind : PatternKind.Normal)
         {
-            HandleMashHit(index, target);
-            RaiseKeySlash(index, pressCount, KeySlashKind.Mash, target.Template, 0, false);
-            return;
-        }
+            case PatternKind.Mash:
+                HandleMashHit(index, target);
+                RaiseKeySlash(index, pressCount, KeySlashKind.Mash, target.Template, 0, false);
+                break;
 
-        JudgeInput(index, pressCount, target);
+            default:
+                JudgeInput(index, pressCount, target);
+                break;
+        }
     }
 
     /// <summary>
@@ -652,7 +717,7 @@ public class PatternHandler : MonoBehaviour
 #else
         const bool forced = false;
 #endif
-        if (!forced && delta > goodWindow)
+        if (!forced && !NodeJudge.InWindow(delta, goodWindow))
         {
             // comboPlaysAlways 콤보가 판정 대상이면 헛손질이 콤보 클립을 끊지 않는다(D5).
             RaiseKeySlash(index, pressCount, KeySlashKind.Whiff, target.Template, -1, false,
@@ -667,7 +732,7 @@ public class PatternHandler : MonoBehaviour
 #endif
 
         int position = target.CurrentPosition;
-        bool matched = index == target.ExpectedPointIndex;
+        bool matched = NodeJudge.KeyMatches(index, target.ExpectedPointIndex);
 
         if (!matched || result == JudgementResult.Miss)
         {
@@ -806,8 +871,7 @@ public class PatternHandler : MonoBehaviour
             if (target == null) keyLane.Hide();
             else
             {
-                if (target.IsMash) keyLane.SetMashCount(MashRemaining(target), punch: false);
-                else keyLane.Show(target.ExpectedPointIndex);
+                LaneShow(target);
                 keyLane.SetNext(NextLaneKey(target));
             }
         }
@@ -820,14 +884,56 @@ public class PatternHandler : MonoBehaviour
         }
     }
 
-    // 대기 숫자 = 같은 패턴의 다음 노드, 마지막이면 큐에 선 다음 패턴의 첫 노드(연타는 숫자가 키가 아니라 없음).
+    // 대기 숫자 = 같은 패턴의 다음 노드, 마지막이면 큐에 선 다음 패턴의 첫 노드.
     private int? NextLaneKey(ActivePattern target)
     {
-        if (!target.IsMash && target.CurrentPosition + 1 < target.NodeCount)
-            return target.GetPointIndex(target.CurrentPosition + 1);
-        if (activePatterns.Count > 1 && !activePatterns[1].IsMash)
-            return activePatterns[1].GetPointIndex(0);
+        if (target.CurrentPosition + 1 < target.NodeCount)
+        {
+            int? next = LaneKeyAt(target, target.CurrentPosition + 1);
+            if (next.HasValue) return next;
+        }
+        if (activePatterns.Count > 1)
+            return LaneKeyAt(activePatterns[1], 0);
         return null;
+    }
+
+    // ── 레인에 띄울 것 — 패턴 종류마다 여기서 정한다(docs/NodeKindRefactor). KeyLaneView를 부르는 판단은 이 셋에 모은다. ──
+
+    /// <summary>가운데 숫자. 일반 = 지금 노드의 키, 연타 = 남은 타수.</summary>
+    private void LaneShow(ActivePattern target)
+    {
+        switch (target.Template.Kind)
+        {
+            case PatternKind.Mash: keyLane.SetMashCount(MashRemaining(target), punch: false); break;
+            default: keyLane.Show(target.ExpectedPointIndex); break;
+        }
+    }
+
+    /// <summary>노드 하나가 다음 숫자로 띄울 키. 연타는 숫자가 키가 아니라 없다(null).</summary>
+    private static int? LaneKeyAt(ActivePattern pattern, int position)
+    {
+        switch (pattern.Template.Kind)
+        {
+            case PatternKind.Mash: return null;
+            default: return pattern.GetPointIndex(position);
+        }
+    }
+
+    /// <summary>만료로 끝나는 패턴의 가운데 숫자를 떨어뜨린다 — 일반은 남은 노드가 있을 때, 연타는 타수를 못 채웠을 때.</summary>
+    private void LaneDropOnExpire(ActivePattern expired)
+    {
+        if (keyLane == null) return;
+
+        switch (expired.Template.Kind)
+        {
+            case PatternKind.Mash:
+                // 연타는 노드를 진행하지 않아 IsComplete가 타수로 선다.
+                if (expired.MashHits < expired.Template.MashTargetHits) keyLane.Drop(null);
+                break;
+            default:
+                if (!expired.IsComplete) keyLane.Drop(KeyText(expired));
+                break;
+        }
     }
 
     /// <summary>키패드 배치 방향(키 0 = 좌하 … 8 = 우상, 4 = 0). §1-1의 "칼이 끝나는 방향"과 같은 축 — 베어짐 칼선(<see cref="KeyLaneView"/>)도 이것을 쓴다.</summary>
@@ -889,12 +995,15 @@ public class PatternHandler : MonoBehaviour
         missPairHistory.Clear();
         lastPressedKey = -1;
         keyStreak = 0;
+#if UNITY_EDITOR
+        ResetDebugScript();
+#endif
     }
 
     /// <summary>입력으로 합을 낸다. 커서보다 앞선 노드는 이미 냈으므로 무시하고, 커서를 그 다음으로 민다.</summary>
     private void EmitInputCue(ActivePattern target, int position)
     {
-        if (target.IsMash || position > target.NodeCount - 2 || position < target.NextCueNode) return;
+        if (!target.Template.HasNodeReactions || position > target.NodeCount - 2 || position < target.NextCueNode) return;
 
         while (target.NextCueNode < position) EmitFallbackAt(target, target.NextCueNode);
 
@@ -910,7 +1019,7 @@ public class PatternHandler : MonoBehaviour
     private void EmitFallbackCues()
     {
         var target = JudgeTarget;
-        if (target == null || target.IsMash) return;
+        if (target == null || !target.Template.HasNodeReactions) return;
 
         while (target.NextCueNode <= target.NodeCount - 2)
         {
@@ -929,7 +1038,7 @@ public class PatternHandler : MonoBehaviour
     private void EmitComboNodeCues()
     {
         var target = JudgeTarget;
-        if (target == null || target.IsMash || !target.Template.ComboPlaysAlways) return;
+        if (target == null || !target.Template.HasNodeReactions || !target.Template.ComboPlaysAlways) return;
 
         while (target.NextComboNode < target.NodeCount)
         {
@@ -971,12 +1080,7 @@ public class PatternHandler : MonoBehaviour
         return MissPairPicker.Next(set.Count, used, UnityEngine.Random.value);
     }
 
-    private JudgementResult Judge(float delta)
-    {
-        if (delta <= perfectWindow) return JudgementResult.Perfect;
-        if (delta <= goodWindow) return JudgementResult.Good;
-        return JudgementResult.Miss;
-    }
+    private JudgementResult Judge(float delta) => NodeJudge.Timing(delta, perfectWindow, goodWindow);
 
     // ─────────────────────────── 완료 · 취소 ───────────────────────────
 

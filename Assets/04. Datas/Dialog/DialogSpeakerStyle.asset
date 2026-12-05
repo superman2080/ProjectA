@@ -13,16 +13,16 @@ MonoBehaviour:
   m_Name: DialogSpeakerStyle
   m_EditorClassIdentifier: Assembly-CSharp::DialogSpeakerStyle
   entries:
-  - speaker: "\uC624\uB178"
+  - speaker: ono
     color: {r: 1, g: 0.23137255, b: 0.36078432, a: 1}
-    portraits: {fileID: 0}
-  - speaker: "\uACBD\uD638\uC6D0"
+    portraits: {fileID: 11400000, guid: 304fbf1b8e9173547b7c77904df24054, type: 2}
+  - speaker: guard
     color: {r: 0.72156864, g: 0.72156864, b: 0.7529412, a: 1}
     portraits: {fileID: 11400000, guid: 62058e8a40a3ae645b9d137eab9375ba, type: 2}
-  - speaker: "\uC624\uAC00\uD0C0"
+  - speaker: ogata
     color: {r: 0.84705883, g: 0.7176471, b: 0.41568628, a: 1}
     portraits: {fileID: 0}
-  - speaker: "\uD0A4\uB77C"
+  - speaker: kira
     color: {r: 0.86, g: 0.16, b: 0.22, a: 1}
     portraits: {fileID: 11400000, guid: 819e27ea994d64b46a0bc2b7e2772803, type: 2}
   fallback: {r: 1, g: 1, b: 1, a: 1}

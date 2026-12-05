@@ -1161,7 +1161,8 @@ namespace EnemySpace
             // 패턴이 리액션 클립을 들고 있으면 그것을 임팩트에 정렬해 예약한다 — 확정(마지막 노드 입력)은
             // 칼이 닿기 goodWindow만큼 전이라, 즉시 재생하면 리액션이 칼보다 먼저 나온다.
             // 슬롯이 비면 아래 고정 스테이트로 떨어진다(기존 동작).
-            if (keepAttackClip)
+            // 방어 성공(Attacker.Enemy) — 적은 막힌 자기 칼을 끝까지 휘두를 뿐 맞지 않았다. 맞는 리액션을 걸지 않는다.
+            if (keepAttackClip || (playerSucceeded && attacker == Attacker.Enemy))
             {
                 // 상호 공격 실패 — 적은 지금 자기 칼을 내밀고 있다. 어떤 크로스페이드도 그 임팩트를 지운다
                 // (Deadline과 임팩트는 ImpactOffset밖에 안 떨어져 있어 '닿기 직전 프레임'에 튄다).

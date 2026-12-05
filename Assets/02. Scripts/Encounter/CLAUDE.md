@@ -32,7 +32,7 @@
 | `Done` | `SSS` | 없음 | 아무 일도 안 일어난다 |
 
 - **⚠ `Locked`과 `Done`은 화면에서 똑같이 조용하다** — 일렁임의 뜻은 "지금 여기 볼일이 있다"이고, 자물쇠 아이콘·안내 문구는 없다.
-- **⚠ 재도전 프롬프트는 기능 안내가 아니라 대사다**(`Encounter.retryText`, 예: *"아직 전부 처리하지 않았어"*). `"E — 다시 도전"`을 띄우지 않는다.
+- **⚠ 재도전 프롬프트는 기능 안내가 아니라 대사다**(`Encounter.retryText` = `UI` 테이블 `ui.encounter.retry`, 예: *"아직 전부 처리하지 않았어"*). `"E — 다시 도전"`을 띄우지 않는다.
     - **⚠ 멈춰 세우지 않는다.** 모드는 `Explore` 그대로이고 한 줄이 떠 있고 키 하나가 살아 있을 뿐이다(복구 경로 불필요).
   - **⚠ 대사 창의 주인은 `DialogUI`가 정한다** — `SetDialog`(브리핑)가 언제나 이기고, 끝나면 프롬프트가 되돌아온다(`ShowPrompt`/`HidePrompt`). `Encounter`는 시퀀스가 도는지 몰라도 된다.
   - **⚠ `Fresh`에는 프롬프트가 없다.**
@@ -49,6 +49,7 @@
 - **⚠ 로드는 단일(Single)이다**(겹치면 라이트·오디오 리스너·`EventSystem`·플레이어가 둘씩). `StageBackground`만 가산이다.
 - **무대 중심은 월드 원점**이라 §11-2의 배치·이격·프레이밍, §13의 배치표 좌표가 그대로다. 씬 경계는 **좁고 시야가 막힌 통로**에만 둔다.
 - **⚠ 탐색 씬에 `CombatRig`가 올라오면 두 무버(`PlayerExploreMover`·`PlayerCombatMover`)가 같은 플레이어에 산다** — 위치의 주인은 `PlayerModeDirector`가 하나로 고른다(§11-2). `Cutscene`/`Overlay`도 거기서 정한다.
+- **`ExploreSceneBootstrap.hideRigStage`**: 켜면 리그의 `Combat/Stage`(도장 세트 · 조명 · 카메라 경계)를 끈다 — 자기 세트를 가진 탐색 씬(`Explore_Tutorial`)용.
 - **아직 안 된 것은 씬 배선 일부다** — 탐색 씬은 `Explore_Stage1` 하나뿐이고, `StageBackground_*` 씬이 없으며 `BattleScene`에서 배경을 분리하지 않았다. 코드는 전부 있다(`Encounter`·`EncounterDirector`·`BattleSceneBootstrap`·`ExploreSceneBootstrap`·`GameProgress`·`ScreenFader`·`UnlockStep`·`SequenceZoneTrigger`).
 - 상세: `docs/SceneSplit/`
 

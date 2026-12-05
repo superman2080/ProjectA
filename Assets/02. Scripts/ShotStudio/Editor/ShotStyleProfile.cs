@@ -5,14 +5,20 @@ using UnityEngine;
 namespace ShotStudio
 {
     /// <summary>
-    /// 그림 규칙의 툴 쪽 사본 — 값은 <c>docs/ArtDirection/ArtDirection.md</c>와 같아야 한다(문서가 원천).
+    /// 생성 설정. ⚠ 그림체 · 배경 태그는 여기 필드가 아니라 아트 디렉션 데이터(<see cref="ArtDirectionData"/>,
+    /// 프롬프트 블록 <c>illustration2D</c> · <c>illustrationBackground</c>)에서 읽는다 — 아래 필드는 그 파일이 없을 때만 쓰는 예비값이다.
     /// </summary>
     [CreateAssetMenu(menuName = "Shot Studio/Style Profile", fileName = "ShotStyleProfile")]
     public class ShotStyleProfile : ScriptableObject
     {
-        [Header("그림체 (ArtDirection §8)")]
+        [Header("그림체 — 예비값(원천은 ArtDirection.json)")]
         [TextArea(2, 6)] public string stylePositive;
         [TextArea(2, 6)] public string styleNegative;
+
+        public string StylePositive => ArtDirectionData.Prompt("illustration2D")?.positive ?? stylePositive;
+        public string StyleNegative => ArtDirectionData.Prompt("illustration2D")?.negative ?? styleNegative;
+        public string BackgroundTags => ArtDirectionData.Prompt("illustrationBackground")?.positive ?? backgroundTags;
+        public string BackgroundNegative => ArtDirectionData.Prompt("illustrationBackground")?.negative ?? backgroundNegative;
         [TextArea(1, 3)] public string plainBackgroundTags = "simple background, paper background";
         [TextArea(1, 3)] public string backgroundTags = "(detailed background:1.3), (scenery:1.2)";
         [TextArea(1, 3)] public string backgroundNegative = "simple background, plain background, blank background";

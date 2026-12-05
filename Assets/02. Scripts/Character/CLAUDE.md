@@ -74,3 +74,5 @@
 - ⚠ **전투 적에는 붙이지 않는다**(Animator 주인 `EnemyView`) — 대화 전용 모델에만. 튜토리얼: `Garage/Actor_Ono`(이미 연출 배우, Expressive 세트 + 강조 FullBody) · `Garage/Actor_TalkGuard`(`Enemy_HannyaYakuza` 사본에서 전투 컴포넌트 · 칼을 뺀 대화 전용 경호원, ToughGuy 세트 중 작은 몸짓 5개 — 낙하 Timeline 직전 시퀀스 `SetActive 'TalkGuard' = False`로 끈다).
 - 클립: `99. External Assets/Dialogue_Anims`(휴머노이드, Root Bake Into Pose — 제자리).
 
+### 6-5. 눈 깜빡임 (VrmAutoBlink)
+- **VRM `Blink` 표정을 민다**(키라). **표정이 비어 있는 VRM은 `blinkRenderer`에 따로 구운 블렌드셰이프(`blinkShape`, 기본 `Blink`)를 민다** — 오노(`Ono.vrm`, Charakuru 산출물)는 표정 · 블렌드셰이프가 하나도 없고 눈이 텍스처에 그려져 있어, 머리 메시 사본 `06. Models/Ono/Ono_Head_Blink.asset`에 윗눈꺼풀 선을 아랫눈꺼풀 쪽으로 눌러 내리는 셰이프를 구워 튜토리얼의 오노 배우 둘(`Actor_Ono` · `Ono_Plea`)에 끼웠다. ⚠ VRM을 다시 가져오면 사본은 안 바뀐다 — 셰이프를 다시 구워야 한다(한 번 쓴 굽기 스크립트는 저장소에 없다 — 정면 카메라로 투영한 눈꺼풀 선 안의 정점을 그 선 쪽으로 누르고, 위 피부 16px를 따라 늘인다).

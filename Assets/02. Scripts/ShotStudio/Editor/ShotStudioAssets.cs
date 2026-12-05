@@ -58,9 +58,9 @@ namespace ShotStudio
 
         private static void FillDefaults(ShotStyleProfile p)
         {
-            // ArtDirection §8
+            // 예비값 — 실제로는 ArtDirection.json의 illustration2D 블록을 읽는다(ShotStyleProfile.StylePositive)
             p.stylePositive = "score_9, score_8_up, score_7_up, source_anime, rating_safe, 1990s \\(style\\), retro artstyle, anime screencap, cel shading, flat color, limited palette, muted colors, film grain, hand-drawn";
-            p.styleNegative = "score_4, score_5, score_6, source_furry, source_pony, rating_explicit, nsfw, worst quality, low quality, signature, watermark, text, vibrant colors, saturated, glossy, shiny skin, bloom, 3d, realistic, detailed shading, gradient, glowing weapon, neon lights";
+            p.styleNegative = "score_4, score_5, score_6, source_furry, source_pony, rating_explicit, nsfw, worst quality, low quality, signature, watermark, text, vibrant colors, saturated, glossy, shiny skin, bloom, 3d, realistic, detailed shading, gradient, glowing weapon, neon lights, purple lighting, pink lighting, rim light";
             p.standClip = FirstClip("Assets/99. External Assets/Samurai_Katana/Animations/Basic/StandIdle.FBX");
 
             // ArtDirection §6-1

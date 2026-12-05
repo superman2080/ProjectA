@@ -64,6 +64,16 @@ namespace SequenceSpace
             return null;
         }
 
+        /// <summary>
+        /// 런타임에만 정해지는 대상(가산 로드된 리그의 InputHandler 등)을 <b>이미 선언된 슬롯</b>에 채운다.
+        /// 슬롯이 없으면 아무 일도 안 한다 — 에셋이 선언하지 않은 슬롯을 만들지 않는다.
+        /// </summary>
+        public void SetRuntime(string slot, UnityEngine.Object target)
+        {
+            for (int i = 0; i < entries.Length; i++)
+                if (entries[i].slot == slot) entries[i].target = target;
+        }
+
         public Transform ResolveTransform(string slot, UnityEngine.Object contextObject = null)
             => Resolve<Transform>(slot, contextObject);
 

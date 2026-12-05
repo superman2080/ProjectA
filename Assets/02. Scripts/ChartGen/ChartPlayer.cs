@@ -424,7 +424,7 @@ namespace ChartGen
 
                 // 특별 처치 후보 — 공격(연타 아님) 처치 엔트리이면서 다수 교전이거나 정예 사슬(Step 4).
                 var t = entry.template;
-                entry.enemyCue.finisher = t != null && t.Attacker == EnemySpace.Attacker.Player && !t.IsMash
+                entry.enemyCue.finisher = t != null && t.Attacker == EnemySpace.Attacker.Player && !t.AlwaysReservesFinisher
                                           && (t.EngagedCount > 1 || elite);
 
                 head = i + 1;
@@ -441,7 +441,7 @@ namespace ChartGen
         private static int NotesOf(Pattern template)
         {
             if (template == null || template.Attacker != EnemySpace.Attacker.Player) return 0;
-            return template.IsMash ? template.MashTargetHits : template.AllData.Count;
+            return template.NoteCount;
         }
 
         private void Update()

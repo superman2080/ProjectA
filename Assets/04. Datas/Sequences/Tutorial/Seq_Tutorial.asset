@@ -35,6 +35,12 @@ MonoBehaviour:
   - FaxPaper
   - CamOnoTalk
   - TalkGuard
+  - TalkOno
+  - OnoPlea
+  - CamPleaWide
+  - KiraPleaDouble
+  - OnoPleaActor
+  - SliceTargetDirector
   steps:
   - rid: 8944131839609274813
   - rid: 8944131839609274768
@@ -74,18 +80,112 @@ MonoBehaviour:
   - rid: 9060497124397155028
   - rid: 9060497124397155029
   - rid: 9060497138730926112
+  - rid: 9060497110594486407
+  - rid: 615896986546077983
+  - rid: 615896986546078019
+  - rid: 615896986546078020
+  - rid: 615896986546078021
+  - rid: 615896986546077984
+  - rid: 615896986546078039
+  - rid: 8944131932776825074
+  - rid: 8944131932776825075
+  - rid: 8944131932776825076
+  - rid: 615896986546077985
+  - rid: 615896986546077986
+  - rid: 615896986546077987
+  - rid: 8944131932776825077
+  - rid: 615896986546077988
+  - rid: 615896986546078040
+  - rid: 8944131932776825078
+  - rid: 8944131932776825107
   - rid: 8944131839609274814
   - rid: 9060497110594486406
   - rid: 9060497138730926103
-  - rid: 9060497110594486407
+  - rid: 8944131932776825079
   - rid: 9060497110594486408
+  - rid: 8944131932776825080
   - rid: 9060497138730926102
   - rid: 8944131839609274780
-  - rid: 9060497110594486410
   - rid: 9060497138730926115
   references:
     version: 2
     RefIds:
+    - rid: 615896986546077983
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1
+    - rid: 615896986546077984
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 0
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 615896986546077985
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 0.2
+    - rid: 615896986546077986
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 1
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 615896986546077987
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1
+    - rid: 615896986546077988
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: CamPleaWide
+        active: 0
+    - rid: 615896986546078019
+      type: {class: AudioFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        sourceSlot: TapeMusic
+        targetVolume: 0.35
+        duration: 2.5
+        lowPassCutoff: 1200
+        waitForEnd: 0
+        stopAtZero: 0
+    - rid: 615896986546078020
+      type: {class: PatternDrillStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        patterns: []
+        patternHandlerSlot: PatternHandler
+        targetDirectorSlot: 
+        targetAnchorSlot: OnoPleaActor
+        enemyDirectorSlot: 
+        tutorialDirectorSlot: 
+        target: {fileID: 0}
+        walkOnly: 1
+        killOnSuccess: 1
+        standOffDistance: 2.3
+        walkSpeed: 1.2
+        runToTarget: 0
+        arriveRadius: 0.15
+        turnDuration: 0.3
+        leadTime: 1.5
+        nodeInterval: 0.571
+        patternGap: 0.6
+        mashWindow: 4
+        retryDelay: 1
+    - rid: 615896986546078021
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 0.5
+    - rid: 615896986546078039
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: ScoreHud
+        active: 0
+    - rid: 615896986546078040
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: ScoreHud
+        active: 1
     - rid: 8944131839609274524
       type: {class: TutorialCueStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -103,13 +203,29 @@ MonoBehaviour:
       data:
         lines:
         - portrait: {fileID: 0}
-          speaker: "\uACBD\uD638\uC6D0"
-          text: "\u2026\uB204\uAD6C\uB0D0."
+          speaker: guard
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.bark.01
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           duration: 2.5
           guide: 0
         - portrait: {fileID: 0}
-          speaker: "\uC624\uB178"
-          text: "\uBB50, \uBB50 \uD574! \uB9C9\uC544!"
+          speaker: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.bark.02
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           duration: 3
           guide: 0
     - rid: 8944131839609274535
@@ -315,7 +431,15 @@ MonoBehaviour:
         lines:
         - portrait: {fileID: 0}
           speaker: 
-          text: "\uC544\uBB34 \uC22B\uC790\uD0A4\uB098 \uBE60\uB974\uAC8C \uC5F0\uD0C0"
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.bark.03
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           duration: 3
           guide: 1
     - rid: 8944131839609274934
@@ -370,7 +494,7 @@ MonoBehaviour:
       type: {class: DocumentStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
         action: 0
-        image: {fileID: 21300000, guid: e6e4b47be91d4684f858208cde1faaa9, type: 3}
+        content: {fileID: 11400000, guid: a318a6662b392ec4da67bb021b63e153, type: 2}
     - rid: 8944131839609275004
       type: {class: WaitInputStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -385,7 +509,7 @@ MonoBehaviour:
       type: {class: DocumentStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
         action: 1
-        image: {fileID: 0}
+        content: {fileID: 0}
     - rid: 8944131839609275006
       type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -427,41 +551,89 @@ MonoBehaviour:
       data:
         lines:
         - printTime: 0.6
-          name: "\uACBD\uD638\uC6D0"
-          script: "\uCC28\uB294 \uC2ED \uBD84 \uB4A4 \uB3C4\uCC29\uD569\uB2C8\uB2E4."
+          name: guard
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.01
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
+          expression: 
         - printTime: 1.28
-          name: "\uC624\uB178"
-          script: "\uC2ED \uBD84? \uC528\uBC1C, \uADF8 \uC0AC\uC774\uC5D0 \uBAA9
-            \uB0A0\uC544\uAC00\uBA74 \uB2C8\uAC00 \uCC45\uC784\uC9C8 \uAC70\uC57C?"
+          name: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.02
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 1
+          expression: 
         - printTime: 1.0799999
-          name: "\uACBD\uD638\uC6D0"
-          script: "\u2026\uBCF8\uBD80 \uAE08\uACE0\uC5D0 \uC190\uC744 \uB300\uC168\uC73C\uBA74,
-            \uAC01\uC624\uB294 \uD558\uC168\uC5B4\uC57C\uC8E0."
+          name: guard
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.03
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
+          expression: 
         - printTime: 1.24
-          name: "\uC624\uB178"
-          script: "\uBE4C\uB9B0 \uAC70\uB77C\uACE0, \uC774 \uC0C8\uB07C\uC57C! \uC5F0\uB9D0\uC5D0
-            \uB2E4 \uCC44\uC6CC \uB123\uC744 \uAC70\uC600\uC5B4!"
+          name: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.04
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 1
+          expression: 
         - printTime: 1.12
-          name: "\uACBD\uD638\uC6D0"
-          script: "\uC808\uC5F0\uC7A5\uC774 \uB3CC\uC558\uC2B5\uB2C8\uB2E4. \uC624\uB298
-            \uBC24 \uC548\uC5D0 \uB204\uAD70\uAC00 \uC635\uB2C8\uB2E4."
+          name: guard
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.05
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
+          expression: 
         - printTime: 1.4
-          name: "\uC624\uB178"
-          script: "\uADF8\uB7EC\uB2C8\uAE4C \uB2C8\uB4E4\uD55C\uD14C \uB3C8 \uCC98\uBC14\uB974\uB294
-            \uAC70\uC796\uC544! \uC785 \uB2E5\uCE58\uACE0 \uC9C0\uD0A4\uAE30\uB098
-            \uD574!"
+          name: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.06
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
           skipProgress: 0.75
           emphasis: 0
+          expression: 
         patternHandlerSlot: PatternHandler
     - rid: 8944131871739740237
       type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
@@ -472,6 +644,216 @@ MonoBehaviour:
       type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
         targetSlot: TalkGuard
+        active: 0
+    - rid: 8944131932776825074
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: TalkOno
+        active: 0
+    - rid: 8944131932776825075
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: OnoPlea
+        active: 1
+    - rid: 8944131932776825076
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamPleaWide
+        priority: 25
+        duration: 0
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 8944131932776825077
+      type: {class: DialogStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        lines:
+        - printTime: 1.155
+          name: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.07
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 1
+          expression: Plead
+        - printTime: 0.3
+          name: kira
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.08
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        - printTime: 1.6
+          name: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.09
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: Plead
+        - printTime: 0.455
+          name: kira
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.10
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        - printTime: 1.6
+          name: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.11
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 1
+          expression: Grudge
+        - printTime: 1.33
+          name: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.12
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 1
+          expression: Curse
+        - printTime: 0.315
+          name: kira
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.13
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        - printTime: 0.3
+          name: ono
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.14
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: Fear
+        - printTime: 0.3
+          name: kira
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: tutorial.15
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        patternHandlerSlot: PatternHandler
+    - rid: 8944131932776825078
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: KiraPleaDouble
+        active: 0
+    - rid: 8944131932776825079
+      type: {class: PatternDrillStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        patterns:
+        - {fileID: 11400000, guid: edc0252468d7c604a937b919c716cf08, type: 2}
+        patternHandlerSlot: PatternHandler
+        targetDirectorSlot: SliceTargetDirector
+        targetAnchorSlot: OnoPleaActor
+        enemyDirectorSlot: 
+        tutorialDirectorSlot: TutorialDirector
+        target: {fileID: 11400000, guid: afa94b9aadc1c93498b9f0303b3ffc10, type: 2}
+        walkOnly: 0
+        killOnSuccess: 1
+        standOffDistance: 1.4
+        walkSpeed: 4
+        runToTarget: 1
+        arriveRadius: 0.15
+        turnDuration: 0.15
+        leadTime: 1.5
+        nodeInterval: 0.571
+        patternGap: 0.6
+        mashWindow: 4
+        retryDelay: 1
+    - rid: 8944131932776825080
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: OnoPleaActor
+        active: 0
+    - rid: 8944131932776825107
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: EnemyDirector
         active: 0
     - rid: 9060497110594486400
       type: {class: PatternDrillStep, ns: SequenceSpace, asm: Assembly-CSharp}
@@ -549,7 +931,15 @@ MonoBehaviour:
       type: {class: HighlightStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
         targetSlot: Point5
-        caption: 
+        captionText:
+          m_TableReference:
+            m_TableCollectionName: 
+          m_TableEntryReference:
+            m_KeyId: 0
+            m_Key: 
+          m_FallbackState: 0
+          m_WaitForCompletion: 0
+          m_LocalVariables: []
         padding: 24
     - rid: 9060497110594486407
       type: {class: PatternDrillStep, ns: SequenceSpace, asm: Assembly-CSharp}
@@ -578,12 +968,16 @@ MonoBehaviour:
       type: {class: HighlightStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
         targetSlot: 
-        caption: 
+        captionText:
+          m_TableReference:
+            m_TableCollectionName: 
+          m_TableEntryReference:
+            m_KeyId: 0
+            m_Key: 
+          m_FallbackState: 0
+          m_WaitForCompletion: 0
+          m_LocalVariables: []
         padding: 24
-    - rid: 9060497110594486410
-      type: {class: UnlockStep, ns: SequenceSpace, asm: Assembly-CSharp}
-      data:
-        flagName: tutorial_done
     - rid: 9060497124397155017
       type: {class: PatternDrillStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
@@ -721,4 +1115,4 @@ MonoBehaviour:
     - rid: 9060497138730926115
       type: {class: LoadSceneStep, ns: SequenceSpace, asm: Assembly-CSharp}
       data:
-        sceneName: Explore_Stage1
+        sceneName: Explore_Tutorial

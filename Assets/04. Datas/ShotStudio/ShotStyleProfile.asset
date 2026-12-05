@@ -178,6 +178,32 @@ MonoBehaviour:
     - key: Sad
       weight: 0.5
     tags: empty eyes, shaded face, parted lips
+  - name: Plead
+    vrm:
+    - key: Sad
+      weight: 0.6
+    - key: Surprised
+      weight: 0.3
+    tags: (begging:1.2), pleading, (raised eyebrows:1.2), worried eyebrows, open
+      mouth, desperate
+  - name: Grudge
+    vrm:
+    - key: Angry
+      weight: 0.7
+    tags: (bitter:1.2), resentful, (angry:1.2), (glaring:1.3), (v-shaped eyebrows:1.2),
+      furrowed brow, (clenched teeth:1.3)
+  - name: Curse
+    vrm:
+    - key: Angry
+      weight: 0.9
+    tags: (furious:1.4), (hateful glare:1.3), (shouting:1.3), (open mouth:1.2), teeth,
+      (v-shaped eyebrows:1.3), furrowed brow, wrinkled nose, angry
+  - name: Fear
+    vrm:
+    - key: Surprised
+      weight: 0.9
+    tags: (terrified:1.3), scared, (wide-eyed:1.2), constricted pupils, (open mouth:1.2),
+      shocked, raised eyebrows
   gazes:
   - name: "\uC815\uBA74"
     tags: looking at viewer
@@ -221,3 +247,16 @@ MonoBehaviour:
     negativeTags: 1girl, multiple boys, visible face, blue mask, white mask, human
       eyes, eyelids, eyelashes, skin around eyes, wrinkles
     hasFace: 0
+  - prefab: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+    id: Ono
+    subjectTags: 1boy, solo, male focus, (middle-aged man:1.3), mature male, round
+      face, chubby, drooping eyes, dark circles, (short straight mustache:1.3), neatly
+      trimmed mustache, stubble, thin lips, black hair, slicked back hair, grey streaks,
+      loose bangs, (grayish-brown double-breasted suit:1.3), wide lapels, shoulder
+      pads, open jacket, wrinkled clothes, off-white collared shirt, (loose dark
+      red necktie:1.2), (gold tie clip:1.2), gold wristwatch
+    negativeTags: 1girl, multiple boys, young man, bishounen, sunglasses, tattoo,
+      gold necklace, striped suit, plaid, black suit, blue suit, long hair, full
+      beard, sweat, blood, tears, (handlebar mustache:1.3), (curled mustache:1.3),
+      upturned mustache, long mustache, pencil mustache
+    hasFace: 1

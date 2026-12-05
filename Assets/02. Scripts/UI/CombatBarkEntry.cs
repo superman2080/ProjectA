@@ -30,8 +30,8 @@ public class CombatBarkEntry : MonoBehaviour
             portrait.enabled = line.portrait != null;
         }
 
-        if (speaker != null) speaker.text = line.speaker;
-        if (text != null) text.text = line.text;
+        if (speaker != null) speaker.text = L10n.Speaker(line.speaker);
+        if (text != null) text.text = L10n.Get(line.line);
     }
 
     /// <summary>반납 — 바꾼 것을 전부 되돌린다(다음 대여가 물려받지 않게).</summary>

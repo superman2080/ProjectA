@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a91b4da7d7169344ace83abd4e50a5f, type: 3}
+  m_Name: Ono
+  m_EditorClassIdentifier: Assembly-CSharp::PortraitSet
+  defaultExpression: "\uBB34\uD45C\uC815"
+  entries:
+  - expression: "\uBB34\uD45C\uC815"
+    sprite: {fileID: 21300000, guid: cf9fb8993188c6e4897e99cc26f6e101, type: 3}
+  - expression: Plead
+    sprite: {fileID: 21300000, guid: 158a81ef857455948a2d3be28af5c595, type: 3}
+  - expression: Grudge
+    sprite: {fileID: 21300000, guid: 09f966b89fb84774893d8f752f3f19be, type: 3}
+  - expression: Curse
+    sprite: {fileID: 21300000, guid: 80038087fc446a049af7eb2149479002, type: 3}
+  - expression: Fear
+    sprite: {fileID: 21300000, guid: 73f95c2f3898ae9468ab2f440d21a074, type: 3}

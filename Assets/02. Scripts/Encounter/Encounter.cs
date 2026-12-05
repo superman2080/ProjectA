@@ -50,8 +50,7 @@ public class Encounter : MonoBehaviour
 
     [Header("Presentation")]
     [Tooltip("Retry 상태에서 다가서면 뜨는 한 줄. 기능 안내가 아니라 대사여야 한다.")]
-    [TextArea(2, 4)]
-    [SerializeField] private string retryText = "아직 전부 처리하지 않았어";
+    [SerializeField] private UnityEngine.Localization.LocalizedString retryText = new UnityEngine.Localization.LocalizedString("UI", "ui.encounter.retry");
 
     [Tooltip("아직 볼일이 남은 자리의 일렁임. Fresh와 Retry에서만 켜진다.")]
     [SerializeField] private GameObject shimmerVfx;
@@ -60,7 +59,7 @@ public class Encounter : MonoBehaviour
     public string EncounterId => encounterId;
     public int StageIndex => stageIndex;
     public string CompleteFlag => completeFlag;
-    public string RetryText => retryText;
+    public UnityEngine.Localization.LocalizedString RetryText => retryText;
 
     /// <summary>
     /// 지금 상태. <b>해금 → 완곡 → 최고 등급</b> 순서로만 갈린다.

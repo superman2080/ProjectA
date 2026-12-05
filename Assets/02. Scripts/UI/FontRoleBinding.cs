@@ -16,6 +16,16 @@ public class FontRoleBinding : MonoBehaviour
 
     void Awake() => Apply();
 
+    // 언어가 바뀌면 폰트도 다시 고른다(docs/Localization).
+    // 꺼져 있던 동안 바뀐 언어도 켜질 때 따라잡는다(docs/Localization QA BUG-1).
+    void OnEnable()
+    {
+        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
+        Apply();
+    }
+    void OnDisable() => UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
+    private void OnLocaleChanged(UnityEngine.Localization.Locale _) => Apply();
+
 #if UNITY_EDITOR
     // TMP는 OnValidate 안에서 폰트를 바꾸면 경고를 낸다 — 한 틱 미룬다.
     void OnValidate() => UnityEditor.EditorApplication.delayCall += () => { if (this != null) Apply(); };

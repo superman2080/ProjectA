@@ -1272,7 +1272,7 @@ public class CharacterActionPlayer : MonoBehaviour
         // 처치 엔트리이고 지금까지 사슬 전체가 정타일 때만. 그 외에는 마지막 키 베기가 마무리 일격이다.
         // 방어 패턴(PlayerParry)은 예전 그대로다.
         // 연타는 예외다 — 그 결정타는 창 끝의 마무리 일격이고 입력 마감(MashInputDeadline)이 그것에 묶여 있다(§2-1).
-        if (currentAttacker == EnemySpace.Attacker.Player && !info.Template.IsMash)
+        if (currentAttacker == EnemySpace.Attacker.Player && !info.Template.AlwaysReservesFinisher)
         {
             bool chainClean = enemyDirector == null || enemyDirector.ChainAllMatched;
             if (!info.Finisher || !chainClean) return;
@@ -1593,7 +1593,7 @@ public class CharacterActionPlayer : MonoBehaviour
     /// </summary>
     private void HandleExchangeCue(ExchangeCueInfo info)
     {
-        if (info.Template == null || info.Template != currentTemplate || info.Template.IsMash) return;
+        if (info.Template == null || info.Template != currentTemplate || !info.Template.HasNodeReactions) return;
         if (finalStarted) return;
 
         exchangeNodesLeft = info.NodePosition < info.NodeCount - 2;

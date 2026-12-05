@@ -165,7 +165,7 @@ public class ScoreDirector : MonoBehaviour
             // ⚠ 연타는 onsetTimes가 '창(시작·끝)' 둘뿐이고 노트 수는 목표 타수다.
             // 아래 HandlePatternComplete의 뺄셈 좌변과 같은 값을 봐야 총량과 뺄셈이 안 어긋난다.
             totalNotes += entry.template != null && entry.template.IsMash
-                ? entry.template.MashTargetHits
+                ? entry.template.NoteCount
                 : entry.onsetTimes.Length;
         }
     }
@@ -361,8 +361,7 @@ public class ScoreDirector : MonoBehaviour
         // CountChart의 총량 계산과 짝을 이룬다 — 하나만 고치면 달성도가 1을 못 넘거나 넘어 버린다.
         int nodeCount;
         if (info.Template == null) nodeCount = judgedInPattern;   // 템플릿을 모르면 뺄 것이 없다
-        else if (info.Template.IsMash) nodeCount = info.Template.MashTargetHits;
-        else nodeCount = info.Template.AllData != null ? info.Template.AllData.Count : judgedInPattern;
+        else nodeCount = info.Template.IsMash || info.Template.AllData != null ? info.Template.NoteCount : judgedInPattern;
 
         int missed = ScoreMath.MissedNotes(nodeCount, judgedInPattern);
         for (int i = 0; i < missed; i++) ApplyNote(JudgementResult.Miss);

@@ -90,9 +90,9 @@ namespace ShotStudio
             var cam = p.Camera(b.camera);
             string exprTags = face ? (expr != null ? expr.tags : p.baseExpressionTags) : "";
             // 인물은 언제나 단색 배경으로 그린다 — 배경은 그 뒤 배경 칸만 다시 그린다(QA BUG-2 · BUG-7).
-            string pos = Join(p.stylePositive, c?.subjectTags, p.plainBackgroundTags,
+            string pos = Join(p.StylePositive, c?.subjectTags, p.plainBackgroundTags,
                 exprTags, face ? job.gaze?.tags : null, b.extraTags);
-            string neg = Join(p.styleNegative, c?.negativeTags, b.extraNegative);
+            string neg = Join(p.StyleNegative, c?.negativeTags, b.extraNegative);
 
             var r = Common(job, charId, renderPath);
             r.stage = "base";
@@ -102,14 +102,14 @@ namespace ShotStudio
             r.prompt = pos; r.negative = neg;
             r.transparent = b.transparent;
             r.background = b.background && !b.transparent;
-            r.bgPrompt = Join(p.stylePositive, p.backgroundTags, b.backgroundPrompt); // 인물 태그를 넣으면 외곽에 머리칼을 덧그린다
-            r.bgNegative = Join(p.styleNegative, p.backgroundNegative, b.extraNegative);
+            r.bgPrompt = Join(p.StylePositive, p.BackgroundTags, b.backgroundPrompt); // 인물 태그를 넣으면 외곽에 머리칼을 덧그린다
+            r.bgNegative = Join(p.StyleNegative, p.BackgroundNegative, b.extraNegative);
             r.bgDenoise = p.bgImg2imgDenoise;
             r.denoise = p.img2imgDenoise;
             r.cannyWeight = p.plainCannyWeight;
             r.cannyEnd = p.plainCannyEnd;
             // 기준 그림도 얼굴은 한 번 다듬는다(약하게) — 작은 얼굴이 뭉개지지 않게.
-            r.facePrompt = face ? Join(p.stylePositive, c?.subjectTags, exprTags, job.gaze?.tags) : "";
+            r.facePrompt = face ? Join(p.StylePositive, c?.subjectTags, exprTags, job.gaze?.tags) : "";
             r.faceNegative = neg;
             r.faceDenoise = face ? 0.35f : 0f;
             return r;
@@ -123,9 +123,9 @@ namespace ShotStudio
             r.expression = e.name;
             r.basePath = baseRec.outputPath;
             r.modifiers = job.modifiers.Select(m => m.name).ToArray();
-            r.facePrompt = Join(p.stylePositive, c?.subjectTags, e.tags, job.gaze?.tags,
+            r.facePrompt = Join(p.StylePositive, c?.subjectTags, e.tags, job.gaze?.tags,
                 string.Join(", ", job.modifiers.Select(m => m.tags)), job.bookmark.extraTags);
-            r.faceNegative = Join(p.styleNegative, c?.negativeTags, job.bookmark.extraNegative);
+            r.faceNegative = Join(p.StyleNegative, c?.negativeTags, job.bookmark.extraNegative);
             r.faceDenoise = p.faceDenoise;
             return r;
         }

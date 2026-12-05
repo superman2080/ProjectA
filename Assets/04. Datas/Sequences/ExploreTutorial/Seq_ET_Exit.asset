@@ -1,0 +1,489 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b24c6db856ef0d84eb5ba1bb84cb1427, type: 3}
+  m_Name: Seq_ET_Exit
+  m_EditorClassIdentifier: Assembly-CSharp::SequenceSpace.SequenceAsset
+  holdMode: 1
+  requiredBindings:
+  - KiraDouble
+  - TalkCams
+  - CamBarWide
+  - Polaroid
+  - Cassette
+  - CamFacade
+  - SignOpen
+  - SignClosed
+  - Office
+  - FaxOgata
+  - CamFaxClose
+  - CamFaxInsert
+  - CamKiraOffice
+  - ExitTrigger
+  - BurnFx
+  steps:
+  - rid: 8944131932776825164
+  - rid: 8944131932776825165
+  - rid: 8944131932776825166
+  - rid: 8944131932776825167
+  - rid: 8944131932776825168
+  - rid: 8944131932776825169
+  - rid: 8944131932776825170
+  - rid: 8944131932776825171
+  - rid: 8944131932776825172
+  - rid: 8944131932776825173
+  - rid: 8944131932776825174
+  - rid: 8944131932776825175
+  - rid: 8944131932776825176
+  - rid: 8944131932776825177
+  - rid: 8944131932776825178
+  - rid: 8944131932776825179
+  - rid: 8944131932776825180
+  - rid: 8944131932776825181
+  - rid: 8944131932776825182
+  - rid: 8944131932776825183
+  - rid: 8944131932776825184
+  - rid: 8944131932776825185
+  - rid: 8944131932776825186
+  - rid: 8944131932776825187
+  - rid: 8944131932776825188
+  - rid: 8944131932776825189
+  - rid: 8944131932776825190
+  - rid: 8944131932776825191
+  - rid: 8944131932776825192
+  - rid: 8944131932776825193
+  - rid: 8944131932776825194
+  - rid: 8944131932776825195
+  - rid: 8944131932776825196
+  - rid: 8944131932776825197
+  - rid: 615896986546077705
+  - rid: 615896986546077706
+  - rid: 8944131932776825198
+  - rid: 615896986546077707
+  - rid: 615896986546077708
+  - rid: 8944131932776825199
+  - rid: 8944131932776825200
+  - rid: 8944131932776825201
+  - rid: 8944131932776825202
+  references:
+    version: 2
+    RefIds:
+    - rid: 615896986546077705
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: BurnFx
+        active: 1
+    - rid: 615896986546077706
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamFaxInsert
+        priority: 30
+        duration: 3.5
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 615896986546077707
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1
+    - rid: 615896986546077708
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: BurnFx
+        active: 0
+    - rid: 8944131932776825164
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: ExitTrigger
+        active: 0
+    - rid: 8944131932776825165
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: KiraDouble
+        active: 1
+    - rid: 8944131932776825166
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: TalkCams
+        active: 1
+    - rid: 8944131932776825167
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamBarWide
+        priority: 25
+        duration: 0.6
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 8944131932776825168
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: Polaroid
+        active: 1
+    - rid: 8944131932776825169
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1.6
+    - rid: 8944131932776825170
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: Polaroid
+        active: 0
+    - rid: 8944131932776825171
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 0.5
+    - rid: 8944131932776825172
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: Cassette
+        active: 1
+    - rid: 8944131932776825173
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 0.8
+    - rid: 8944131932776825174
+      type: {class: DialogStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        lines:
+        - printTime: 0.49
+          name: kira
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_exit.01
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        - printTime: 0.42000002
+          name: ogata
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_exit.02
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        patternHandlerSlot: 
+    - rid: 8944131932776825175
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: Cassette
+        active: 0
+    - rid: 8944131932776825176
+      type: {class: DialogStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        lines:
+        - printTime: 0.3
+          name: ogata
+          line:
+            m_TableReference:
+              m_TableCollectionName: Dialogue
+            m_TableEntryReference:
+              m_KeyId: 0
+              m_Key: et_exit.03
+            m_FallbackState: 0
+            m_WaitForCompletion: 0
+            m_LocalVariables: []
+          skipProgress: 0.75
+          emphasis: 0
+          expression: 
+        patternHandlerSlot: 
+    - rid: 8944131932776825177
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 0
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 8944131932776825178
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: TalkCams
+        active: 0
+    - rid: 8944131932776825179
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: CamBarWide
+        active: 0
+    - rid: 8944131932776825180
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: KiraDouble
+        active: 0
+    - rid: 8944131932776825181
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamFacade
+        priority: 26
+        duration: 0
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 8944131932776825182
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 0.3
+    - rid: 8944131932776825183
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 1
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 8944131932776825184
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1.2
+    - rid: 8944131932776825185
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: SignOpen
+        active: 0
+    - rid: 8944131932776825186
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: SignClosed
+        active: 1
+    - rid: 8944131932776825187
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1.8
+    - rid: 8944131932776825188
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 0
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 8944131932776825189
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: CamFacade
+        active: 0
+    - rid: 8944131932776825190
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: Office
+        active: 1
+    - rid: 8944131932776825191
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamFaxClose
+        priority: 27
+        duration: 0
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 8944131932776825192
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1
+    - rid: 8944131932776825193
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 1
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 8944131932776825194
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: FaxOgata
+        active: 1
+    - rid: 8944131932776825195
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 2.4
+    - rid: 8944131932776825196
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamFaxInsert
+        priority: 28
+        duration: 4
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 8944131932776825197
+      type: {class: CameraShotStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        cameraSlot: CamKiraOffice
+        priority: 29
+        duration: 4
+        ease:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 1
+            value: 1
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        restoreOnExit: 0
+    - rid: 8944131932776825198
+      type: {class: SetActiveStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        targetSlot: FaxOgata
+        active: 0
+    - rid: 8944131932776825199
+      type: {class: WaitStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        duration: 1.5
+    - rid: 8944131932776825200
+      type: {class: ScreenFadeStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        mode: 0
+        waitForFinale: 0
+        tutorialDirectorSlot: 
+        finaleTimeout: 3
+    - rid: 8944131932776825201
+      type: {class: UnlockStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        flagName: tutorial_done
+    - rid: 8944131932776825202
+      type: {class: LoadSceneStep, ns: SequenceSpace, asm: Assembly-CSharp}
+      data:
+        sceneName: Explore_Stage1

@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d564f9cbbe63e146b275f74bb6bb929, type: 3}
+  m_Name: Doc_Tutorial_Ono
+  m_EditorClassIdentifier: Assembly-CSharp::DocumentContent
+  photo: {fileID: 21300000, guid: f7c332d274505af4ead26ccd6e65e5fa, type: 3}
+  title:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.title
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  name:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.name
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  reason:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.reason
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  header:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.header
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  role:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.role
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  details:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.details
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  ruling:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.ruling
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  place:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.place
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  date:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.date
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  issuer:
+    m_TableReference:
+      m_TableCollectionName: Documents
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: doc.ono.issuer
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  references:
+    version: 2
+    RefIds: []

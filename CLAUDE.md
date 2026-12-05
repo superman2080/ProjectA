@@ -23,6 +23,7 @@ Assets/
 │   ├── BattleScene.unity           # 메인 게임플레이 씬 (구 DefaultScene — 오래된 문서는 옛 이름으로 부른다)
 │   ├── CombatRig.unity             # 탐색 씬에 가산으로 올리는 전투 일습 + 플레이어(§18)
 │   ├── Explore_Stage1.unity        # 탐색 씬(스테이지 1, §18)
+│   ├── Explore_Tutorial.unity      # 튜토리얼 귀갓길 · 술집 「拍子」 · 새벽 거절(탐색, docs/TutorialScenario/Scenario_ExploreTutorial.md)
 │   ├── Tutorial.unity              # 튜토리얼(판정 창이 넓다, §2)
 │   ├── SongSelectScene.unity       # 곡 선택 씬(FreePlay 전용, §9)
 │   ├── KeySlashTest.unity          # 키 베기 테스트 벤치(KeySlashTestBench)
@@ -34,7 +35,6 @@ Assets/
 │   ├── Pattern/
 │   │   ├── Pattern.cs               # SO - 패턴 '모양 원본'(+NodeType, PatternData)
 │   │   ├── ActivePattern.cs         # 재생 중 패턴 하나의 런타임 상태
-│   │   ├── JudgementResult.cs       # enum: Perfect/Good/Miss
 │   │   ├── PatternQueuedInfo.cs     # 큐 투입 페이로드(§7-4)
 │   │   ├── JudgeTargetInfo.cs       # 판정 대상 승계 페이로드(§6)
 │   │   ├── PatternCompletionInfo.cs # 패턴 완료 페이로드(struct)
@@ -49,6 +49,7 @@ Assets/
 │   │   ├── KeySlashInfo.cs          # 키 입력 페이로드(정타/변칙타/헛손질/연타/예정 + BPM·다음 노트 시각)
 │   │   ├── KeySlashPlayback.cs      # 키 베기 구간·배속 — 플레이어와 적 반응이 같이 부른다
 │   │   ├── Core/                    # 순수 계산(asmdef): ClipAlignment · ClipSequence · BeatClip · DuelGap · EngageSlots
+│   │   │                            #   NodeJudge(판정 창 · 키 일치) · JudgementResult(Perfect/Good/Miss)
 │   │   │                            #   ExchangePlayback · MissPairPicker · ExchangeMissPair · MashStrike · ComboRules
 │   │   │                            #   DuetTimeline · PatternEffectCue · SlashPath(검 경로, 툴 전용)
 │   │   ├── Editor/                  # PatternEditor(인스펙터) · BeatClipToolWindow · BeatClipAssign · BeatClipSync
@@ -56,6 +57,7 @@ Assets/
 │   │   └── Tests/                   # Core 유닛테스트(asmdef)
 │   ├── UI/
 │   │   ├── PatternHandler.cs        # 패턴인풋 전체 관리(판정·큐·링 스폰의 중심 허브)
+│   │   ├── Debug/JudgeRegressionRecorder.cs # 판정 회귀 기록(에디터 전용, §8)
 │   │   ├── FocusRingView.cs         # 포커스 링 뷰 — 레인 양옆에서 다가오는 표시 한 쌍(IPoolable, 임시 구현)
 │   │   ├── KeyLaneView.cs           # 레인 가운데 숫자 + 베어짐·쉐이크 반응(§4)
 │   │   ├── KeyLaneCutPiece.cs       # 베어짐 조각 하나(회전 stencil Mask 반쪽 둘)
@@ -68,12 +70,15 @@ Assets/
 │   │   ├── DialogSpeakerStyle.cs    # SO - 화자 이름 → 이름표 색(docs/DialogRestyle)
 │   │   ├── FontLibrary.cs           # SO - 폰트 역할(FontRole) → 폰트, `Resources/FontLibrary` 하나(§4-1)
 │   │   ├── FontRoleBinding.cs       # TMP 텍스트의 폰트 역할(§4-1)
+│   │   ├── DocumentContent.cs       # SO - 문서 문면(사진 + 칸별 문자열 키, §15)
+│   │   ├── DocumentSheetView.cs     # 문서 종이 한 장 그리기(프리팹 Doc_FaxSheet 루트)
 │   │   ├── CombatBarkView.cs        # 전투 대사 창(오른쪽, 3칸 · 최소 1초) + BarkLine · CombatBarkEntry(칸, §15)
 │   │   ├── ScreenFader.cs           # 씬 전환 검은 화면 + 로딩 링(Managers 안, §9-1)
 │   │   ├── TutorialDirector.cs      # 튜토리얼 씬 글루(무대 준비 · 제자리 달리기 · 첫 노드 슬로우)
 │   │   ├── TutorialHighlightView.cs # 튜토리얼 강조 링 + 한 줄 설명
 │   │   ├── DocumentView.cs          # 문서 한 장 보여 주기 · 반으로 찢기(정적 Instance, §15)
 │   │   └── Editor/PatternHandlerEditor.cs # 디버그 입력 커스텀 인스펙터(§8)
+│   ├── Localization/                # 로컬라이징(§4-2): L10n(테이블 창구) · GameProgressLocaleSelector · Editor/LocalizationTableCheck
 │   ├── SequenceSystem/              # 대사·브리핑·컷신을 에셋으로 저작·재생(§15)
 │   │   ├── SequenceAsset.cs         # SO - 시퀀스 정의(씬 참조 0개)
 │   │   ├── SequenceRunner.cs        # 씬에서 실행 + 씬 오브젝트 배선
@@ -81,7 +86,7 @@ Assets/
 │   │   ├── SequenceBindings.cs      # 슬롯 이름 → 씬 오브젝트
 │   │   ├── SequenceSlotAttribute.cs # 슬롯 이름 문자열 표시(드롭다운)
 │   │   ├── SequenceContext.cs       # 스텝이 씬 세계에 닿는 유일한 통로
-│   │   ├── SequenceZoneTrigger.cs   # 자리를 지나면 시퀀스 재생(onceFlag, §9)
+│   │   ├── SequenceZoneTrigger.cs   # 자리를 지나면 시퀀스 재생(onceFlag, §9) · requireInteract면 E로(머리 위 키캡)
 │   │   ├── Steps/                   # Wait · MoveTo · Dialog · Bark · WaitFlag · WaitInput · Timeline · LoadScene · ScreenFade
 │   │   │                            #   CameraShot · Highlight · SetActive · Unlock · PatternDrill · TutorialCue · AudioFade · Document
 │   │   └── Editor/                  # 씬 뷰 핸들 저작(SequenceRunnerEditor) + 슬롯 드롭다운
@@ -103,13 +108,14 @@ Assets/
 │   │   ├── WeaponHolder.cs          # 칼·칼집 자세(전투/납도, docs/WeaponSheathe)
 │   │   ├── CutsceneDouble.cs        # 컷신 대역 ↔ 진짜 플레이어 숨기기·넘겨주기(Timeline Activation, §15)
 │   │   ├── DialogActor.cs           # 대화 배우 — 자기 줄엔 제스처, 남의 줄엔 대기(§6-4)
+│   │   ├── PleaHandIK.cs            # 주저앉은 대화 배우의 두 손을 대상 쪽으로 뻗는 IK(튜토리얼 오노 구걸)
 │   │   ├── HandGrab/                # 컷신 대역 손 집기(§6-3): HandGrabRig · IGrabbable(+HandContact) · GrabPoint · HandGrabTrack(+Marker)
 │   │   ├── VrmAutoBlink.cs          # VRM 눈 자동 깜빡임
 │   │   ├── SpringCenterLag.cs       # VRM 스프링 본 Center 지연
 │   │   ├── KiraExpressionTest.cs    # VRM 표정 테스트(디버그)
 │   │   ├── KeySlashTestBench.cs     # KeySlashTest 씬 벤치(채보·판정 없이 키 베기)
 │   │   └── Editor/                  # PatternActionEditorWindow(3 동작) · SlashPathWindow(+.Combo) · SlashPathAnalyzer · ComboFinder
-│   │                                #   WeaponBoneBaker(+Window) · WeaponSheatheBaker · CoatLegWeightBaker(Kira 코트 웨이트)
+│   │                                #   WeaponBoneBaker(+Window) · WeaponSheatheBaker · CoatLegWeightBaker(Kira 코트 웨이트) · OgataCoatWeightBaker(오가타 코트 어깨 · 소매를 팔 뼈로) · OgataJawWeightBaker(오가타 턱을 neck → head로)
 │   ├── Slice/                       # 절단(연출 전용)
 │   │   ├── SliceSet.cs              # SO - 굽기 산출물(원본+조각 프리팹 N개+절단 평면)
 │   │   ├── SliceTargetDirector.cs   # 표적 유일 관리 지점(예약·확정·풀링)
@@ -121,7 +127,8 @@ Assets/
 │   │   └── Tests/                   # 절단 코어 유닛테스트(asmdef)
 │   ├── Camera/
 │   │   ├── CameraDirector.cs        # 유일 관리 지점 — 쉐이크 · 펀치 · 프레이밍(TargetGroup) · 인트로(스플라인)
-│   │   └── CameraCueCatalog.cs      # CameraTrigger enum + CameraCueEntry
+│   │   ├── CameraCueCatalog.cs      # CameraTrigger enum + CameraCueEntry
+│   │   └── DialogShotSwitcher.cs    # 대사 줄마다 vcam 바꾸기(화자 · 표정 → 샷, DialogUI.LineStarted)
 │   ├── Enemy/                       # 무쌍 전투(무대 · 상대 배정 · 처치 · 체력)
 │   │   ├── EnemyDirector.cs         # 유일 관리 지점(무대 배치·표적 선택·결투 계획·처치)
 │   │   ├── EnemyDirector.Explore.cs # 탐색 교전 경로(§18)
@@ -140,7 +147,8 @@ Assets/
 │   │   ├── ExploreEnemy.cs          # 탐색 씬의 적 하나(제자리/순찰 · 시야 · 사거리 · 전투 구역)
 │   │   ├── ExploreCombatDirector.cs # 탐색 교전의 유일 관리 지점(리그에 하나)
 │   │   ├── ExploreCheckpoint.cs     # 체크포인트 트리거
-│   │   └── ExploreSceneDirector.cs  # 탐색 씬 진행(체크포인트·사망 재시작·재생성·처치 기록)
+│   │   ├── ExploreSceneDirector.cs  # 탐색 씬 진행(체크포인트·사망 재시작·재생성·처치 기록)
+│   │   └── ExploreWalkArea.cs       # 탐색 걷기 영역(박스 합) — 씬에 있으면 그 안에서만 움직인다
 │   ├── Encounter/                   # 탐색 ↔ 전투 씬 오가기(§9)
 │   │   ├── Encounter.cs             # 무대 하나(+ EncounterState: Locked/Fresh/Retry/Done)
 │   │   ├── EncounterDirector.cs     # 탐색 → 전투 진입의 유일 지점
@@ -169,6 +177,7 @@ Assets/
 │   │   ├── SoundManager.cs          # SfxTrigger 요청만 받는 싱글톤(게임플레이를 모른다)
 │   │   ├── MusicPlayerBase.cs       # 음악 재생 공통부(VolumeFactor, §16)
 │   │   └── MusicPlayer.cs           # 탐색 BGM 루프 + NextBeatTime(§18)
+│   ├── ArtDirection/Editor/         # ArtDirectionData(아트 디렉션 JSON 창구) · ArtSceneCheck(장면 검사 메뉴, §13)
 │   ├── Props/Editor/                # 배경 프롭·스테이지 배치 에디터 툴(§13, 에디터 전용)
 │   ├── ShotStudio/Editor/           # Character Shot Studio(§19): 창 · ShotPoser(캡처) · ShotWebUiClient · ShotGenerator · 데이터
 │   ├── Studio/Editor/               # Pattern Studio(§17): PatternStudioWindow · StudioPanel · StudioChecks
@@ -199,6 +208,7 @@ Assets/
 │   ├── StoryProps/                  # 배경 프롭 낱개 프리팹(툴 산출물, §13)
 │   └── Target_TatamiRoll*.prefab    # 표적
 ├── 04. Datas/
+│   ├── ArtDirection/                # ArtDirection.json — 아트 디렉션 데이터 사본(팔레트 · 검사 기준 · 프롬프트 블록)
 │   ├── Patterns/Templates/          # Pattern 에셋(모양 원본, Combos/ 포함)
 │   ├── Song/                        # SongChart 에셋
 │   ├── KeySlash/                    # KeySlashSet
@@ -224,7 +234,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 | § | 주제 | 위치 |
 |---|---|---|
 | 1 · 1-1 · 2 · 3 · 7-6 · 10 · 13 | 패턴인풋 · 키 베기 · 판정 · 패턴 데이터 · 목숨 · 인프라 · 서사 | 이 파일 |
-| 2-1 · 4 · 4-1 · 8 | 연타 · 포커스 링 · 폰트 · 디버그 입력 | `Assets/02. Scripts/UI/CLAUDE.md` |
+| 2-1 · 4 · 4-1 · 4-2 · 8 | 연타 · 포커스 링 · 폰트 · 로컬라이징 · 디버그 입력 | `Assets/02. Scripts/UI/CLAUDE.md` |
 | 5 · 16 | 채보 · 진행과 종료 | `Assets/02. Scripts/ChartGen/CLAUDE.md` |
 | 6 · 6-1 · 6-2 · 6-3 · 6-4 | 캐릭터 액션 · 합 · 박 클립 라이브러리 · 손 집기 · 대화 배우 | `Assets/02. Scripts/Character/CLAUDE.md` |
 | 7 · 7-4 · 14 | Canvas 이펙트 · 패턴 월드 이펙트 · 마무리 실루엣 | `Assets/02. Scripts/Effect/CLAUDE.md` |
@@ -307,6 +317,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 
 ### 3. 패턴 데이터 모델
 **`Pattern`** (ScriptableObject, `PatternSpace`) — 패턴의 **'모양 원본'**. 진행 상태를 갖지 않는다(같은 템플릿이 동시에 둘 살 수 있다 → 상태는 `ActivePattern`).
+- **패턴 종류 `PatternKind`**(`Normal` · `Mash`, docs/NodeKindRefactor). **⚠ 새 종류는 `Pattern`의 질문 속성 `switch`(`NoteCount` · `ChartTimeCount` · `HasNodeReactions` · `AlwaysReservesFinisher`)와 `Pattern/Core/NodeJudge`(판정 창 · 키 일치), `PatternHandler`의 입력 분배(`HandleKey`)·레인 함수(`LaneShow` · `LaneKeyAt` · `LaneDropOnExpire`)에서 시작한다** — 호출부가 `IsMash`를 직접 묻지 않게. `IsMash`는 연타 고유 규칙(입력 가드 · 연타 전용 에디터 화면 · 잔여 삽입 후보 등)에만 남는다. 판정 경로를 고치면 회귀 기록(§8)으로 전후를 비교한다.
 - `PatternData[]`(각 `index` 0~8의 나열), `GetNodeType(position)`(0=Start, 마지막=End, 그 외=Progress), **클립 슬롯들**(`PlayerAttack`·`PlayerParry`·`EnemyAttack`·`EnemyFeint`·`EnemyHit`·`EnemyParry`·`EnemyDeath` — 전부 `ClipAlignment`), 노드별 콤보 변주(`comboVariants`).
 - **누가 휘두르는가(`Attacker`)와 임팩트 보정(`impactOffset`)은 패턴이 소유한다** — 모션의 성질이라 채보에 두면 같은 패턴이 엔트리마다 어긋난다(§5).
 - **교전 배치도 패턴이 든다**(`engageOffsets : List<Vector2>`, 임팩트 시점 플레이어 기준 결투 축 로컬 m — `y`=앞, `x`=오른쪽). **⚠ 리스트 길이가 곧 교전 인원이다**(`EngagedCount`). 비우면 마주보고 한 명. 자리 계산은 `Pattern/Core/EngageSlots` 하나이고 런타임과 짝 에디터가 같이 부른다. 저작은 짝 에디터의 배치 패드뿐. ⚠ **연타와 다수는 같이 못 쓴다**(`OnValidate`가 막는다). 상세: `docs/PatternMultiTarget/`
@@ -371,7 +382,8 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 ---
 
 ### 13. 서사와 배경 프롭 (Story · StoryProps)
-- **서사의 진실의 원천은 `docs/StoryRevenge/`다** — `Story_Revenge.md`(설정·줄거리·인물·스테이지 구성·미정 사항) / `Character_Brief.md`(캐릭터 겉모습 브리프, 어긋나면 `Story_Revenge.md`를 따른다). CLAUDE.md는 "어떻게 보이는가", 스토리 문서는 "왜 그렇게 보이는가"를 다룬다.
+- **그래픽의 원천은 `docs/ArtDirection/ArtDirection.md`다**(색 · 빛 · 인물 비율 · 매체별 프롬프트) — 데이터 사본 `Assets/04. Datas/ArtDirection/ArtDirection.json`을 생성 도구가 읽고, 결과물은 `Tools/ArtCheck/art_check.py` · 메뉴 `Tools/Art Direction/Scene Check`를 통과해야 쓴다. 규칙을 다른 문서에 베껴 적지 않는다.
+- **서사의 진실의 원천은 `docs/StoryRevenge/`다**(목차 `README.md`) — `Story_Revenge.md`(설정·줄거리·스테이지 구성·미정 사항) / `Characters/{인물}.md`(인물 하나에 문서 하나 — 컨셉·역할·말투·대사, **대사는 말투 규칙에서 파생**) / `Characters/Character_Brief.md`(겉모습 브리프, 어긋나면 `Story_Revenge.md`를 따른다). 스토리 문서는 새로 만들어도 이 폴더 안에 둔다. CLAUDE.md는 "어떻게 보이는가", 스토리 문서는 "왜 그렇게 보이는가"를 다룬다.
   - **⚠ 옛 스토리(심상세계 · 미오 · 카시마 · 균열/봉인 · 「등을 보인 사람」 · 「면을 쓴 자」)는 폐기됐다.** 코드·문서에 남은 그 이름들(§9 탐색 구조, §11-11 균열 등장, `StageLayoutBuilder` 배치표)은 흔적일 뿐 새 기능의 근거로 인용하지 않는다.
 - **한 줄 요약**: 1999년 12월, 일본의 가상 대도시. 스승(오가타)을 베라는 명령을 거절한 이름 없는 칼잡이 소녀 **키라**가, 가짜 이름과 자기 얼굴이 실린 절연장 한 장으로 조직(쿠로즈카파) 전체의 표적이 되는 복수극. 8곡(튜토리얼 0 + 스테이지 1~7), 연말 닷새.
 - **이야기가 장르를 설명한다**(`Story_Revenge.md` §2·§7):
@@ -385,6 +397,8 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 - **확정**(`Story_Revenge.md` §8-1): 제목 **`KILLER TUNE`** · **엔딩은 하나** · 배경은 **일본의 가상 대도시**(실제 지명 금지) · **스테이지 사이는 탐색 씬**이고 탐색 중 전투는 씬을 넘기지 않는다(§18).
 - ⚠ **새 연출은 판정을 방해하면 안 된다**(§12 색수차 규율과 같은 근거).
 - **⚠ 무대 원 안은 반드시 평면이다**(반경 8m) — 이동이 `transform.position` 대입이라 경사를 못 탄다. 경사·계단·단차는 무대 원 밖 배경으로만. 무대 중심은 월드 원점(씬의 `Stage` 오브젝트).
+- **레벨 디자인에서 식물 · 조경 · 일본풍 에셋이 필요하면 `Assets/99. External Assets/Stylized Asia RG`(`Prefabs/`)를 쓴다.**
+- **새 소품은 로컬 에셋 파이프라인으로 만든다**(무료 · 외부 전송 없음, `docs/!Guides/Guide_AssetPipeline.md`) — 있는 에셋 → 단순 형상은 Blender 직접 → 고유한 것만 TripoSG 생성, 색은 아트 디렉션 팔레트로 다시 칠하고 노멀 맵으로 디테일을 살린다. 산출물 `Assets/06. Models/Props/Pipeline/`, 스크립트 `Tools/AssetPipeline/`, Unity 마무리는 메뉴 `Tools/Asset Pipeline/Setup Imported Props`.
 - **배경 프롭은 에디터 전용 파이프라인 셋**(`Props/Editor/`, `StoryProps.EditorTools`, 빌드 제외)이다. 순서대로:
   1. `Tools/Story Props/Setup Materials` — `06. Models/Props` FBX 임포트 설정 + URP/Lit 머티리얼(`07. Materials/Props`). 멱등.
   2. `Tools/Story Props/Extract Prefabs` — FBX 하나의 여러 프롭을 낱개 프리팹(`03. Prefabs/StoryProps`)으로. 이미 있는 프리팹은 안 건드린다(씬 참조 보호).
