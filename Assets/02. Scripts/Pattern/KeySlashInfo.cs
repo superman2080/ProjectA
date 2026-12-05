@@ -60,9 +60,21 @@ namespace PatternSpace
         /// </summary>
         public readonly float NextNoteTime;
 
+        /// <summary>
+        /// 판정한 노드의 예정 시각(절대, <c>Time.time</c> 축). 헛손질·예정 시작·연타면 NaN.
+        /// 방어 노드의 접촉 시각(적 칼과 막는 칼이 만나는 순간)이 이것이다(docs/InputVariety D3).
+        /// </summary>
+        public readonly float NodeTime;
+
+        /// <summary>판정이 Perfect인가(정타·변칙타만 의미가 있다). 패리 술어 <c>KeySlashSet.IsParry</c>가 본다.</summary>
+        public readonly bool Perfect;
+
         public KeySlashInfo(int pointIndex, int pressCount, KeySlashKind kind, Pattern template, int nodePosition, bool isLastNode, float deadline,
-                            float bpm = 0f, float nextNoteTime = float.NaN, bool animates = true)
+                            float bpm = 0f, float nextNoteTime = float.NaN, bool animates = true,
+                            float nodeTime = float.NaN, bool perfect = false)
         {
+            NodeTime = nodeTime;
+            Perfect = perfect;
             Animates = animates;
             Bpm = bpm;
             NextNoteTime = nextNoteTime;

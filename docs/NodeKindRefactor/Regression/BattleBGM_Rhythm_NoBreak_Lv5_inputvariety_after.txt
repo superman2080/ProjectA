@@ -1,0 +1,83 @@
+slash Matched key=7 Combo_Attack_Combo_03 (8, 9, 5, 7)#0 last=False anim=True
+judged Combo_Attack_Combo_03 (8, 9, 5, 7)#0/4 Perfect matched=True
+exchange Combo_Attack_Combo_03 (8, 9, 5, 7)#0 input=True
+slash Matched key=8 Combo_Attack_Combo_03 (8, 9, 5, 7)#1 last=False anim=True
+judged Combo_Attack_Combo_03 (8, 9, 5, 7)#1/4 Perfect matched=True
+exchange Combo_Attack_Combo_03 (8, 9, 5, 7)#1 input=True
+slash Matched key=4 Combo_Attack_Combo_03 (8, 9, 5, 7)#2 last=False anim=True
+judged Combo_Attack_Combo_03 (8, 9, 5, 7)#2/4 Perfect matched=True
+exchange Combo_Attack_Combo_03 (8, 9, 5, 7)#2 input=True
+slash Matched key=6 Combo_Attack_Combo_03 (8, 9, 5, 7)#3 last=True anim=True
+judged Combo_Attack_Combo_03 (8, 9, 5, 7)#3/4 Good matched=True
+complete Combo_Attack_Combo_03 (8, 9, 5, 7) ok=True cancelled=False retry=False
+firstMiss
+slash OffKey key=8 Pattern(7, 4, 1)#0 last=False anim=True
+judged Pattern(7, 4, 1)#0/3 Perfect matched=False
+exchange Pattern(7, 4, 1)#0 input=True
+slash Matched key=4 Pattern(7, 4, 1)#1 last=False anim=True
+judged Pattern(7, 4, 1)#1/3 Perfect matched=True
+exchange Pattern(7, 4, 1)#1 input=True
+slash Whiff key=0 Pattern(7, 4, 1)#-1 last=False anim=True
+slash Matched key=1 Pattern(7, 4, 1)#2 last=True anim=True
+judged Pattern(7, 4, 1)#2/3 Perfect matched=True
+complete Pattern(7, 4, 1) ok=False cancelled=False retry=False
+slash Matched key=* retry(2)#0 last=False anim=True
+judged retry(2)#0/2 Perfect matched=True
+exchange retry(2)#0 input=True
+slash Matched key=* retry(2)#1 last=True anim=True
+judged retry(2)#1/2 Perfect matched=True
+complete retry(2) ok=True cancelled=False retry=True
+slash Matched key=0 Combo_Attack_Combo_02 (1, 9, 4, 4)#0 last=False anim=True
+judged Combo_Attack_Combo_02 (1, 9, 4, 4)#0/4 Good matched=True
+exchange Combo_Attack_Combo_02 (1, 9, 4, 4)#0 input=True
+firstMiss
+slash OffKey key=0 Combo_Attack_Combo_02 (1, 9, 4, 4)#1 last=False anim=True
+judged Combo_Attack_Combo_02 (1, 9, 4, 4)#1/4 Perfect matched=False
+exchange Combo_Attack_Combo_02 (1, 9, 4, 4)#1 input=True
+slash Matched key=3 Combo_Attack_Combo_02 (1, 9, 4, 4)#2 last=False anim=True
+judged Combo_Attack_Combo_02 (1, 9, 4, 4)#2/4 Perfect matched=True
+exchange Combo_Attack_Combo_02 (1, 9, 4, 4)#2 input=True
+slash Whiff key=0 Combo_Attack_Combo_02 (1, 9, 4, 4)#-1 last=False anim=True
+slash Matched key=3 Combo_Attack_Combo_02 (1, 9, 4, 4)#3 last=True anim=True
+judged Combo_Attack_Combo_02 (1, 9, 4, 4)#3/4 Perfect matched=True
+complete Combo_Attack_Combo_02 (1, 9, 4, 4) ok=False cancelled=False retry=False
+slash Matched key=* retry(2)#0 last=False anim=True
+judged retry(2)#0/2 Perfect matched=True
+exchange retry(2)#0 input=True
+slash Matched key=* retry(2)#1 last=True anim=True
+judged retry(2)#1/2 Perfect matched=True
+complete retry(2) ok=True cancelled=False retry=True
+slash Matched key=4 Pattern(4, 3, 1, 5, 7)#0 last=False anim=True
+judged Pattern(4, 3, 1, 5, 7)#0/5 Good matched=True
+exchange Pattern(4, 3, 1, 5, 7)#0 input=True
+firstMiss
+slash OffKey key=4 Pattern(4, 3, 1, 5, 7)#1 last=False anim=True
+judged Pattern(4, 3, 1, 5, 7)#1/5 Perfect matched=False
+exchange Pattern(4, 3, 1, 5, 7)#1 input=True
+slash Matched key=1 Pattern(4, 3, 1, 5, 7)#2 last=False anim=True
+judged Pattern(4, 3, 1, 5, 7)#2/5 Perfect matched=True
+exchange Pattern(4, 3, 1, 5, 7)#2 input=True
+slash Whiff key=0 Pattern(4, 3, 1, 5, 7)#-1 last=False anim=True
+slash Matched key=5 Pattern(4, 3, 1, 5, 7)#3 last=False anim=True
+judged Pattern(4, 3, 1, 5, 7)#3/5 Perfect matched=True
+exchange Pattern(4, 3, 1, 5, 7)#3 input=True
+slash Matched key=7 Pattern(4, 3, 1, 5, 7)#4 last=True anim=True
+judged Pattern(4, 3, 1, 5, 7)#4/5 Perfect matched=True
+complete Pattern(4, 3, 1, 5, 7) ok=False cancelled=False retry=False
+slash Matched key=* retry(2)#0 last=False anim=True
+judged retry(2)#0/2 Perfect matched=True
+exchange retry(2)#0 input=True
+slash Matched key=* retry(2)#1 last=True anim=True
+judged retry(2)#1/2 Good matched=True
+complete retry(2) ok=True cancelled=False retry=True
+firstMiss
+slash OffKey key=4 Pattern(3, 4, 5)#0 last=False anim=True
+judged Pattern(3, 4, 5)#0/3 Perfect matched=False
+exchange Pattern(3, 4, 5)#0 input=True
+slash Matched key=4 Pattern(3, 4, 5)#1 last=False anim=True
+judged Pattern(3, 4, 5)#1/3 Perfect matched=True
+exchange Pattern(3, 4, 5)#1 input=True
+slash Whiff key=0 Pattern(3, 4, 5)#-1 last=False anim=True
+slash Matched key=5 Pattern(3, 4, 5)#2 last=True anim=True
+judged Pattern(3, 4, 5)#2/3 Perfect matched=True
+complete Pattern(3, 4, 5) ok=False cancelled=False retry=False

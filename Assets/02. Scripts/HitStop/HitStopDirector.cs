@@ -65,6 +65,15 @@ public class HitStopDirector : MonoBehaviour
     [Min(0f)]
     [SerializeField] private float mashHitStopDuration = 0.03f;
 
+    [Tooltip("패리(방어 노드를 정타 + Perfect) — 칼이 맞부딪히는 접촉 시각에 멈추는 시간(초). 0이면 안 멈춘다(docs/InputVariety Step 6).")]
+    [Min(0f)]
+    [SerializeField] private float parryContactStopDuration = 0.05f;
+
+    [Tooltip("패리 반격 칼이 적에게 닿는 순간 멈추는 시간(초). 0이면 안 멈춘다.\n" +
+             "접촉 정지가 배우를 얼린 만큼 반격 프레임이 밀리므로 그만큼 뒤에 건다.")]
+    [Min(0f)]
+    [SerializeField] private float parryCounterStopDuration = 0.08f;
+
     /// <summary>
     /// 연타 정지가 <b>실제 타격 간격에서 차지해도 되는 최대 비율</b>. 인스펙터에 안 여는 이유는
     /// 튜닝값이 아니라 규칙이기 때문이다 — "간격의 일부만 멈춘다"가 깨지는 순간 연타는 정지 그림이 된다.
@@ -91,6 +100,7 @@ public class HitStopDirector : MonoBehaviour
         public float fireTime;
         public bool isMainImpact;   // 절단을 밀고 적까지 얼릴지
         public bool isNode;         // 노드 정타 정지 — 적도 얼리되 절단은 안 민다. 다음 입력이 오면 버린다.
+        public float duration;      // 0이면 hitStopDuration(패리 정지만 따로 든다)
     }
 
     /// <summary>직전에 실제로 발사한 시각. 너무 촘촘한 예약을 버리는 데 쓴다.</summary>
@@ -225,21 +235,37 @@ public class HitStopDirector : MonoBehaviour
         var variant = set != null ? set.Resolve(info) : null;
         if (variant?.clip == null || !variant.clip.IsUsable) return;
 
-        float impactAt = KeySlashPlayback.Resolve(variant.clip, info, Time.time, Time.deltaTime).ImpactAt;
-        Schedule(impactAt, isMainImpact: false, isNode: true);
+        var play = KeySlashPlayback.Resolve(variant.clip, info, Time.time, Time.deltaTime);
+
+        // 패리 — 접촉(튕겨내기)과 반격 칼 닿음에 짧은 정지 둘(docs/InputVariety Step 6). 반격은 접촉 정지가 민 만큼 뒤다.
+        if (KeySlashSet.IsParry(info))
+        {
+            if (parryContactStopDuration > 0f)
+                Schedule(play.ImpactAt, isMainImpact: false, isNode: true, parryContactStopDuration);
+
+            var parry = set.ResolveParry(info);
+            if (parry != null && parry.counterImpact > 0f && parryCounterStopDuration > 0f)
+            {
+                float counterAt = Time.time + Mathf.Max(parry.CounterImpact - play.From, 0f) / play.Speed;
+                Schedule(counterAt + parryContactStopDuration, isMainImpact: false, isNode: true, parryCounterStopDuration);
+            }
+            return;
+        }
+
+        Schedule(play.ImpactAt, isMainImpact: false, isNode: true);
     }
 
-    private void Schedule(float fireTime, bool isMainImpact, bool isNode = false)
+    private void Schedule(float fireTime, bool isMainImpact, bool isNode = false, float duration = 0f)
     {
         if (!hitStopEnabled) return;
 
         if (Time.time >= fireTime)
         {
-            Fire(isMainImpact, isNode);
+            Fire(isMainImpact, isNode, duration);
             return;
         }
 
-        pending.Add(new Reservation { fireTime = fireTime, isMainImpact = isMainImpact, isNode = isNode });
+        pending.Add(new Reservation { fireTime = fireTime, isMainImpact = isMainImpact, isNode = isNode, duration = duration });
     }
 
     private void HandleAllCleared()
@@ -257,7 +283,7 @@ public class HitStopDirector : MonoBehaviour
 
             var r = pending[i];
             pending.RemoveAt(i);
-            Fire(r.isMainImpact, r.isNode);
+            Fire(r.isMainImpact, r.isNode, r.duration);
         }
     }
 
@@ -269,32 +295,34 @@ public class HitStopDirector : MonoBehaviour
     ///
     /// <para><b>한쪽만 멈춰도 타격감은 성립한다.</b> 사망 클립이 없는 패턴은 적이 빠지고 플레이어만 멈춘다.</para>
     /// </summary>
-    private void Fire(bool isMainImpact, bool isNode = false)
+    private void Fire(bool isMainImpact, bool isNode = false, float duration = 0f)
     {
+        float stop = duration > 0f ? duration : hitStopDuration;
+
         // 너무 촘촘한 연타는 버린다(연장하지 않는다 — minHitStopGap 툴팁 참조).
         // ⚠ 마지막 베기는 버리지 않는다. 그것만이 절단·적 정지를 책임진다.
-        float gap = minHitStopGap > 0f ? minHitStopGap : hitStopDuration;
+        float gap = minHitStopGap > 0f ? minHitStopGap : stop;
         if (!isMainImpact && Time.time - lastFireTime < gap) return;
 
         lastFireTime = Time.time;
 
         if (actionPlayer != null)
-            actionPlayer.ApplyHitStop(hitStopDuration);
+            actionPlayer.ApplyHitStop(stop);
 
         // ⚠ 추가 스톱은 적을 얼리지 않는다. 적의 공격·사망 클립도 같은 impactAlignTime에 정렬돼 있는데
         // (§6·§11-3) 적에게는 예산도 따라잡기도 없다 — 함께 얼리면 적 쪽 정렬만 정지 시간만큼 밀린다.
         // 마지막 베기에서는 이미 임팩트가 지나간 뒤라 예전처럼 전원 정지해도 안전하다.
         if (isMainImpact && enemyDirector != null)
-            enemyDirector.ApplyHitStop(hitStopDuration, pushBurst: true);
+            enemyDirector.ApplyHitStop(stop, pushBurst: true);
 
         // 노드 정타는 맞는 순간이 같이 멈춰야 산다 — 적 키 반응은 같은 임팩트에 정렬돼 있어 함께 얼려도 둘이 같이 밀린다.
         // 절단은 안 민다(노드에는 처치가 없다).
         if (isNode && enemyDirector != null)
-            enemyDirector.ApplyHitStop(hitStopDuration, pushBurst: false);
+            enemyDirector.ApplyHitStop(stop, pushBurst: false);
 
         // 이펙트도 같은 창만큼. 캐릭터가 멈췄는데 스파크만 흐르면 "멈췄다"가 아니라
         // "캐릭터만 렉 걸렸다"로 읽힌다. 여기서도 파티클을 직접 만지지 않는다(호출은 이펙트 층에 남는다).
         if (patternEffectDirector != null)
-            patternEffectDirector.ApplyHitStop(hitStopDuration);
+            patternEffectDirector.ApplyHitStop(stop);
     }
 }

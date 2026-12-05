@@ -60,6 +60,20 @@ namespace PatternSpace
                 definitionCuts?.Clear();
             }
             public bool HasEnemyClip => enemyClip != null && enemyClip.IsUsable;
+
+            [Tooltip("패리 변주 전용(docs/InputVariety D6) — 튕겨낸 뒤 반격 칼이 적에게 닿는 프레임(클립 절대 초). clip의 ImpactTime은 튕겨내는 프레임이다.\n" +
+                     "0(또는 ImpactTime 이하)이면 반격 프레임 = ImpactTime. 적 클립(enemyClip)의 Impact가 이 프레임에 온다.")]
+            public float counterImpact;
+
+            /// <summary>반격 칼이 닿는 클립 절대 초 — <see cref="counterImpact"/>가 튕겨내기 프레임 뒤면 그것, 아니면 튕겨내기 프레임.</summary>
+            public float CounterImpact
+            {
+                get
+                {
+                    float impact = clip != null ? (clip.ImpactTime > 0f ? clip.ImpactTime : clip.StartOffset) : 0f;
+                    return counterImpact > impact ? counterImpact : impact;
+                }
+            }
         }
 
         [Serializable]
@@ -77,6 +91,10 @@ namespace PatternSpace
             [Tooltip("방어 패턴(Attacker.Enemy)에서 이 키를 누르면 나가는 막기(docs/KeyGuard). clip = 플레이어 막기,\n" +
                      "enemyClip = 그 막기에 막히는 적 공격(비우면 적 합 그대로). 절단면은 안 쓴다. 비우면 세트의 기본 방어 동작.")]
             public List<Variant> guardVariants = new List<Variant>();
+
+            [Tooltip("방어 패턴에서 이 키를 정타 + Perfect로 누르면 나가는 패리(docs/InputVariety). clip = 튕겨내고 반격하는 한 동작\n" +
+                     "(Impact = 튕겨내기, counterImpact = 반격), enemyClip = 튕겨나며 반격에 맞는 동작. 비우면 세트의 기본 패리, 그것도 없으면 막기.")]
+            public List<Variant> parryVariants = new List<Variant>();
         }
 
         [Tooltip("인덱스 = 키 - 1 (0 = 키 1 … 8 = 키 9).")]
@@ -89,7 +107,14 @@ namespace PatternSpace
                  "비우면 그 키의 베기로 폴백한다.")]
         [SerializeField] private ClipAlignment defaultGuardClip = new ClipAlignment();
 
+        [Tooltip("패리 변주가 없는 키가 쓰는 패리(docs/InputVariety D8). 비우면(clip 없음) 막기로 폴백한다.")]
+        [SerializeField] private Variant defaultParryVariant = new Variant();
+
         [NonSerialized] private Variant defaultGuardVariant;
+
+        /// <summary>세트 기본 패리. 클립이 없으면 null.</summary>
+        private Variant DefaultParryVariant =>
+            defaultParryVariant != null && defaultParryVariant.clip != null && defaultParryVariant.clip.IsUsable ? defaultParryVariant : null;
 
         /// <summary>기본 방어 동작을 감싼 변주(적 클립 없음). 배선이 없으면 null.</summary>
         private Variant DefaultGuardVariant
@@ -109,6 +134,13 @@ namespace PatternSpace
         /// </summary>
         public static bool IsGuard(in KeySlashInfo info) =>
             info.Template != null && info.Template.Attacker == EnemySpace.Attacker.Enemy;
+
+        /// <summary>
+        /// 이 입력이 패리인가(docs/InputVariety D1) — 방어 패턴의 노드를 <b>정타 + Perfect</b>로 쳤다. 판정 규칙은 안 바꾸고 이미 갈린 결과에 이름만 붙인다.
+        /// 플레이어 동작 · 적 반응 · 반격 대미지 · 연출이 전부 이 술어 하나만 묻는다.
+        /// </summary>
+        public static bool IsParry(in KeySlashInfo info) =>
+            IsGuard(info) && info.Kind == KeySlashKind.Matched && info.Perfect;
 
         /// <summary>
         /// 방어 패턴 노드 <paramref name="node"/>에서 적이 베는 동작(docs/DefenseNodeAttack D2) — <b>그 노드에 편성된 키</b>(공격이 오는 방향)의
@@ -135,17 +167,43 @@ namespace PatternSpace
         }
 
         /// <summary>
+        /// 패리 입력이 쓸 패리 변주 — 키의 패리, 없으면 세트의 기본 패리. 패리가 아니거나 둘 다 없으면 null(그때 <see cref="Resolve(in KeySlashInfo)"/>는 막기로 폴백한다).
+        /// </summary>
+        public Variant ResolveParry(in KeySlashInfo info) =>
+            IsParry(info) ? Pick(info.PointIndex, info.PressCount, SlotList.Parry) ?? DefaultParryVariant : null;
+
+        /// <summary>
+        /// 패리에서 적이 튕겨나며 반격에 맞는 동작 — 패리 변주의 적 클립, 없으면(패리 변주가 없어도) <see cref="defaultEnemyClip"/>. 둘 다 없으면 null.
+        /// ⚠ 막기 변주의 적 클립은 공격이라 여기 안 쓴다.
+        /// </summary>
+        public ClipAlignment ParryHitClipOf(Variant parry)
+        {
+            if (parry != null && parry.HasEnemyClip) return parry.enemyClip;
+            return defaultEnemyClip != null && defaultEnemyClip.IsUsable ? defaultEnemyClip : null;
+        }
+
+        /// <summary>
         /// 키 <paramref name="key"/>(0~8)의 <paramref name="pressCount"/>번째 입력에서 쓸 변주. 없으면 null.
         /// 변주가 하나면 언제나 그것이다.
         /// </summary>
         public Variant Resolve(int key, int pressCount) => Resolve(key, pressCount, guard: false);
 
         /// <param name="guard">true면 방어 변주 리스트에서 고른다(docs/KeyGuard). 기본 방어 동작 폴백은 여기서 안 한다.</param>
-        public Variant Resolve(int key, int pressCount, bool guard)
+        public Variant Resolve(int key, int pressCount, bool guard) => Pick(key, pressCount, guard ? SlotList.Guard : SlotList.Slash);
+
+        private enum SlotList { Slash, Guard, Parry }
+
+        private Variant Pick(int key, int pressCount, SlotList which)
         {
             if (keys == null || key < 0 || key >= keys.Length) return null;
 
-            var list = guard ? keys[key]?.guardVariants : keys[key]?.variants;
+            var slot = keys[key];
+            var list = which switch
+            {
+                SlotList.Guard => slot?.guardVariants,
+                SlotList.Parry => slot?.parryVariants,
+                _ => slot?.variants,
+            };
             if (list == null || list.Count == 0) return null;
 
             return list[Mathf.Abs(pressCount) % list.Count];
@@ -167,6 +225,9 @@ namespace PatternSpace
                 var combo = info.Template.ComboVariantAt(info.NodePosition);
                 if (combo != null) return combo;
             }
+            // 패리 — 키의 패리, 없으면 세트의 기본 패리. 둘 다 없으면 막기 경로로 폴백한다(docs/InputVariety D8).
+            var parry = ResolveParry(info);
+            if (parry != null) return parry;
             // 방어 패턴 — 키의 막기, 없으면 세트의 기본 방어 동작, 그것도 없으면 베기(docs/KeyGuard D2).
             if (IsGuard(info))
             {
@@ -191,6 +252,16 @@ namespace PatternSpace
             return keys[key].guardVariants;
         }
 
+        /// <summary>툴 전용 — 키 <paramref name="key"/>(0~8)의 패리 변주 리스트(수정 가능한 원본, docs/InputVariety).</summary>
+        public List<Variant> EditorParryVariants(int key)
+        {
+            EnsureSlots();
+            return keys[key].parryVariants;
+        }
+
+        /// <summary>툴 전용 — 세트 기본 패리(수정 가능한 원본).</summary>
+        public Variant EditorDefaultParryVariant => defaultParryVariant ??= new Variant();
+
         /// <summary>툴 전용 — 기본 방어 동작(수정 가능한 원본).</summary>
         public ClipAlignment EditorDefaultGuardClip => defaultGuardClip ??= new ClipAlignment();
 #endif
@@ -205,6 +276,7 @@ namespace PatternSpace
                 keys[i] ??= new Slot();
                 keys[i].variants ??= new List<Variant>();
                 keys[i].guardVariants ??= new List<Variant>();
+                keys[i].parryVariants ??= new List<Variant>();
             }
         }
 

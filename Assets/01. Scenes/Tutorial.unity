@@ -7309,6 +7309,8 @@ MonoBehaviour:
   hitStopDuration: 0.1
   minHitStopGap: 0
   mashHitStopDuration: 0.03
+  parryContactStopDuration: 0.05
+  parryCounterStopDuration: 0.08
 --- !u!114 &330585551
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -37324,6 +37326,7 @@ MonoBehaviour:
   debugMissKey: 96
   debugOffKeyKey: 97
   debugAutoPerfect: 0
+  debugAutoScript: 0
 --- !u!114 &1565592733
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -41455,6 +41458,7 @@ MonoBehaviour:
   eliteDefinition: {fileID: 0}
   matchDamage: 2
   offKeyDamage: 1
+  parryDamage: 2
   keySlashSet: {fileID: 11400000, guid: 31392b7089416604ea430b481338620f, type: 2}
   slicePositionWeight: 60
   maxAttackSpeed: 2.5

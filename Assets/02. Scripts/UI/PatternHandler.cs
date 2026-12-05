@@ -732,6 +732,7 @@ public class PatternHandler : MonoBehaviour
 #endif
 
         int position = target.CurrentPosition;
+        float nodeTime = target.ExpectedTime;
         bool matched = NodeJudge.KeyMatches(index, target.ExpectedPointIndex);
 
         if (!matched || result == JudgementResult.Miss)
@@ -759,7 +760,8 @@ public class PatternHandler : MonoBehaviour
         // 가운데 숫자 반응은 Advance 전에 — 방금 판정된 노드의 숫자를 벤다. 다음 숫자는 LateUpdate가 띄운다.
         if (keyLane != null) keyLane.Cut(KeyText(target), index, matched, result == JudgementResult.Perfect);
 
-        RaiseKeySlash(index, pressCount, matched ? KeySlashKind.Matched : KeySlashKind.OffKey, target.Template, position, isLast, animates);
+        RaiseKeySlash(index, pressCount, matched ? KeySlashKind.Matched : KeySlashKind.OffKey, target.Template, position, isLast, animates,
+                      nodeTime, result == JudgementResult.Perfect);
 
         OnJudged?.Invoke(result, index);
         OnNodeJudged?.Invoke(new NodeJudgedInfo(target.Template, position, target.NodeCount, index, result, target.IsRetry, matched));
@@ -775,13 +777,13 @@ public class PatternHandler : MonoBehaviour
     }
 
     private void RaiseKeySlash(int index, int pressCount, KeySlashKind kind, Pattern template, int position, bool isLast,
-                               bool animates = true)
+                               bool animates = true, float nodeTime = float.NaN, bool perfect = false)
     {
         var target = JudgeTarget;
         float deadline = target != null ? target.Deadline : float.NaN;
 
         OnKeySlash?.Invoke(new KeySlashInfo(index, pressCount, kind, template, position, isLast, deadline,
-                                            songBpm, NextNoteTime(position), animates));
+                                            songBpm, NextNoteTime(position), animates, nodeTime, perfect));
         OnNodeConnected?.Invoke(index, LaneWorldPosition());
     }
 

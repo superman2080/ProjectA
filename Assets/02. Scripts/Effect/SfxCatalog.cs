@@ -20,6 +20,8 @@ public enum SfxTrigger
     /// <b>판정 순간이 아니다</b> — 완료는 마지막 노드 입력이고 임팩트는 거기서 <c>goodWindow</c> + 보정만큼 뒤다.
     /// </summary>
     PatternImpact = 6,
+    /// <summary>방어 노드 패리 — 칼이 맞부딪히는 접촉 시각(docs/InputVariety D6). <c>PatternEffectDirector</c>가 예약한다.</summary>
+    Parry = 7,
 }
 
 /// <summary>

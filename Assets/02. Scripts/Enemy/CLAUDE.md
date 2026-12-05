@@ -186,6 +186,8 @@
 
 ### 11-12. 적 체력 — 처치는 체력 0, 남으면 잔여 패턴 (EnemyHealth)
 - **⚠ (docs/KeySlashCombat) 체력 단위는 대미지다** — 사슬 HP = 공격 노트 수 × `matchDamage`(2), 정타 −2 · 변칙타 −1(`offKeyDamage`). 끼울 잔여 노트 = `ceil(남은 HP / matchDamage)`. 아래의 "한 타 = 1"은 이 단위로 읽는다. 값은 `EnemyDirector.MatchDamage` 하나에서 읽는다(`ChartPlayer`가 복제하지 않는다).
+- **패리 반격은 보너스로 깎는다**(docs/InputVariety D7) — 방어 노드를 정타 + Perfect로 치면 `parryDamage`(2)가 반격 프레임에 깎인다(`SpendHealth(…, parry: true)`, 방어 패턴이어도). 체력 공식에는 없다 — 깎은 만큼 변칙타 손실이 메워져 잔여가 준다. **⚠ 체력 바닥 1**: 처치 엔트리(`killOnSuccess`)의 마지막 노드가 아니면 `owed`가 1 아래로 안 내려간다(`KillsNow`가 `owed == 0`만 봐서, 보너스로 일찍 0이 되면 마지막 노드를 놓쳐도 죽는다). 패리가 없으면 0은 대개 그 노드에서만 온다 — 예외는 노트가 남는 잔여 패턴(마지막 노드를 놓치면 예전엔 처치, 이제는 잔여 한 번 더, docs/InputVariety QA BUG-2).
+- **방어 노드의 적 공격은 예정 시각에 출발한다**(docs/InputVariety D5, `TickGuardAttacks`) — 노드 키의 적 클립(`GuardEnemyClip`)을 `노드 시각 − 리드`에 교전 상대 전원이 튼다(임팩트 = 노드 예정 시각, 리드 > 남은 시간이면 앞을 감는다, 커서 `Reservation.nextGuardNode`). 입력은 적 공격을 시작하지 않는다 — 입력 경로(`PlayKeyReaction`)와 적 합 신호는 그 노드를 건너뛰고, 패리만 튕겨나며 맞는 동작(`ParryHitClipOf`)을 반격 프레임에 건다. 마지막 노드 패리는 완료 확정이 `EnemyView.Resolve(…, parriedHit)`로 건다(막힌 칼을 끝까지 휘두르는 대신).
 - **체력 = 사슬의 공격 노트 합**(연타 = 목표 타수, 방어 = 0). `ChartPlayer.BuildCursors`가 사슬 첫머리 엔트리에 찍고(`EnemyCue.chainHealth`, `[NonSerialized]`) `EnemyDirector.BindReservation`이 그 엔트리를 배정할 때 **통째로 잡는다** — 엔트리마다 더하면 바가 사슬 도중에 다시 차오른다.
 - **Good/Perfect 한 타마다 1 감소**(`OnNodeJudged` · 연타는 `OnMashHit.Scored`). 지금 판정 대상 예약의 템플릿과 같을 때만, 0에서 멈춘다. **Miss는 안 깎는다.**
 - **처치 엔트리에서 체력 0이면 처치**다 — ⚠ `AllCorrect`를 안 본다. 방어 처치 엔트리는 체력 0 && 성공. **체력을 안 잡은 교전**(튜토리얼 드릴·디버그)은 성공 여부로 처치한다.

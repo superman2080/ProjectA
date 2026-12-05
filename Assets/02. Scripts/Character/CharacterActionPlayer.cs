@@ -154,6 +154,14 @@ public class CharacterActionPlayer : MonoBehaviour
              "0에 가까울수록 스냅(2~3프레임에 포즈가 꽂힌다).")]
     [SerializeField] private float mashCrossFadeDuration = 0.04f;
 
+    [Header("Guard · Parry (방어 노드, docs/InputVariety D4)")]
+    [Tooltip("막기·패리의 크로스페이드 하한(초). 크로스페이드 = clamp(접촉 시각까지 남은 시간, 하한, 상한) —\n" +
+             "지금 자세에서 막기 자세로 섞어 넘어가 적 칼이 닿는 프레임에 자세가 완성된다.")]
+    [SerializeField] private float guardBlendMin = 0.04f;
+
+    [Tooltip("막기·패리의 크로스페이드 상한(초).")]
+    [SerializeField] private float guardBlendMax = 0.12f;
+
     [Tooltip("연타 타격을 임팩트 프레임보다 이만큼(초) 앞에서 시작한다.\n" +
              "0이면 임팩트 포즈로 바로 스냅한다(가장 날카롭다).\n" +
              "0.05~0.10이면 칼이 임팩트를 '지나가는' 짧은 궤적이 보인다 — 스윙으로 읽힌다.\n" +
@@ -1831,15 +1839,22 @@ public class CharacterActionPlayer : MonoBehaviour
         if (finalStarted) return;
 
         // 변주는 KeySlashSet.Resolve(info) 하나가 고른다 — 콤보 패턴의 정타면 그 노드의 콤보 구간(docs/ComboPattern).
-        var alignment = keySlashSet != null ? keySlashSet.Resolve(info)?.clip : null;
+        var variant = keySlashSet != null ? keySlashSet.Resolve(info) : null;
+        var alignment = variant?.clip;
         if (alignment == null || !alignment.IsUsable) return;
 
         // 구간·배속은 적 반응과 같은 함수가 정한다 — 박/다음 노트 안에 끝나고, 마지막 노드면 임팩트가 절단 순간에 온다.
         var play = KeySlashPlayback.Resolve(alignment, info, Time.time, Time.deltaTime);
         if (play.IsEmpty) return;
 
+        // 막기·패리는 접촉 시각까지 남은 시간만큼 섞는다 — 칼이 닿는 프레임에 막기 자세가 완성된다(docs/InputVariety D4).
+        bool guard = KeySlashSet.IsGuard(info);
+        float crossFade = guard
+            ? Mathf.Clamp(play.ImpactAt - Time.time, guardBlendMin, Mathf.Max(guardBlendMin, guardBlendMax))
+            : mashCrossFadeDuration;
+
         PlaySlot(alignment.Clip, play.From, play.End - play.From, play.Speed, isSwing: true,
-                 continuesSequence: false, crossFadeOverride: mashCrossFadeDuration);
+                 continuesSequence: false, crossFadeOverride: crossFade);
 
         // 마지막 노드 적중은 임팩트 앵커에 정렬돼 있다 — 그 칼이 닿기 전에 끊기지 않게 바닥으로 건다.
         // 다른 입력이면 지운다(새 베기가 앞선 베기를 이미 끊었다).
@@ -1848,10 +1863,19 @@ public class CharacterActionPlayer : MonoBehaviour
         // 막기는 트레일을 안 켠다(docs/KeyGuard D7). 막기 클립(BlockIdle)에도 트레일 클립 이벤트가 박혀 있어서
         // 막기 동안 Animator 이벤트를 끈다 — 다음 PlaySlot이 되켠다(QA BUG-1). 클립 이벤트는 트레일 둘뿐이라 다른 연출은 안 잃는다.
         // 직전 클립이 이벤트로 켠 트레일은 그 끝 이벤트가 이제 안 오므로 여기서 끈다.
-        if (KeySlashSet.IsGuard(info))
+        if (guard)
         {
             animator.fireEvents = false;
             SendTrailMessage("StopSwordTrail");
+
+            // 패리는 튕겨낸 뒤 반격 칼질이 있다 — 그 칼이 닿을 때까지 트레일을 켠다(docs/InputVariety D6).
+            // 반격 마크가 없는 변주(막기 폴백 포함)는 칼질이 없다 — 트레일 없음.
+            if (KeySlashSet.IsParry(info) && variant != null && variant.counterImpact > 0f)
+            {
+                keySlashTrailOn = true;
+                keySlashTrailStopAt = Time.time + Mathf.Max(variant.CounterImpact - play.From, 0f) / play.Speed;
+                SendTrailMessage("StartSwordTrail");
+            }
             return;
         }
 

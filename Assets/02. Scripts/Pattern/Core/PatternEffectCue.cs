@@ -83,7 +83,14 @@ namespace PatternSpace
         /// <para>조건은 노드 결과(<see cref="EffectCondition.Always"/> = 적중 전부 · <see cref="EffectCondition.Matched"/> ·
         /// <see cref="EffectCondition.OffKey"/>)만 유효하다. <b>⚠ enum 끝에 있어야 한다</b>(서수가 직렬화 키).</para>
         /// </summary>
-        NodeImpact
+        NodeImpact,
+
+        /// <summary>
+        /// 방어 노드를 <b>패리</b>(정타 + Perfect)했을 때 칼이 맞부딪히는 순간 — 접촉 시각(docs/InputVariety D6). 칼날 불꽃 자리다.
+        /// <see cref="NodeImpact"/>처럼 <c>OnKeySlash</c>에서 예약하고 다음 입력이 오면 버린다. <see cref="PatternEffectCue.NodeIndex"/> 규칙도 같다.
+        /// <para><b>⚠ 조건은 <see cref="EffectCondition.Always"/>만 유효하다. ⚠ enum 끝에 있어야 한다</b>(서수가 직렬화 키).</para>
+        /// </summary>
+        Parry
     }
 
     /// <summary>이펙트가 붙는 기준 Transform. 실제 배선은 <c>PatternEffectDirector</c>가 든다.</summary>
@@ -292,7 +299,9 @@ namespace PatternSpace
         /// </summary>
         public bool IsConditionValidForTiming => timing == EffectTiming.NodeImpact
             ? condition == EffectCondition.Always || IsNodeCondition
-            : !IsNodeCondition;
+            : timing == EffectTiming.Parry
+                ? condition == EffectCondition.Always
+                : !IsNodeCondition;
 
         /// <summary>
         /// 이 노드 입력 결과에서 뜨는가(<see cref="EffectTiming.NodeImpact"/> 전용). <c>Always</c> = 적중 전부.
@@ -319,7 +328,8 @@ namespace PatternSpace
         /// 이 큐가 <b>시각이 아니라 사건에 붙는가</b>. true면 <see cref="ResolveTime"/>이 의미를 갖지 않으므로
         /// 예약을 만들면 안 된다 — 발사는 그 사건이 일어날 때 직접 한다.
         /// </summary>
-        public bool IsEventDriven => timing == EffectTiming.MashHit || timing == EffectTiming.NodeHit || timing == EffectTiming.NodeImpact;
+        public bool IsEventDriven => timing == EffectTiming.MashHit || timing == EffectTiming.NodeHit || timing == EffectTiming.NodeImpact
+                                     || timing == EffectTiming.Parry;
 
         /// <summary><see cref="BladeT"/>가 의미를 갖는가. 다른 앵커에서는 인스펙터·툴이 이 값을 감춘다.</summary>
         public bool UsesBlade => anchor == EffectAnchor.PlayerWeapon;

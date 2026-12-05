@@ -57,24 +57,10 @@ namespace PatternSpace
 
             float from, speed;
 
-            bool anchored = info.IsLastNode && (info.Lands || info.Kind == KeySlashKind.Scheduled) && info.Template != null && !float.IsNaN(info.Deadline);
-            if (anchored)
+            float anchor = AnchorTime(info);
+            if (!float.IsNaN(anchor))
             {
-                float toImpact = Mathf.Max(info.Deadline + info.Template.ImpactOffset - now, 0f);
-
-                // 임팩트 이후 꼬리가 '다음 노트 − 임팩트' 안에 끝나는 배속. 임팩트가 창 밖이면 맞출 수 없어 저작 배속.
-                speed = baseSpeed;
-                if (!float.IsPositiveInfinity(window) && window > toImpact + 0.0001f)
-                    speed = Mathf.Max(baseSpeed, (end - impact) / (window - toImpact));
-
-                // 시작점이 트림 앞으로 넘어가면 배속을 내려 트림 시작에서 출발한다 — 임팩트가 절단 순간에 오는 것이
-                // '다음 노트 전에 끝남'보다 이긴다(QA BUG-2). 그만큼 꼬리가 남으면 다음 입력이 끊는다.
-                from = impact - toImpact * speed;
-                if (from < trimStart)
-                {
-                    from = trimStart;
-                    if (toImpact > 0.0001f && impact > trimStart) speed = (impact - trimStart) / toImpact;
-                }
+                ImpactAnchor.Solve(trimStart, impact, end, baseSpeed, window, anchor - now, out from, out speed);
             }
             else
             {
@@ -104,6 +90,22 @@ namespace PatternSpace
 
             delay = Mathf.Max(toImpact - lead, 0f);
             skipClip = Mathf.Max(impact - toImpact * speed, trimStart) - trimStart;
+        }
+
+        /// <summary>
+        /// 임팩트 프레임을 맞출 시각. 없으면 NaN(Start부터 재생).
+        /// 마지막 노드 = <c>Deadline + ImpactOffset</c>(절단 순간) · 방어 패턴 중간 노드의 적중 = 노드 예정 시각(접촉 시각, docs/InputVariety D3).
+        /// </summary>
+        public static float AnchorTime(in KeySlashInfo info)
+        {
+            if (info.Template == null) return float.NaN;
+
+            if (info.IsLastNode && (info.Lands || info.Kind == KeySlashKind.Scheduled) && !float.IsNaN(info.Deadline))
+                return info.Deadline + info.Template.ImpactOffset;
+
+            if (info.Lands && KeySlashSet.IsGuard(info)) return info.NodeTime;
+
+            return float.NaN;
         }
 
         private static float Window(ClipAlignment a, in KeySlashInfo info, float now, float minWindow)

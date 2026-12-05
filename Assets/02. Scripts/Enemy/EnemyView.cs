@@ -1138,7 +1138,7 @@ namespace EnemySpace
         /// </param>
         public void Resolve(bool playerSucceeded, Attacker attacker, float retreatDistance, float retreatDuration,
                             Vector3 retreatTarget, ClipAlignment reaction = null, float impactTime = 0f,
-                            bool keepAttackClip = false)
+                            bool keepAttackClip = false, bool parriedHit = false)
         {
             StopWander();
 
@@ -1162,7 +1162,8 @@ namespace EnemySpace
             // 칼이 닿기 goodWindow만큼 전이라, 즉시 재생하면 리액션이 칼보다 먼저 나온다.
             // 슬롯이 비면 아래 고정 스테이트로 떨어진다(기존 동작).
             // 방어 성공(Attacker.Enemy) — 적은 막힌 자기 칼을 끝까지 휘두를 뿐 맞지 않았다. 맞는 리액션을 걸지 않는다.
-            if (keepAttackClip || (playerSucceeded && attacker == Attacker.Enemy))
+            // 단, 마지막 노드를 패리했으면(parriedHit) 튕겨나며 반격에 맞는다 — 아래 리액션 경로로 간다(docs/InputVariety Step 5).
+            if (keepAttackClip || (playerSucceeded && attacker == Attacker.Enemy && !parriedHit))
             {
                 // 상호 공격 실패 — 적은 지금 자기 칼을 내밀고 있다. 어떤 크로스페이드도 그 임팩트를 지운다
                 // (Deadline과 임팩트는 ImpactOffset밖에 안 떨어져 있어 '닿기 직전 프레임'에 튄다).

@@ -176,6 +176,9 @@ namespace EnemySpace
         [Min(1)][SerializeField] private int matchDamage = 2;
         [Tooltip("변칙타(다른 키) 한 타의 대미지.")]
         [Min(0)][SerializeField] private int offKeyDamage = 1;
+        [Tooltip("패리(방어 노드를 정타 + Perfect) 반격 한 번의 대미지(docs/InputVariety D7). 보너스다 — 사슬 HP 공식에는 없고,\n" +
+                 "깎은 만큼 변칙타 손실이 메워져 잔여 삽입이 준다. 처치 엔트리 마지막 노드 전에는 체력이 1 아래로 안 내려간다. 0이면 반격 대미지 끔.")]
+        [Min(0)][SerializeField] private int parryDamage = 2;
         [Tooltip("키 베기 클립 세트 — CharacterActionPlayer와 같은 에셋. 마지막으로 적중한 키의 절단 평면을 여기서 읽는다.")]
         [SerializeField] private KeySlashSet keySlashSet;
 
@@ -461,6 +464,16 @@ namespace EnemySpace
             /// <summary>키 반응을 재생한 노드(같은 노드의 적 합은 건너뛴다, D18). −1이면 없음.</summary>
             public int keyReactionNode = -1;
 
+            /// <summary>노드 입력 예정 시각들(절대). 방어 노드 적 공격의 예정 출발이 읽는다(docs/InputVariety D5).</summary>
+            public float[] nodeTimes;
+
+            /// <summary>예정 출발을 아직 안 본 첫 방어 노드(<see cref="TickGuardAttacks"/>의 커서). 마지막 노드는 결정타 예약이 든다.</summary>
+            public int nextGuardNode;
+
+            /// <summary>방어 패턴의 마지막 노드를 패리했다 — 적은 막힌 칼을 휘두르는 대신 튕겨나며 맞는다. 그 패리 변주(없으면 null).</summary>
+            public bool lastNodeParried;
+            public KeySlashSet.Variant lastParry;
+
             /// <summary>배정 시점에 특별 처치(플레이어 단독 연출)로 잡혔다 — 적은 견제·합 없이 가드로 선다.</summary>
             public bool finisherSolo;
 
@@ -548,6 +561,9 @@ namespace EnemySpace
 
         /// <summary>정타 한 타의 대미지. 사슬 HP(<c>ChartPlayer</c>)와 잔여 노트 수가 이 값으로 환산된다 — 복제하지 않는다.</summary>
         public int MatchDamage => Mathf.Max(matchDamage, 1);
+
+        /// <summary>패리 반격 한 번의 대미지(보너스, docs/InputVariety D7). 0이면 끔.</summary>
+        public int ParryDamage => Mathf.Max(parryDamage, 0);
 
         /// <summary>키 베기 클립 세트 — 노드 칼 닿는 순간 이펙트(<c>PatternEffectDirector</c>)가 같은 변주를 고르려고 읽는다(docs/NodeImpactEffect D5).</summary>
         public KeySlashSet KeySlashSet => keySlashSet;
@@ -1957,6 +1973,7 @@ namespace EnemySpace
                 startTime = info.StartTime,
                 firstNodeTime = info.FirstNodeTime,
                 nodeEndRel = DuelGap.NodeEndRelOf(info.NodeTimes),
+                nodeTimes = info.NodeTimes,
 
                 // 적이 공격자일 때만 적 클립을 재생한다. 플레이어가 공격자면 적은 무방비로 서 있는다.
                 // 방어 패턴의 마지막 노드도 그 키의 적 공격(docs/DefenseNodeAttack D2), 없으면 패턴의 EnemyAttack.
@@ -2318,7 +2335,7 @@ namespace EnemySpace
         /// </summary>
         private void HandleMashHit(MashHitInfo info)
         {
-            if (info.Scored) SpendHealth(info.Template, MatchDamage, Time.time); // 연타는 타격마다 적이 즉시 젖혀진다 — 바도 즉시
+            if (info.Scored) SpendHealth(info.Template, MatchDamage, Time.time, lastNode: true); // 연타는 노드가 하나다(바닥 규칙의 마지막 노드). 연타는 타격마다 적이 즉시 젖혀진다 — 바도 즉시
 
             if (currentOpponent == null || info.Template == null) return;
 
@@ -2337,7 +2354,8 @@ namespace EnemySpace
         {
             // 정타 matchDamage, 변칙타 offKeyDamage(docs/KeySlashCombat D4).
             if (info.IsHit && info.Template != null)
-                SpendHealth(info.Template, info.KeyMatched ? MatchDamage : Mathf.Max(offKeyDamage, 0), HitShowTime(info));
+                SpendHealth(info.Template, info.KeyMatched ? MatchDamage : Mathf.Max(offKeyDamage, 0), HitShowTime(info),
+                            lastNode: info.NodePosition == info.NodeCount - 1);
         }
 
         /// <summary>
@@ -2363,6 +2381,14 @@ namespace EnemySpace
             if (info.IsLastNode)
             {
                 if (info.Lands) head.lastNodeLanded = true;   // 예정 시작은 안 맞았다(D6)
+
+                // 마지막 노드 패리 — 플레이어는 예약된 PlayerParry 그대로, 적만 튕겨난다(docs/InputVariety Q2). 반응은 완료 확정(ResolveReservation)이 건다.
+                if (KeySlashSet.IsParry(info))
+                {
+                    head.lastNodeParried = true;
+                    head.lastParry = keySlashSet != null ? keySlashSet.ResolveParry(info) : null;
+                    SpendHealth(info.Template, ParryDamage, head.impactTime, lastNode: true, parry: true);
+                }
             }
             else if (info.Animates) PlayKeyReaction(info, head);
         }
@@ -2382,14 +2408,19 @@ namespace EnemySpace
             if (!guard && head.SoloFinisherClip && chainAllMatched) return;   // 특별 처치(결정타 단독) — 적은 가드로 선다
 
             var variant = head.lastVariant;
-            // 방어 — 막기 변주의 적 클립(막히는 공격)만 튼다. 없으면 적 합 그대로다 — 기본 맞는 동작으로 폴백하면 적이 공격 대신 맞는다(docs/KeyGuard D4).
+
+            // 방어 노드 — 적 공격은 입력과 무관하게 예정 시각에 이미 출발했다(TickGuardAttacks, docs/InputVariety D5).
+            // 입력이 바꾸는 것은 패리 하나 — 튕겨나며 반격에 맞는 동작. 막기(Good · 변칙타)는 적 공격을 그대로 둔다.
+            if (guard)
+            {
+                if (KeySlashSet.IsParry(info)) PlayParryReaction(info, head);
+                return;
+            }
+
             // 예정 시작은 맞은 게 아니다 — 변주에 짝 안무(적 클립)가 있을 때만 튼다. 세트 기본 맞는 동작은 적중 전용(docs/ComboAlwaysPlay D6).
-            // 방어 — 적 동작은 노드에 편성된 키가 정한다(docs/DefenseNodeAttack D2). 없으면 그 노드의 적 합으로 넘긴다(아래 return).
-            var hitClip = guard
-                ? keySlashSet.GuardEnemyClip(info.Template, info.NodePosition)
-                : info.Kind == KeySlashKind.Scheduled
-                    ? (variant != null && variant.HasEnemyClip ? variant.enemyClip : null)
-                    : keySlashSet.HitClipOf(variant);
+            var hitClip = info.Kind == KeySlashKind.Scheduled
+                ? (variant != null && variant.HasEnemyClip ? variant.enemyClip : null)
+                : keySlashSet.HitClipOf(variant);
             if (hitClip == null || variant?.clip == null || !variant.clip.IsUsable) return;
 
             float now = Time.time;
@@ -2401,6 +2432,79 @@ namespace EnemySpace
                 if (extra != null && extra != currentOpponent) extra.PlayKeyReaction(hitClip, speed, skip, delay);
 
             head.keyReactionNode = info.NodePosition;
+        }
+
+        /// <summary>
+        /// 패리 — 교전 상대 전원이 튕겨나며 반격에 맞는 동작을 재생하고, 반격 대미지(<see cref="ParryDamage"/>)가 체력을 깎는다(docs/InputVariety D6·D7).
+        /// 적 클립의 Impact가 플레이어 반격 프레임(<c>Variant.CounterImpact</c>)에 온다. 그 전까지 진행 중인 적 공격은 그대로 이어지다 반응이 끊는다.
+        /// 대미지는 클립 유무와 무관하게 들어간다(보너스 — 체력 공식에는 없다).
+        /// </summary>
+        private void PlayParryReaction(KeySlashInfo info, Reservation head)
+        {
+            float now = Time.time;
+            var parry = keySlashSet.ResolveParry(info);
+            var playerClip = parry?.clip ?? head.lastVariant?.clip;   // 패리 변주가 없으면 막기 동작이 나간다
+
+            float counterAt = now;
+            KeySlashPlayback.Play play = default;
+            bool hasPlay = playerClip != null && playerClip.IsUsable;
+            if (hasPlay)
+            {
+                play = KeySlashPlayback.Resolve(playerClip, info, now, Time.deltaTime);
+                float counter = parry != null ? parry.CounterImpact : (playerClip.ImpactTime > 0f ? playerClip.ImpactTime : playerClip.StartOffset);
+                counterAt = now + Mathf.Max(counter - play.From, 0f) / play.Speed;
+            }
+
+            SpendHealth(info.Template, ParryDamage, counterAt, info.IsLastNode, parry: true);
+            head.keyReactionNode = info.NodePosition;   // 그 노드의 적 합이 반응을 덮지 않게
+
+            var hitClip = keySlashSet.ParryHitClipOf(parry);
+            if (hitClip == null || !hasPlay) return;
+
+            var counterPlay = new KeySlashPlayback.Play(play.From, play.End, play.Speed, counterAt, play.Multiplier);
+            KeySlashPlayback.ResolveEnemy(hitClip, counterPlay, now, out float speed, out float skip, out float delay);
+
+            currentOpponent.PlayKeyReaction(hitClip, speed, skip, delay);
+            foreach (var extra in engagedOpponents)
+                if (extra != null && extra != currentOpponent) extra.PlayKeyReaction(hitClip, speed, skip, delay);
+        }
+
+        /// <summary>
+        /// 방어 노드의 적 공격을 <b>입력과 무관하게</b> 예정 시각에서 역산해 출발시킨다(docs/InputVariety D5) — 적 칼의 임팩트가 노드 예정 시각(접촉 시각)에 온다.
+        /// 와인드업이 곧 "공격이 온다"는 신호다. 리드가 남은 시간보다 길면 앞을 건너뛴다. 배속은 적 합과 같은 박 환산.
+        /// <para>노드 키에 적 클립이 없는 노드는 건너뛴다 — 그 노드는 적 합 신호(<see cref="HandleExchangeCue"/>)가 폴백으로 든다.
+        /// 마지막 노드는 결정타 예약(<c>Reservation.attack</c>)이 이미 예정 출발이다.</para>
+        /// </summary>
+        private void TickGuardAttacks()
+        {
+            if (currentOpponent == null || keySlashSet == null) return;
+
+            var head = HeadReservation();
+            if (head == null || !head.bound || head.nodeTimes == null || AttackerOf(head.template) != Attacker.Enemy) return;
+
+            float now = Time.time;
+            int last = head.nodeTimes.Length - 1;
+            while (head.nextGuardNode < last)
+            {
+                int node = head.nextGuardNode;
+                var clip = keySlashSet.GuardEnemyClip(head.template, node);
+                if (clip == null || !clip.IsUsable) { head.nextGuardNode++; continue; }
+
+                float speed = clip.Speed * BeatClip.PlaySpeed(ClipSequence.AuthoredDuration(clip), clip.Beats, SongBpm);
+                float impact = clip.ImpactTime > 0f ? clip.ImpactTime : clip.StartOffset;
+                float start = head.nodeTimes[node] - (impact - clip.StartOffset) / speed;
+                if (now < start) break;
+
+                head.nextGuardNode++;
+
+                // 이미 지난 만큼 앞을 감는다 — 임팩트는 여전히 노드 예정 시각이다. 임팩트까지 지났으면 늦은 승계라 안 튼다.
+                float skip = (now - start) * speed;
+                if (clip.StartOffset + skip >= impact && impact > clip.StartOffset) continue;
+
+                currentOpponent.PlayKeyReaction(clip, speed, skip);
+                foreach (var extra in engagedOpponents)
+                    if (extra != null && extra != currentOpponent) extra.PlayKeyReaction(clip, speed, skip);
+            }
         }
 
         private void CancelPendingKeyReactions()
@@ -2431,16 +2535,25 @@ namespace EnemySpace
         /// 한 타를 갚는다. 지금 판정 대상 예약의 패턴과 같을 때만 — 다른 패턴의 판정이 새어 들어오면 안 된다
         /// (템플릿은 페이로드에서 온다, §11-1의 부류). 체력은 0에서 멈춘다(초과 타격은 버린다).
         /// 논리 체력은 지금 줄고, 바에는 <paramref name="showAt"/>에 보인다(docs/DeferredHealthBar).
+        ///
+        /// <para><b>체력 바닥 1</b>(docs/InputVariety D7): 처치 엔트리의 마지막 노드가 아니면 1 아래로 안 내려간다 — 처치 판정(<see cref="KillsNow"/>)이
+        /// <c>owed == 0</c>만 보므로, 패리 보너스로 일찍 0이 되면 마지막 노드를 놓쳐도 죽는다. 패리가 없으면 공격 대미지 합이 체력과 같아
+        /// 0은 어차피 그 노드에서만 온다(기존 동작 불변).</para>
         /// </summary>
-        private void SpendHealth(Pattern template, int amount, float showAt)
+        /// <param name="lastNode">이 타가 그 패턴의 마지막 노드인가.</param>
+        /// <param name="parry">패리 반격 — 방어 패턴이어도 깎는다(보너스, 체력 공식에는 없다).</param>
+        private void SpendHealth(Pattern template, int amount, float showAt, bool lastNode, bool parry = false)
         {
             if (!healthTracked || owed <= 0 || template == null || amount <= 0) return;
-            if (AttackerOf(template) != Attacker.Player) return;
+            if (!parry && AttackerOf(template) != Attacker.Player) return;
 
             var head = HeadReservation();
             if (head == null || head.template != template) return;
 
-            owed = Mathf.Max(owed - amount, 0);
+            int floor = lastNode && head.cue != null && head.cue.killOnSuccess ? 0 : 1;
+            if (owed <= floor) return;
+
+            owed = Mathf.Max(owed - amount, floor);
             RaiseHealth(EnemyHealthChange.Hit, showAt);
         }
 
@@ -2467,11 +2580,11 @@ namespace EnemySpace
             // 그 노드에 키 반응(맞는 동작)이 이미 나갔다 — 반응이 이긴다(docs/KeySlashTool D18).
             if (info.NodePosition == head.keyReactionNode) return;
 
-            // 방어 패턴 — 노드 키의 적 공격이 먼저, 없으면 패턴 적 합(docs/DefenseNodeAttack D2).
-            var clip = AttackerOf(info.Template) == Attacker.Enemy && keySlashSet != null
-                ? keySlashSet.GuardEnemyClip(info.Template, info.NodePosition)
-                : null;
-            clip ??= info.ResolveClip(info.Template.EnemyExchangeClips, player: false);
+            // 방어 패턴 — 노드 키의 적 공격이 있으면 예정 출발(TickGuardAttacks)이 이미 틀었다. 없을 때만 패턴 적 합(docs/DefenseNodeAttack D2 · docs/InputVariety D5).
+            if (AttackerOf(info.Template) == Attacker.Enemy && keySlashSet != null
+                && keySlashSet.GuardEnemyClip(info.Template, info.NodePosition) != null) return;
+
+            var clip = info.ResolveClip(info.Template.EnemyExchangeClips, player: false);
             if (clip == null) return;
 
             float speed = clip.Speed * BeatClip.PlaySpeed(ClipSequence.AuthoredDuration(clip), clip.Beats, info.Bpm);
@@ -2565,8 +2678,12 @@ namespace EnemySpace
                     var lastHit = AttackerOf(r.template) == Attacker.Player && !counterLanding ? LastNodeHitClip(r) : null;
                     if (lastHit != null) reactionClip = lastHit;
 
+                    // 방어 패턴 마지막 노드를 패리했다 — 막힌 칼을 끝까지 휘두르는 대신 튕겨나며 맞는다(docs/InputVariety Step 5).
+                    bool parriedHit = playerSucceeded && r.lastNodeParried && AttackerOf(r.template) == Attacker.Enemy && keySlashSet != null;
+                    if (parriedHit) reactionClip = keySlashSet.ParryHitClipOf(r.lastParry);
+
                     opponent.Resolve(playerSucceeded, AttackerOf(r.template), retreat, retreatDuration, retreatTarget,
-                                     reactionClip, r.impactTime, counterLanding);
+                                     reactionClip, r.impactTime, counterLanding, parriedHit);
 
                     // 나머지 교전 상대도 같은 결과를 겪는다 — 한 획이 셋을 스쳤는데 하나만 젖혀지면 안 된다.
                     // ⚠ 후퇴 자리는 각자 자기 자리에서 뒤로 잡는다(대표 자리를 공유하면 셋이 한 점으로 모인다).
@@ -2578,7 +2695,7 @@ namespace EnemySpace
                             extra.transform.position, -extra.transform.forward, Center, stageRadius, retreat);
 
                         extra.Resolve(playerSucceeded, AttackerOf(r.template), retreat, retreatDuration, extraTarget,
-                                      reactionClip, r.impactTime, counterLanding);
+                                      reactionClip, r.impactTime, counterLanding, parriedHit);
                     }
 
                     // 반응 통지 — 판정은 EnemyView.Resolve의 parried 식과 '같은 retreat 값'을 본다.
@@ -3060,6 +3177,7 @@ namespace EnemySpace
         void Update()
         {
             TickHealthSet();
+            TickGuardAttacks();
             TickHealthDisplay();
             RecycleDissolved();
             RecycleDebris();

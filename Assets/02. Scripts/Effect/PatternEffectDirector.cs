@@ -117,6 +117,9 @@ public class PatternEffectDirector : MonoBehaviour
 
     private readonly List<NodeImpactShot> nodeImpacts = new List<NodeImpactShot>();
 
+    // 패리 효과음(SfxTrigger.Parry) 예약 — 접촉 시각. nodeImpacts와 같은 취소 규칙(다음 입력이 지운다, docs/InputVariety Step 6). NaN = 없음.
+    private float parrySfxAt = float.NaN;
+
     /// <summary>정타 피 튀김을 다음 노트보다 이만큼(초) 먼저 낸다 — 다음 입력(Good 창 0.1초만큼 일찍 올 수 있다)이 예약을 지우기 전에.</summary>
     private const float MatchedHitLead = 0.1f;
 
@@ -407,6 +410,7 @@ public class PatternEffectDirector : MonoBehaviour
         if (!info.Animates) return;
 
         nodeImpacts.Clear();
+        parrySfxAt = float.NaN;
 
         if (!effectsEnabled || !info.Lands || info.Kind == KeySlashKind.Mash || info.Template == null) return;
 
@@ -419,6 +423,10 @@ public class PatternEffectDirector : MonoBehaviour
 
         float impactAt = KeySlashPlayback.Resolve(variant.clip, info, Time.time, Time.deltaTime).ImpactAt;
         bool matched = info.Kind == KeySlashKind.Matched;
+
+        // 패리 — 칼이 맞부딪히는 접촉 시각(= 막기·패리 클립의 Impact, docs/InputVariety D3)에 쇳소리와 Parry 큐.
+        bool parry = KeySlashSet.IsParry(info);
+        if (parry) parrySfxAt = impactAt;
 
         if (matched && matchedHitCue != null && matchedHitCue.IsUsable
             && info.Template.Attacker == Attacker.Player && !info.Template.HasCombo)
@@ -435,8 +443,10 @@ public class PatternEffectDirector : MonoBehaviour
         for (int i = 0; i < cues.Count; i++)
         {
             var cue = cues[i];
-            if (cue == null || !cue.IsUsable || cue.Timing != EffectTiming.NodeImpact) continue;
-            if (!cue.IsConditionValidForTiming || !cue.AppliesToNode(info.NodePosition) || !cue.MatchesNode(matched)) continue;
+            if (cue == null || !cue.IsUsable || !cue.IsConditionValidForTiming || !cue.AppliesToNode(info.NodePosition)) continue;
+            bool fires = cue.Timing == EffectTiming.NodeImpact ? cue.MatchesNode(matched)
+                       : cue.Timing == EffectTiming.Parry && parry;
+            if (!fires) continue;
 
             nodeImpacts.Add(new NodeImpactShot { cue = cue, fireTime = impactAt + cue.TimeOffset });
         }
@@ -445,6 +455,7 @@ public class PatternEffectDirector : MonoBehaviour
     private void HandleAllCleared()
     {
         nodeImpacts.Clear();
+        parrySfxAt = float.NaN;
         reservations.Clear();
         runs.Clear();
 
@@ -459,6 +470,12 @@ public class PatternEffectDirector : MonoBehaviour
         if (frozen && Time.time >= freezeUntil) Unfreeze();
 
         float now = Time.time;
+
+        if (!float.IsNaN(parrySfxAt) && now >= parrySfxAt)
+        {
+            parrySfxAt = float.NaN;
+            SfxManager.Instance.Play(SfxTrigger.Parry);
+        }
 
         for (int i = nodeImpacts.Count - 1; i >= 0; i--)
         {

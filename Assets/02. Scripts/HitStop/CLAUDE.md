@@ -13,6 +13,7 @@
 - **연출 토글**: `HitStopDirector.hitStopEnabled`, `CameraDirector`의 `shakeEnabled`/`punchEnabled`/`framingEnabledOption`/`introEnabled`. 전부 인스펙터 bool이며 끄면 해당 층만 죽는다.
 - **`EnemyView.ApplyHitStop`은 새 `burstTime`을 반환하고 `EnemyDirector`가 그걸로 `PendingKill.burstTime`을 갱신한다.** **갱신을 빠뜨리면 클립이 도는 중에 먼저 갈라진다.**
 - **노드 정타도 멈춘다**(`nodeHitStopEnabled`, 기본 켜짐) — `OnKeySlash`의 정타(마지막 노드·연타 제외)를 그 칼이 닿는 순간(`KeySlashPlayback.Resolve(...).ImpactAt`, 적 키 반응·`NodeImpact` 이펙트와 같은 식)에 예약해 플레이어와 교전 중인 적을 같이 얼린다(절단은 안 민다). ⚠ 다음 키 입력이 오면 아직 안 뜬 노드 정지를 버린다(그 베기가 끊겨 칼이 안 닿는다). 마지막 노드는 패턴 성공 정지(메인)가 맡는다. 촘촘하면 `minHitStopGap`이 버린다.
+- **패리는 정지가 둘이다**(docs/InputVariety Step 6) — 접촉 시각(`parryContactStopDuration`)과 반격 프레임(`parryCounterStopDuration`, 패리 변주에 반격 마크가 있을 때 · 접촉 정지만큼 뒤에 건다). 노드 정지와 같은 취소 규칙. 반격 대미지의 체력 바 표시는 접촉 정지만큼 이를 수 있다(0.05초).
 - **카메라는 히트스톱에 멈추지 않는다** — 예전의 카메라 잠금(`CameraDirector.HoldForHitStop`, Brain 끄기 · 큐 미루기)은 삭제됐다. 쉐이크·펀치·프레이밍은 제 시각에 그대로 돈다. 멈추는 것은 배우와 파티클뿐이다.
 - **카메라 펀치는 `CameraDirector`가 낸다**(`CameraCueEntry.punchFovDelta`/`punchDuration`). `HitStopDirector`는 카메라를, `CameraDirector`는 애니메이터를 안 만진다. 펀치는 **`Lens.FieldOfView`에만** 건다(돌리에 걸면 `GroupFraming`과 싸운다). `DollyOnly`의 "Zoom 금지"는 상시 프레이밍 얘기지 0.1초 전환이 아니다.
 - **월드 이펙트도 같은 창만큼 언다**(§7-4). `PatternEffectDirector.ApplyHitStop`이 활성 뷰의 `simulationSpeed`를 0으로 내렸다가 각 큐의 `speed`로 되돌린다(큐마다 배속이 달라 복귀값을 뷰가 든다). `HitStopDirector`는 파티클을 직접 안 만진다.

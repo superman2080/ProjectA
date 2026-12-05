@@ -47,9 +47,12 @@ public class KeySlashToolWindow : StudioPanel
     private int editKey = -1;
     private int editIndex = -1;            // -1 = 새 변주(리스트 끝에 추가)
     private bool scrubEnemy;               // 스크러버가 적 클립 시간축을 움직이는가
-    private bool guardMode;                // 방어 변주(방어 패턴의 막기)를 편집하는가(docs/KeyGuard)
+    private int listMode;                  // 0 베기 · 1 방어(docs/KeyGuard) · 2 패리(docs/InputVariety)
+    private bool guardMode => listMode != 0;   // 방어 패턴 쪽 변주(막기·패리) — 절단이 없다
+    private bool parryMode => listMode == 2;
     private AnimationClip pClip, eClip;
     private float pStart, pEnd, pImpact, pSpeed = 1f, beats = KeySlashPlayback.DefaultBeats;
+    private float pCounter;                // 패리 반격 마크(클립 절대 초, 0 = 없음 — 반격 = Impact)
     private float eStart, eEnd, eImpact, eSpeed = 1f;
     private readonly List<float> extras = new List<float>();
 
@@ -108,7 +111,12 @@ public class KeySlashToolWindow : StudioPanel
     }
 
     /// <summary>지금 모드의 변주 리스트 — 베기 또는 방어(docs/KeyGuard).</summary>
-    private List<KeySlashSet.Variant> Variants(int key) => guardMode ? set.EditorGuardVariants(key) : set.EditorVariants(key);
+    private List<KeySlashSet.Variant> Variants(int key) => listMode switch
+    {
+        1 => set.EditorGuardVariants(key),
+        2 => set.EditorParryVariants(key),
+        _ => set.EditorVariants(key),
+    };
 
     private EnemyDefinition PreviewEnemy => definitions.FirstOrDefault(d => !excluded.Contains(d));
 
@@ -167,9 +175,11 @@ public class KeySlashToolWindow : StudioPanel
         EditorGUILayout.LabelField("키 배정", EditorStyles.boldLabel);
 
         // 베기 / 방어 — 방어 = 방어 패턴(Attacker.Enemy)에서 키를 누르면 나가는 막기(docs/KeyGuard).
-        int mode = GUILayout.Toolbar(guardMode ? 1 : 0, new[] { "베기", "방어 (방어 패턴)" });
-        if ((mode == 1) != guardMode) { guardMode = mode == 1; CloseEdit(); }
-        if (guardMode) DrawDefaultGuard();
+        // 패리 = 방어 패턴에서 정타 + Perfect로 누르면 나가는 튕겨내기 + 반격(docs/InputVariety).
+        int mode = GUILayout.Toolbar(listMode, new[] { "베기", "방어 (방어 패턴)", "패리 (방어 · Perfect)" });
+        if (mode != listMode) { listMode = mode; CloseEdit(); }
+        if (listMode == 1) DrawDefaultGuard();
+        if (parryMode) DrawDefaultParry();
 
         for (int key = 0; key < KeySlashSet.KeyCount; key++)
         {
@@ -184,7 +194,7 @@ public class KeySlashToolWindow : StudioPanel
 
                     if (variants.Count == 0)
                     {
-                        if (guardMode) EditorGUILayout.LabelField("(기본 방어 동작)", GUILayout.Width(110f));
+                        if (guardMode) EditorGUILayout.LabelField(parryMode ? "(기본 패리)" : "(기본 방어 동작)", GUILayout.Width(110f));
                         if (GUILayout.Button("배정", GUILayout.Width(150f))) BeginEdit(key, -1);
                     }
                     else if (GUILayout.Button("+ 애니메이션 추가", GUILayout.Width(150f))) BeginEdit(key, -1);
@@ -226,6 +236,19 @@ public class KeySlashToolWindow : StudioPanel
         AssetDatabase.SaveAssetIfDirty(set);
     }
 
+    /// <summary>
+    /// 패리 변주가 없는 키가 쓰는 세트 기본 패리(docs/InputVariety D8). 마크(Impact · 반격)가 필요해 KeySlashSet 인스펙터의 <c>defaultParryVariant</c>에서 편집한다.
+    /// </summary>
+    private void DrawDefaultParry()
+    {
+        var parry = set.EditorDefaultParryVariant;
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            EditorGUILayout.LabelField("기본 패리", parry.clip?.Clip != null ? Summary(parry) : "없음 — 패리 변주가 없는 키는 막기로 폴백");
+            if (GUILayout.Button("인스펙터에서 편집", GUILayout.Width(120f))) Selection.activeObject = set;
+        }
+    }
+
     private string Summary(KeySlashSet.Variant v)
     {
         var c = v.clip;
@@ -237,6 +260,7 @@ public class KeySlashToolWindow : StudioPanel
         string cuts = v.HasBladePlanes
             ? $"절단 {string.Join("/", (v.definitionCuts ?? new List<KeySlashSet.DefinitionCut>()).Where(d => d?.definition != null).Select(d => $"{d.definition.name} {d.planes?.Length ?? 0}면"))}"
             : "절단 미굽힘";
+        if (parryMode) return $"{player} 반격 {v.CounterImpact:0.000}  ↔  {(v.HasEnemyClip ? v.enemyClip.Clip.name : "세트 기본 맞는 동작")}";
         if (guardMode) return $"{player}  ↔  {(v.HasEnemyClip ? v.enemyClip.Clip.name : "적 합 그대로")}";
         return $"{player}  ↔  {enemy}   임팩트 1+{Mathf.Max(extra, 0)}   {cuts}";
     }
@@ -263,10 +287,11 @@ public class KeySlashToolWindow : StudioPanel
             pSpeed = c.RawSpeed > 0f ? c.RawSpeed : 1f;
             beats = c.Beats > 0f ? c.Beats : KeySlashPlayback.DefaultBeats;
             extras.AddRange(c.EditorExtraImpactTimes);
+            pCounter = v.counterImpact;
         }
         else
         {
-            pClip = null; pStart = pEnd = pImpact = 0f; pSpeed = 1f; beats = KeySlashPlayback.DefaultBeats;
+            pClip = null; pStart = pEnd = pImpact = pCounter = 0f; pSpeed = 1f; beats = KeySlashPlayback.DefaultBeats;
         }
 
         if (v != null && v.enemyClip != null && v.enemyClip.Clip != null)
@@ -311,7 +336,7 @@ public class KeySlashToolWindow : StudioPanel
             using (new EditorGUILayout.HorizontalScope())
             {
                 string what = editIndex >= 0 ? $"변주 #{editIndex}" : $"변주 #{Variants(editKey).Count} (새로 추가)";
-                EditorGUILayout.LabelField($"마크 편집 — 키 {editKey + 1} ({Directions[editKey]}) · {(guardMode ? "방어 " : "")}{what}", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField($"마크 편집 — 키 {editKey + 1} ({Directions[editKey]}) · {(parryMode ? "패리 " : guardMode ? "방어 " : "")}{what}", EditorStyles.boldLabel);
                 if (GUILayout.Button("취소", GUILayout.Width(60f))) { CloseEdit(); return; }
             }
 
@@ -324,7 +349,7 @@ public class KeySlashToolWindow : StudioPanel
             DrawCandidates();
             using (new EditorGUILayout.HorizontalScope())
             {
-                var newE = (AnimationClip)EditorGUILayout.ObjectField(guardMode ? "막히는 적 공격" : "적 클립", eClip, typeof(AnimationClip), false);
+                var newE = (AnimationClip)EditorGUILayout.ObjectField(parryMode ? "튕겨나며 맞는 적" : guardMode ? "막히는 적 공격" : "적 클립", eClip, typeof(AnimationClip), false);
                 if (newE != eClip) { eClip = newE; FillDefaults(eClip, out eStart, out eEnd, out eImpact, out eSpeed); }
             }
             if (EditorGUI.EndChangeCheck()) ClearCutPreview();
@@ -368,6 +393,7 @@ public class KeySlashToolWindow : StudioPanel
     {
         pClip = clip;
         FillDefaults(pClip, out pStart, out pEnd, out pImpact, out pSpeed);
+        pCounter = 0f;
         extras.Clear();
         autoImpactMessage = null;
     }
@@ -431,11 +457,14 @@ public class KeySlashToolWindow : StudioPanel
         speed = 1f;
     }
 
+    // 적 임팩트가 맞춰지는 플레이어 프레임 — 패리는 반격 마크(적이 반격에 맞는다), 그 외 판정 임팩트.
+    private float PlayerAnchor => parryMode && pCounter > ImpactOr(pImpact, pStart) ? pCounter : ImpactOr(pImpact, pStart);
+
     private float EnemyTime(float playerTime) =>
-        ImpactOr(eImpact, eStart) + (playerTime - ImpactOr(pImpact, pStart)) * (eSpeed / Mathf.Max(pSpeed, 0.01f));
+        ImpactOr(eImpact, eStart) + (playerTime - PlayerAnchor) * (eSpeed / Mathf.Max(pSpeed, 0.01f));
 
     private float PlayerTime(float enemyTime) =>
-        ImpactOr(pImpact, pStart) + (enemyTime - ImpactOr(eImpact, eStart)) * (pSpeed / Mathf.Max(eSpeed, 0.01f));
+        PlayerAnchor + (enemyTime - ImpactOr(eImpact, eStart)) * (pSpeed / Mathf.Max(eSpeed, 0.01f));
 
     private static float ImpactOr(float impact, float start) => impact > 0f ? impact : start;
 
@@ -505,6 +534,19 @@ public class KeySlashToolWindow : StudioPanel
             EditorGUILayout.LabelField($"{bpm:0} BPM에서 배속 x{speed:0.00} (다음 노트가 더 가까우면 더 빨라진다)", EditorStyles.miniLabel);
         }
 
+        // 패리 — Impact = 튕겨내기(접촉), 반격 마크 = 반격 칼이 닿는 프레임(적 클립 임팩트가 여기 맞는다, docs/InputVariety D6).
+        if (parryMode)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                pCounter = Mathf.Clamp(EditorGUILayout.FloatField("반격 마크 (clip s, 0 = Impact)", pCounter), 0f, pClip.length);
+                if (GUILayout.Button("지금 프레임", GUILayout.Width(80f))) pCounter = preview.Scrub;
+                if (pCounter > 0f && GUILayout.Button("이동", GUILayout.Width(44f))) { preview.Playing = false; preview.Scrub = pCounter; }
+            }
+            if (pCounter > 0f && pCounter <= ImpactOr(pImpact, pStart))
+                EditorGUILayout.HelpBox("반격 마크가 Impact(튕겨내기) 이전이라 무시됩니다 — 반격 = Impact.", MessageType.Warning);
+        }
+
         EditorGUILayout.LabelField("추가 임팩트 (앞선 칼질 — 판정 임팩트보다 앞이어야 한다)");
         for (int i = 0; i < extras.Count; i++)
         {
@@ -533,7 +575,9 @@ public class KeySlashToolWindow : StudioPanel
         if (pImpact > 0f && extras.Any(t => t >= pImpact || t <= pStart))
             EditorGUILayout.HelpBox("판정 임팩트 뒤(또는 Start 앞)의 추가 임팩트는 절단에서 빠집니다 — 판정 임팩트가 마지막 베기입니다.", MessageType.Warning);
 
-        if (guardMode && eClip == null)
+        if (parryMode && eClip == null)
+            EditorGUILayout.HelpBox("적 클립이 없으면 적은 세트 기본 맞는 동작(defaultEnemyClip)으로 튕겨납니다. 반격 대미지는 그대로 들어갑니다.", MessageType.Info);
+        else if (guardMode && eClip == null)
             EditorGUILayout.HelpBox("적 공격이 없으면 적은 그 노드의 적 합을 그대로 재생합니다.", MessageType.Info);
         else if (guardMode && eImpact <= 0f)
             EditorGUILayout.HelpBox("적 임팩트(칼이 막기에 닿는 프레임)가 없습니다 — 트림 시작이 닿는 순간으로 쓰입니다.", MessageType.Warning);
@@ -698,6 +742,8 @@ public class KeySlashToolWindow : StudioPanel
         variant.enemyClip ??= new ClipAlignment();
         if (eClip != null) variant.enemyClip.EditorAssign(eClip, eStart, Mathf.Max(eEnd - eStart, 0f), eImpact, eSpeed);
         else variant.enemyClip = new ClipAlignment();
+
+        variant.counterImpact = parryMode ? pCounter : 0f;
 
         if (bake) BakeVariant(variant, editKey, editIndex);
         else if (cutsStale)

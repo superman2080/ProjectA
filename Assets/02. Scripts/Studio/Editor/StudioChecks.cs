@@ -144,6 +144,18 @@ public static class StudioChecks
         string guid = AssetDatabase.FindAssets("t:KeySlashSet").FirstOrDefault();
         var set = guid != null ? AssetDatabase.LoadAssetAtPath<KeySlashSet>(AssetDatabase.GUIDToAssetPath(guid)) : null;
         int last = p.AllData.Count - 1;
+
+        // 패리(docs/InputVariety) — 패리 변주도 기본 패리도 없으면 Perfect여도 막기가 나간다. 폴백이 있으니 정보로만 알린다.
+        bool defaultParry = set != null && set.EditorDefaultParryVariant.clip != null && set.EditorDefaultParryVariant.clip.IsUsable;
+        if (set != null && !defaultParry)
+        {
+            var bare = p.AllData.Select(d => d.index).Distinct().Where(k => k >= 0 && k < KeySlashSet.KeyCount && set.EditorParryVariants(k).Count == 0)
+                        .Select(k => (k + 1).ToString()).ToList();
+            if (bare.Count > 0)
+                list.Add(new Issue($"(정보) 키 {string.Join(", ", bare)}에 패리 변주도 세트 기본 패리도 없습니다 — 패리(정타 + Perfect)여도 막기 동작이 나갑니다(반격 대미지는 들어간다).",
+                                   PatternStudioWindow.Page.Action));
+        }
+
         for (int i = 0; i <= last; i++)
         {
             if (set != null && set.GuardEnemyClip(p, i) != null) continue;
