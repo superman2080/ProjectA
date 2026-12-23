@@ -76,4 +76,14 @@
 - 클립: `99. External Assets/Dialogue_Anims`(휴머노이드, Root Bake Into Pose — 제자리).
 
 ### 6-5. 눈 깜빡임 (VrmAutoBlink)
-- **VRM `Blink` 표정을 민다**(키라). **표정이 비어 있는 VRM은 `blinkRenderer`에 따로 구운 블렌드셰이프(`blinkShape`, 기본 `Blink`)를 민다** — 오노(`Ono.vrm`, Charakuru 산출물)는 표정 · 블렌드셰이프가 하나도 없고 눈이 텍스처에 그려져 있어, 머리 메시 사본 `06. Models/Ono/Ono_Head_Blink.asset`에 윗눈꺼풀 선을 아랫눈꺼풀 쪽으로 눌러 내리는 셰이프를 구워 튜토리얼의 오노 배우 둘(`Actor_Ono` · `Ono_Plea`)에 끼웠다. ⚠ VRM을 다시 가져오면 사본은 안 바뀐다 — 셰이프를 다시 구워야 한다(한 번 쓴 굽기 스크립트는 저장소에 없다 — 정면 카메라로 투영한 눈꺼풀 선 안의 정점을 그 선 쪽으로 누르고, 위 피부 16px를 따라 늘인다).
+- **VRM `Blink` 표정을 민다**(키라 · 오가타 — 이 둘에 `blinkRenderer`를 채우면 VRM 런타임이 매 프레임 0으로 덮어 안 깜빡인다). **표정이 비어 있는 VRM은 `blinkRenderer`에 따로 구운 블렌드셰이프(`blinkShape`, 기본 `Blink`)를 민다** — 오노(`Ono.vrm`, Charakuru 산출물)는 표정 · 블렌드셰이프가 하나도 없고 눈이 텍스처에 그려져 있어, 머리 메시 사본 `06. Models/Ono/Ono_Head_Blink.asset`에 윗눈꺼풀 선을 아랫눈꺼풀 쪽으로 눌러 내리는 셰이프를 구워 튜토리얼의 오노 배우 둘(`Actor_Ono` · `Ono_Plea`)에 끼웠다. ⚠ VRM을 다시 가져오면 사본은 안 바뀐다 — 셰이프를 다시 구워야 한다(한 번 쓴 굽기 스크립트는 저장소에 없다 — 정면 카메라로 투영한 눈꺼풀 선 안의 정점을 그 선 쪽으로 누르고, 위 피부 16px를 따라 늘인다).
+
+### 6-6. 대화 얼굴 — 표정 · 입 (DialogFace, docs/FaceExpression)
+- **자기 줄이면 `DialogData.expression`의 표정을 짓고, 글자가 찍히는 동안 입을 움직인다.** 남의 줄에서는 입만 다물고 표정은 유지, 대화가 끝나면 무표정. `DialogUI.CurrentLine` · `IsVoicing`(「……」 같은 문장부호에서는 거짓)을 매 프레임 읽는다. 음성이 없어 발음과 맞추지 않는다.
+- 표정 이름 → 감정 다섯의 세기는 `FaceExpressionTable`(`04. Datas/Dialog`) 하나 — 값의 원천은 `docs/ArtDirection/ArtDirection.md` §6-1. 표에 없는 이름은 무표정. ⚠ 같은 이름을 초상(`PortraitSet`)과 샷(`DialogShotSwitcher`)도 쓴다.
+- 셰이프는 세 모델 공통 이름 `Face_Happy/Angry/Sad/Relaxed/Surprised`(눈 · 눈썹 · 입 합본) · `Mouth_Aa/Ih/Ou/Ee/Oh`. ⚠ **VRM 표정에 연결된 셰이프(키라 `EA_*`)는 직접 밀지 않는다** — VRM 런타임이 매 프레임 덮어쓴다.
+- **굽기 두 단계**: `Tools/FaceShapes/face_shapes.py`(블렌더 백그라운드, VRM은 읽기만 → `Data/{이름}.bytes`) → 메뉴 `Tools/Face/Bake Face Shapes`(`FaceShapeBaker`: 정점 자리를 대조하고 `{모델}_Head_Face.asset`을 구워 열린 씬의 `DialogFace`에 끼운다). 윗니는 `Teeth`, 오가타 · 오노의 입안은 `MouthInner` 머티리얼 서브메시다(`07. Materials/Characters`).
+- ⚠ 원본은 키라 = VRM, 오가타 = `Ogata_HeadJawWeighted`, 오노 = `Ono_Head_Blink`. **이 둘을 다시 구우면 얼굴도 다시 굽는다**(오가타 턱 메뉴는 씬의 머리 메시를 자기 사본으로 되돌린다 — 그 뒤 얼굴 메뉴를 누르면 다시 끼워진다).
+- **얼굴 노멀은 공 모양이다**(`FaceShapeBaker.RoundNormals`, 2026-12-23 사용자 결정) — 머리 중심에서 뻗는 방향이라 코 · 볼 · 눈두덩 굴곡이 음영 얼룩을 안 만든다. 목은 원래 노멀로 이어지고, 원본 깜빡임 셰이프의 노멀 이동량은 얼굴에서 지운다. 볼 홍조가 계단으로 끊기는 것은 노멀이 아니라 화면 단색화라 거기서 얼굴을 뺀다(§12-1). ⚠ `EditorUtility.CopySerialized`는 바뀐 노멀을 안 옮긴다 — 따로 대입한다.
+- 붙은 곳: `Tutorial`의 `Actor_Ono` · `Ono_Plea` · `Kira_PleaDouble`, `Explore_Tutorial`의 `Actor_Ogata` · `Kira_BarDouble`. 전투 플레이어 · 적에는 붙이지 않는다.
+- **구운 머리 메시는 키라 전원이 쓴다**(`Player_KiraGirl.prefab` · `Kira_OfficeActor` · `Kira_CutsceneDouble`, 재질 `Material_head` + `Teeth`) — 컷신 · 대화 · 게임에서 얼굴 음영이 같아야 한다. 새 키라 대역도 이 메시로 바꾼다.

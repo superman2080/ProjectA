@@ -7381,7 +7381,7 @@ PrefabInstance:
     - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4300000, guid: 9410e06fcd39bb6448336b0372b0d5b8, type: 2}
+      objectReference: {fileID: 4300000, guid: 2a1f7652c5bdfbc4db6a19fb463c142d, type: 2}
     - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       propertyPath: m_DirtyAABB
       value: 0
@@ -7410,6 +7410,18 @@ PrefabInstance:
       propertyPath: m_AABB.m_Extent.z
       value: 0.17494893
       objectReference: {fileID: 0}
+    - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      propertyPath: m_Materials.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a7f0f08d0344099478ca48e2a083f2a4, type: 2}
+    - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 84987da4bbee4714a81714f4baee28f6, type: 2}
     - target: {fileID: -5694092435888646316, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       propertyPath: m_DirtyAABB
       value: 0
@@ -7692,6 +7704,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       insertIndex: -1
       addedObject: {fileID: 331272147}
+    - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 331272148}
   m_SourcePrefab: {fileID: -3956505258223990651, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
 --- !u!4 &331272141 stripped
 Transform:
@@ -7761,6 +7776,25 @@ MonoBehaviour:
   blinkShape: Blink
   interval: {x: 2, y: 5}
   duration: 0.12
+--- !u!114 &331272148
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 331272142}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0817cf5cee5b06240bc2508fb94455de, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DialogFace
+  speaker: ono
+  head: {fileID: 590590822}
+  table: {fileID: 11400000, guid: 49fa34bc628e0ca42ad372caf694503d, type: 2}
+  emotionDuration: 0.2
+  mouthInterval: 0.11
+  mouthDuration: 0.08
+  mouthSize: {x: 0.5, y: 0.95}
 --- !u!1 &334037271
 GameObject:
   m_ObjectHideFlags: 0
@@ -8452,6 +8486,7 @@ SkinnedMeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 471880542287057266, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+  - {fileID: 2100000, guid: a7f0f08d0344099478ca48e2a083f2a4, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8478,7 +8513,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 6510755326451514721, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 544158211f618b94d9a975d1cf663c6b, type: 2}
   m_Bones:
   - {fileID: 1595493020}
   - {fileID: 193823449}
@@ -15428,6 +15463,7 @@ SkinnedMeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 471880542287057266, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+  - {fileID: 2100000, guid: a7f0f08d0344099478ca48e2a083f2a4, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -15454,7 +15490,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 6510755326451514721, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 544158211f618b94d9a975d1cf663c6b, type: 2}
   m_Bones:
   - {fileID: 17711520}
   - {fileID: 699070817}
@@ -29594,6 +29630,7 @@ GameObject:
   - component: {fileID: 1238124201}
   - component: {fileID: 1238124200}
   - component: {fileID: 1238124199}
+  - component: {fileID: 1238124205}
   m_Layer: 0
   m_Name: Model
   m_TagString: Untagged
@@ -29930,6 +29967,25 @@ MonoBehaviour:
   m_RightLittleProximal: {fileID: 1035523053}
   m_RightLittleIntermediate: {fileID: 1694434330}
   m_RightLittleDistal: {fileID: 435486118}
+--- !u!114 &1238124205
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1238124197}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0817cf5cee5b06240bc2508fb94455de, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DialogFace
+  speaker: kira
+  head: {fileID: 689151453}
+  table: {fileID: 11400000, guid: 49fa34bc628e0ca42ad372caf694503d, type: 2}
+  emotionDuration: 0.2
+  mouthInterval: 0.11
+  mouthDuration: 0.08
+  mouthSize: {x: 0.5, y: 0.95}
 --- !u!1 &1241507797
 GameObject:
   m_ObjectHideFlags: 0
@@ -36973,7 +37029,19 @@ PrefabInstance:
     - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4300000, guid: 9410e06fcd39bb6448336b0372b0d5b8, type: 2}
+      objectReference: {fileID: 4300000, guid: 2a1f7652c5bdfbc4db6a19fb463c142d, type: 2}
+    - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      propertyPath: m_Materials.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a7f0f08d0344099478ca48e2a083f2a4, type: 2}
+    - target: {fileID: -9018204871112941507, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 84987da4bbee4714a81714f4baee28f6, type: 2}
     - target: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       propertyPath: m_Name
       value: Ono_Plea
@@ -37048,6 +37116,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1561591155}
+    - targetCorrespondingSourceObject: {fileID: -1728013695380148634, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1561591156}
   m_SourcePrefab: {fileID: -3956505258223990651, guid: 8e2e8431ad6e5d047b43560350f55a51, type: 3}
 --- !u!4 &1561591149 stripped
 Transform:
@@ -37112,6 +37183,25 @@ MonoBehaviour:
   blinkShape: Blink
   interval: {x: 2, y: 5}
   duration: 0.12
+--- !u!114 &1561591156
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1561591150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0817cf5cee5b06240bc2508fb94455de, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DialogFace
+  speaker: ono
+  head: {fileID: 216294176}
+  table: {fileID: 11400000, guid: 49fa34bc628e0ca42ad372caf694503d, type: 2}
+  emotionDuration: 0.2
+  mouthInterval: 0.11
+  mouthDuration: 0.08
+  mouthSize: {x: 0.5, y: 0.95}
 --- !u!1 &1562063088
 GameObject:
   m_ObjectHideFlags: 0
@@ -42689,6 +42779,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 2091365783}
     m_Modifications:
     - target: {fileID: -9018204871112941507, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 544158211f618b94d9a975d1cf663c6b, type: 2}
+    - target: {fileID: -9018204871112941507, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
       propertyPath: m_DirtyAABB
       value: 0
       objectReference: {fileID: 0}
@@ -42716,6 +42810,14 @@ PrefabInstance:
       propertyPath: m_AABB.m_Extent.z
       value: 0.12304434
       objectReference: {fileID: 0}
+    - target: {fileID: -9018204871112941507, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+      propertyPath: m_Materials.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: -9018204871112941507, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a7f0f08d0344099478ca48e2a083f2a4, type: 2}
     - target: {fileID: -8598513136782352403, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.000000076834134

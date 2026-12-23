@@ -1,0 +1,141 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aee544a9bba9f8f4ab35040ad7b3aa33, type: 3}
+  m_Name: FaceExpressionTable
+  m_EditorClassIdentifier: Assembly-CSharp::FaceExpressionTable
+  entries:
+  - expression: "\uBB34\uD45C\uC815"
+    happy: 0
+    angry: 0
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uACBD\uACC4"
+    happy: 0
+    angry: 0.2
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uD53C\uACE4"
+    happy: 0
+    angry: 0
+    sad: 0
+    relaxed: 0.4
+    surprised: 0
+  - expression: "\uD76C\uBBF8\uD55C \uBBF8\uC18C"
+    happy: 0.3
+    angry: 0
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uBE44\uC6C3\uC74C"
+    happy: 0.2
+    angry: 0.2
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uBD88\uD3B8\uD55C \uCC21\uADF8\uB9BC"
+    happy: 0
+    angry: 0.3
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uCC21\uADF8\uB9BC"
+    happy: 0
+    angry: 0.3
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uACE4\uB780\uD568"
+    happy: 0
+    angry: 0
+    sad: 0.3
+    relaxed: 0
+    surprised: 0
+  - expression: "\uB9DD\uC124\uC784"
+    happy: 0
+    angry: 0
+    sad: 0.2
+    relaxed: 0
+    surprised: 0
+  - expression: "\uC758\uC544\uD568"
+    happy: 0
+    angry: 0
+    sad: 0
+    relaxed: 0
+    surprised: 0.3
+  - expression: "\uC6C3\uC74C"
+    happy: 0.8
+    angry: 0
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uBD84\uB178"
+    happy: 0
+    angry: 0.8
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uACBD\uBA78"
+    happy: 0
+    angry: 0.5
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: "\uC2AC\uD514"
+    happy: 0
+    angry: 0
+    sad: 0.7
+    relaxed: 0
+    surprised: 0
+  - expression: "\uB180\uB78C"
+    happy: 0
+    angry: 0
+    sad: 0
+    relaxed: 0
+    surprised: 0.8
+  - expression: "\uACE0\uD1B5"
+    happy: 0
+    angry: 0.4
+    sad: 0.4
+    relaxed: 0
+    surprised: 0
+  - expression: "\uC808\uB9DD"
+    happy: 0
+    angry: 0
+    sad: 0.5
+    relaxed: 0
+    surprised: 0
+  - expression: Plead
+    happy: 0
+    angry: 0
+    sad: 0.6
+    relaxed: 0
+    surprised: 0.3
+  - expression: Grudge
+    happy: 0
+    angry: 0.7
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: Curse
+    happy: 0
+    angry: 0.9
+    sad: 0
+    relaxed: 0
+    surprised: 0
+  - expression: Fear
+    happy: 0
+    angry: 0
+    sad: 0
+    relaxed: 0
+    surprised: 0.9

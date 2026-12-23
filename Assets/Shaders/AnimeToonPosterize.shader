@@ -35,6 +35,15 @@ Shader "Hidden/AnimeToonPosterize"
         Cull Off
         Blend Off
 
+        // Skip character faces (stencil bit 64, ScreenOutlineFaceMask) - blush gradients would turn into blotches.
+        // Needs the feature's Bind Depth-Stencil; without a stencil the test always passes.
+        Stencil
+        {
+            Ref 64
+            ReadMask 64
+            Comp NotEqual
+        }
+
         Pass
         {
             Name "AnimeToonPosterize"

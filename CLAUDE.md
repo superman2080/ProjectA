@@ -108,6 +108,8 @@ Assets/
 │   │   ├── WeaponHolder.cs          # 칼·칼집 자세(전투/납도, docs/WeaponSheathe)
 │   │   ├── CutsceneDouble.cs        # 컷신 대역 ↔ 진짜 플레이어 숨기기·넘겨주기(Timeline Activation, §15)
 │   │   ├── DialogActor.cs           # 대화 배우 — 자기 줄엔 제스처, 남의 줄엔 대기(§6-4)
+│   │   ├── DialogFace.cs            # 대화 배우의 표정 · 입 움직임(§6-6)
+│   │   ├── FaceExpressionTable.cs   # SO - 표정 이름 → 감정 세기(§6-6)
 │   │   ├── PleaHandIK.cs            # 주저앉은 대화 배우의 두 손을 대상 쪽으로 뻗는 IK(튜토리얼 오노 구걸)
 │   │   ├── HandGrab/                # 컷신 대역 손 집기(§6-3): HandGrabRig · IGrabbable(+HandContact) · GrabPoint · HandGrabTrack(+Marker)
 │   │   ├── VrmAutoBlink.cs          # VRM 눈 자동 깜빡임
@@ -115,7 +117,7 @@ Assets/
 │   │   ├── KiraExpressionTest.cs    # VRM 표정 테스트(디버그)
 │   │   ├── KeySlashTestBench.cs     # KeySlashTest 씬 벤치(채보·판정 없이 키 베기)
 │   │   └── Editor/                  # PatternActionEditorWindow(3 동작) · SlashPathWindow(+.Combo) · SlashPathAnalyzer · ComboFinder
-│   │                                #   WeaponBoneBaker(+Window) · WeaponSheatheBaker · CoatLegWeightBaker(Kira 코트 웨이트) · OgataCoatWeightBaker(오가타 코트 어깨 · 소매를 팔 뼈로) · OgataJawWeightBaker(오가타 턱을 neck → head로)
+│   │                                #   WeaponBoneBaker(+Window) · WeaponSheatheBaker · CoatLegWeightBaker(Kira 코트 웨이트) · OgataCoatWeightBaker(오가타 코트 어깨 · 소매를 팔 뼈로) · OgataJawWeightBaker(오가타 턱을 neck → head로) · FaceShapeBaker(얼굴 셰이프, §6-6)
 │   ├── Slice/                       # 절단(연출 전용)
 │   │   ├── SliceSet.cs              # SO - 굽기 산출물(원본+조각 프리팹 N개+절단 평면)
 │   │   ├── SliceTargetDirector.cs   # 표적 유일 관리 지점(예약·확정·풀링)
@@ -236,7 +238,7 @@ docs/                                # (저장소 루트) Research/Plan 설계 �
 | 1 · 1-1 · 2 · 3 · 7-6 · 10 · 13 | 패턴인풋 · 키 베기 · 판정 · 패턴 데이터 · 목숨 · 인프라 · 서사 | 이 파일 |
 | 2-1 · 4 · 4-1 · 4-2 · 8 | 연타 · 포커스 링 · 폰트 · 로컬라이징 · 디버그 입력 | `Assets/02. Scripts/UI/CLAUDE.md` |
 | 5 · 16 | 채보 · 진행과 종료 | `Assets/02. Scripts/ChartGen/CLAUDE.md` |
-| 6 · 6-1 · 6-2 · 6-3 · 6-4 | 캐릭터 액션 · 합 · 박 클립 라이브러리 · 손 집기 · 대화 배우 | `Assets/02. Scripts/Character/CLAUDE.md` |
+| 6 · 6-1 · 6-2 · 6-3 · 6-4 · 6-5 · 6-6 | 캐릭터 액션 · 합 · 박 클립 라이브러리 · 손 집기 · 대화 배우 · 눈 깜빡임 · 대화 얼굴 | `Assets/02. Scripts/Character/CLAUDE.md` |
 | 7 · 7-4 · 14 | Canvas 이펙트 · 패턴 월드 이펙트 · 마무리 실루엣 | `Assets/02. Scripts/Effect/CLAUDE.md` |
 | 7-1 · 7-2 · 7-5 | 카메라 | `Assets/02. Scripts/Camera/CLAUDE.md` |
 | 7-3 · 7-3-1 | 히트스톱 | `Assets/02. Scripts/HitStop/CLAUDE.md` |

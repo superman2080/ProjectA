@@ -24,6 +24,7 @@
     - `_LightRange`(기본 2) 위의 빛(네온 · 발광 · 강한 반사)은 안 자른다 — 자르면 위 단계에 눌려 어두워진다.
     - 단계를 고를 빛 값은 주변 17탭(두 겹 고리, 바깥 = 2 x `_LightBlur`) 평균이다(`_LightBlur` 기본 6 · `_LightBlurRange` 기본 1밴드). 섞는 이웃은 같은 물체 면(알베도 있음 · 선형 깊이 5% 안쪽)이고 빛 차가 `_LightBlurRange` 밴드 안쪽인 탭이다 — 기준을 좁히면(예전 1/3밴드) 경계 근처에서 이웃이 다 빠져 효과가 없다. 깊이를 읽으므로 피처 requirements = Depth(외곽선이 이미 만든다).
     - ⚠ **PC_Renderer에만 있다.** 피처를 코드로 끄면 `_SceneAlbedoReady`가 1로 남아 지난 텍스처를 읽는다(인스펙터 토글은 `Create`가 0으로 돌린다). 마무리 실루엣(§14) 화면과의 상호작용은 확인 전.
+  - **인물 얼굴은 건너뛴다**(2026-12-23) — 피부의 홍조 그라데이션이 단계로 끊겨 얼룩이 됐다. 외곽선과 같은 얼굴 스텐실(비트 64, `ScreenOutlineFaceMask`)을 `NotEqual`로 보므로 **두 렌더러의 `ToonPosterize`도 Bind Depth-Stencil이 켜져 있어야 한다**. 스텐실은 플레이 중에만 붙어 편집 화면에는 얼룩이 보인다. 실루엣(§14) 인물은 검정이라 얼굴만 달라 보이지 않는다.
   - **⚠ §14는 이 층을 안 끈다** — 실루엣 화면은 이미 단색이고, 끄면 그 경계에서 룩이 튄다.
 - **외곽선은 넷째 층이다** — `Hidden/AnimeScreenOutline` + `FullScreenPassRendererFeature`(이름 `ScreenOutline`, docs/ScreenOutline). 장면을 다 그린 뒤 대각 이웃의 **선형 깊이 상대 차이**(실루엣)와 **노멀 사이 각**(안쪽 선)으로 경계를 찾아 선 픽셀만 얹는다 — 머티리얼 · 에셋은 그대로라 기존 소품 · 외부 팩 · 새 모델이 같은 굵기로 선을 얻는다.
   - **⚠ 순서**: `… FinaleActors` → **`ScreenOutline`** → `FilmScratch`(PC는 `ToonPosterize`가 후처리 앞이라 선은 포스터화를 안 거친다 · Mobile은 `ScreenOutline` → `ToonPosterize` → `FilmScratch`). 두 렌더러에서 이름이 같다.

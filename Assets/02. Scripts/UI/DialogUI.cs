@@ -218,6 +218,13 @@ public class DialogUI : MonoBehaviour
     /// <summary>지금 줄이 다 찍혔고 창이 완전히 열려 있다 — 튜토리얼 오토가 이 뒤로 기다렸다 넘긴다.</summary>
     public bool IsLineSettled => currentData != null && !typing && !closing && openT >= 1f;
 
+    /// <summary>떠 있는 대사 줄. 대사가 없으면(프롬프트 포함) <c>null</c>. 얼굴(<c>DialogFace</c>)이 읽는다.</summary>
+    public DialogData CurrentLine => currentData;
+
+    /// <summary>글자를 찍는 중이고 방금 찍은 것이 문자 · 숫자다 — 「……」 같은 문장부호에서는 거짓(docs/FaceExpression).</summary>
+    public bool IsVoicing => typing && shown > 0 && shown <= dialogScript.textInfo.characterCount
+                             && char.IsLetterOrDigit(dialogScript.textInfo.characterInfo[shown - 1].character);
+
     /// <summary>넘기기(버튼과 같은 경로) — 키 입력 · 튜토리얼 오토가 부른다. 타자 중이면 전문을 채운다.</summary>
     public void Advance()
     {

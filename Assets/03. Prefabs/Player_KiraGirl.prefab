@@ -290,6 +290,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: -9018204871112941507, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 544158211f618b94d9a975d1cf663c6b, type: 2}
+    - target: {fileID: -9018204871112941507, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
       propertyPath: m_DirtyAABB
       value: 0
       objectReference: {fileID: 0}
@@ -317,6 +321,14 @@ PrefabInstance:
       propertyPath: m_AABB.m_Extent.z
       value: 0.12277225
       objectReference: {fileID: 0}
+    - target: {fileID: -9018204871112941507, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+      propertyPath: m_Materials.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: -9018204871112941507, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a7f0f08d0344099478ca48e2a083f2a4, type: 2}
     - target: {fileID: -8827032654752260901, guid: 232c44144f62a8f44b28b9508647ec19, type: 3}
       propertyPath: m_jointRadius
       value: 0.03
